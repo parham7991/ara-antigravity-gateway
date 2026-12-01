@@ -3,6 +3,13 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [3.1.1] - 2026-12-01
+
+### Changed
+- Faster replies from custom models. Upstream connections are now kept alive and reused, so after the first message each turn skips the DNS and TLS handshake (about 0.5 s per request on distant providers, more on slow links).
+- Transient upstream errors (5xx, dropped connections) are retried after 0.3 s instead of 1-2 s.
+- A pooled connection the provider closed in the meantime is redialed silently instead of counting as a failure.
+
 ## [3.1.0] - 2026-12-01
 
 ### Added

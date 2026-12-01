@@ -59,7 +59,7 @@ type Handler = (res: http.ServerResponse) => void;
 interface Upstream {
   name: string;
   port: number;
-  state: { dials: number; handler: Handler };
+  state: { dials: number; conns: number; handler: Handler };
   server: http.Server;
 }
 
@@ -82,13 +82,14 @@ const sseEmpty: Handler = (res) => {
 };
 
 function makeUpstream(name: string, handler: Handler): Upstream {
-  const state = { dials: 0, handler };
+  const state = { dials: 0, conns: 0, handler };
   const server = http.createServer((req, res) => {
     state.dials++;
     // Drain the request body, then answer.
     req.resume();
     req.on('end', () => state.handler(res));
   });
+  server.on('connection', () => state.conns++);
   return { name, port: 0, state, server };
 }
 
@@ -148,7 +149,15 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await stopProxy();
-  await Promise.all(upstreams.map((u) => new Promise<void>((r) => u.server.close(() => r()))));
+  await Promise.all(
+    upstreams.map(
+      (u) =>
+        new Promise<void>((r) => {
+          u.server.close(() => r());
+          u.server.closeAllConnections();
+        }),
+    ),
+  );
   fs.rmSync(h.home, { recursive: true, force: true });
 });
 
@@ -156,6 +165,7 @@ beforeEach(() => {
   smartHealth.clear();
   upstreams.forEach((u) => {
     u.state.dials = 0;
+    u.state.conns = 0;
     u.state.handler = okJson(u.name);
   });
 });
@@ -248,6 +258,18 @@ describe('proxy end-to-end rotation (real sockets)', () => {
     expect(r.text).toContain('pong-model-b');
     expect(upA.state.dials).toBe(1);
     expect(upC.state.dials).toBe(0);
+  }, 15_000);
+
+  it('keep-alive: back-to-back turns reuse one upstream connection', async () => {
+    upC.state.handler = sse('model-c');
+    for (let i = 0; i < 3; i++) {
+      const r = await cloudPost('custom-openai-model-c', true, chatBody);
+      expect(r.status).toBe(200);
+      expect(r.text).toContain('pong-model-c');
+    }
+    expect(upC.state.dials).toBe(3);
+    // At most one fresh dial (zero when an earlier test left a pooled socket).
+    expect(upC.state.conns).toBeLessThanOrEqual(1);
   }, 15_000);
 
   it('Auto (Smart Router): virtual model serves the request through exactly one upstream', async () => {

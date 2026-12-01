@@ -111,6 +111,7 @@ import * as dashboard from './dashboard';
 import { smartHealth, shouldSwitch, shouldSwitchBody, isContextOverflow } from './smartHealth';
 
 // API key store (imported statically so tests can mock it)
+import { agentFor, quickRetryDelay } from './agents';
 import * as cryptoStore from '../platform/keystore';
 
 // Model config validation (standalone module, no dependency cycle)
@@ -802,6 +803,7 @@ function proxyToGoogle(req: http.IncomingMessage, res: http.ServerResponse, reqB
   const options: https.RequestOptions = {
     method: req.method,
     headers: headers as Record<string, string>,
+    agent: agentFor(parsedUrl),
   };
 
   const proxyReq = https.request(parsedUrl, options, (proxyRes) => {
@@ -1213,6 +1215,7 @@ export function handleCustomModelRequest(
   const options: https.RequestOptions = {
     method: 'POST',
     headers: headers as Record<string, string>,
+    agent: agentFor(url),
   };
 
   // SSL bypass ONLY when user explicitly opts in via allowUnauthorized.
@@ -1253,7 +1256,7 @@ export function handleCustomModelRequest(
           const verdict = shouldSwitchBody(apiRes.statusCode, errorBody);
           if (retryCount < MAX_RETRIES && verdict.retrySame) {
             const retryAfter = parseRetryAfter(apiRes.headers);
-            const delay = retryAfter > 0 ? retryAfter : 1000 * (retryCount + 1);
+            const delay = retryAfter > 0 ? retryAfter : quickRetryDelay(retryCount);
             log.warn(`[Proxy] Stream error, retrying in ${delay}ms (${retryCount + 1}/${MAX_RETRIES})...`);
             setTimeout(() => handleCustomModelRequest(res, model, geminiBody, isStream, retryCount + 1, fallbacks, attempts, araAttempted), delay);
             return;
@@ -1436,7 +1439,7 @@ export function handleCustomModelRequest(
         if (apiRes.statusCode! >= 500 && apiRes.statusCode! < 600 && retryCount < MAX_RETRIES) {
           if (shouldSwitchBody(apiRes.statusCode, body).retrySame) {
             const retryAfter = parseRetryAfter(apiRes.headers);
-            const delay = retryAfter > 0 ? retryAfter : 1000 * Math.pow(2, retryCount);
+            const delay = retryAfter > 0 ? retryAfter : quickRetryDelay(retryCount);
             log.warn(
               `[Proxy] Server error ${apiRes.statusCode} for ${model.name}, retrying in ${delay}ms (${retryCount + 1}/${MAX_RETRIES})...`,
             );
@@ -1584,7 +1587,7 @@ export function handleCustomModelRequest(
       log.warn(`[Proxy] Timeout for ${model.name}, retrying (${retryCount + 1}/${MAX_RETRIES})...`);
       setTimeout(
         () => handleCustomModelRequest(res, model, geminiBody, isStream, retryCount + 1, fallbacks, attempts, araAttempted),
-        1000 * (retryCount + 1),
+        quickRetryDelay(retryCount),
       );
       return;
     }
@@ -1607,6 +1610,14 @@ export function handleCustomModelRequest(
   });
 
   request.on('error', (err) => {
+    // A pooled keep-alive socket the provider already closed: not the
+    // provider's fault, just dial again right away.
+    const code = (err as NodeJS.ErrnoException).code;
+    if (request.reusedSocket && (code === 'ECONNRESET' || code === 'EPIPE') && !res.headersSent) {
+      log.debug(`[Proxy] Stale keep-alive socket for ${model.name}, redialing`);
+      handleCustomModelRequest(res, model, geminiBody, isStream, retryCount, fallbacks, attempts, araAttempted);
+      return;
+    }
     log.error('[Proxy] Custom Model Request Error:', err);
     smartHealth.reportFailure(healthKey(model));
 
@@ -2344,6 +2355,7 @@ function handleRequest(req: http.IncomingMessage, res: http.ServerResponse): voi
       const fwdOptions: https.RequestOptions = {
         method: req.method,
         headers: fwdHeaders as Record<string, string>,
+        agent: agentFor(parsedUrl),
       };
 
       const googleReq = https.request(parsedUrl, fwdOptions, (googleRes) => {
@@ -2561,7 +2573,7 @@ function handleRequest(req: http.IncomingMessage, res: http.ServerResponse): voi
       delete mdlHeaders['connection'];
       delete mdlHeaders['accept-encoding'];
 
-      const mdlOptions: https.RequestOptions = { method: 'GET', headers: mdlHeaders as Record<string, string> };
+      const mdlOptions: https.RequestOptions = { method: 'GET', headers: mdlHeaders as Record<string, string>, agent: agentFor(parsedUrl) };
 
       const googleReq = https.request(parsedUrl, mdlOptions, (googleRes) => {
         // Timeout for models list forward request (30s)

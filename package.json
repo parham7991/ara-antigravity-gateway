@@ -1,0 +1,55 @@
+{
+  "name": "ara-antigravity-gateway",
+  "version": "3.0.0",
+  "description": "Bring your own models to Google Antigravity: a local gateway with smart routing, failover and a model dashboard. By ARA TM.",
+  "author": "ARA TM",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/parham7991/ara-antigravity-gateway.git"
+  },
+  "homepage": "https://github.com/parham7991/ara-antigravity-gateway#readme",
+  "bugs": "https://github.com/parham7991/ara-antigravity-gateway/issues",
+  "keywords": [
+    "antigravity",
+    "llm",
+    "proxy",
+    "gateway",
+    "openai",
+    "anthropic",
+    "ollama",
+    "openrouter",
+    "router"
+  ],
+  "main": "dist/gateway/server.js",
+  "bin": {
+    "ara": "bin/ara.js"
+  },
+  "files": [
+    "bin",
+    "dist",
+    "scripts",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "engines": {
+    "node": ">=18.17"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\"",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "start": "node bin/ara.js start",
+    "doctor": "node bin/ara.js doctor"
+  },
+  "dependencies": {
+    "@electron/asar": "^3.4.1"
+  },
+  "devDependencies": {
+    "@types/node": "^25.9.1",
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.7"
+  }
+}

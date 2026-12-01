@@ -1,0 +1,17 @@
+ARA Antigravity Gateway
+Copyright 2026 ARA TM
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+It is a derivative work of "Jev AnityG-Mode" by trytotest13
+(https://github.com/trytotest13/Jev-AnityG-Mode-Antigravity-Custom-Model),
+licensed under the Apache License, Version 2.0. The request translators,
+auto router, smart health and dashboard started from that code and have
+since been modified: the Electron app was replaced with a standalone
+gateway, a new installer, a local request guard and a new key store.
+
+The context compaction in src/gateway/araMode.ts is adapted from
+tamaratran/fast-jev-compaction (MIT License).
+
+"Antigravity" and "Gemini" are trademarks of Google LLC. This project is
+not affiliated with or endorsed by Google.

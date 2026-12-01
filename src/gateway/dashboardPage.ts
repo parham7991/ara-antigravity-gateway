@@ -1,0 +1,976 @@
+/**
+ * Dashboard page (single self-contained HTML document, no external assets).
+ *
+ * The page talks to the same-origin REST API in server.ts:
+ *   GET  /api/models, /api/router/status, /api/routing/recent, /api/gateway/key, /ara/health
+ *   POST /api/models, /api/models/{test,toggle,delete,key}, /api/router/toggle, /api/gateway/regenerate
+ *
+ * UI language: English or Persian (RTL), remembered in localStorage.
+ */
+
+export interface PageProvider {
+  id: string;
+  label: string;
+  url: string;
+  needsKey: boolean;
+}
+
+const LOGO_SVG =
+  '<svg viewBox="0 0 128 128" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">' +
+  '<stop offset="0" stop-color="#2dd4bf"/><stop offset="1" stop-color="#0891b2"/></linearGradient></defs>' +
+  '<rect x="4" y="4" width="120" height="120" rx="30" fill="#0b1517"/>' +
+  '<rect x="4" y="4" width="120" height="120" rx="30" fill="none" stroke="url(#lg)" stroke-width="4"/>' +
+  '<path d="M34 92 L60 32 L68 32 L94 92 L82 92 L64 49 L46 92 Z" fill="url(#lg)"/>' +
+  '<rect x="50" y="70" width="28" height="9" rx="3" fill="#5eead4"/><circle cx="98" cy="34" r="6" fill="#5eead4"/></svg>';
+
+const FAVICON =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='30' fill='%230b1517'/%3E" +
+  "%3Cpath d='M34 92 L60 32 L68 32 L94 92 L82 92 L64 49 L46 92 Z' fill='%232dd4bf'/%3E%3Crect x='50' y='70' width='28' height='9' rx='3' fill='%235eead4'/%3E%3C/svg%3E";
+
+const CSS = `
+:root{
+  color-scheme:dark;
+  --bg:#060a0c; --bg2:#0a1114;
+  --panel:#0c1417; --panel2:#101a1e; --panel3:#142025;
+  --line:rgba(255,255,255,.065); --line2:rgba(255,255,255,.11);
+  --ink:#ecf6f5; --text:#c9d6d6; --dim:#8a9b9e; --faint:#5f7175;
+  --teal:#2dd4bf; --teal2:#14b8a6; --cyan:#22d3ee; --teal-dim:rgba(45,212,191,.12);
+  --ok:#34d399; --ok-dim:rgba(52,211,153,.12);
+  --bad:#f87171; --bad-dim:rgba(248,113,113,.12);
+  --warn:#fbbf24; --warn-dim:rgba(251,191,36,.12);
+  --r:14px; --r-sm:9px; --r-lg:20px;
+  --mono:ui-monospace,'Cascadia Code','JetBrains Mono',Consolas,monospace;
+  --ease:cubic-bezier(.2,.7,.2,1);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  min-height:100vh;background:var(--bg);color:var(--text);
+  font:14px/1.55 Inter,'Segoe UI Variable Text','Segoe UI',system-ui,-apple-system,Tahoma,sans-serif;
+  -webkit-font-smoothing:antialiased;overflow-x:hidden;
+}
+body[dir=rtl]{font-family:'Segoe UI',Tahoma,system-ui,sans-serif}
+.bg{position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:
+   radial-gradient(900px 500px at 15% -10%,rgba(45,212,191,.13),transparent 60%),
+   radial-gradient(700px 500px at 100% 0%,rgba(34,211,238,.08),transparent 60%),
+   radial-gradient(800px 600px at 50% 120%,rgba(20,184,166,.06),transparent 60%);
+}
+.bg:after{content:"";position:absolute;inset:0;
+  background-image:radial-gradient(rgba(255,255,255,.05) 1px,transparent 1px);background-size:22px 22px;
+  -webkit-mask-image:linear-gradient(180deg,#000 0%,transparent 70%);mask-image:linear-gradient(180deg,#000 0%,transparent 70%)}
+::selection{background:rgba(45,212,191,.3);color:#fff}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:#1c2a2e;border-radius:10px;border:2px solid var(--bg)}
+a{color:var(--teal);text-decoration:none}
+svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* ── top bar ── */
+.top{position:sticky;top:0;z-index:30;backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) saturate(1.4);
+  background:rgba(6,10,12,.72);border-bottom:1px solid var(--line)}
+.top-in{max-width:1320px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:16px}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.brand svg{width:38px;height:38px;filter:drop-shadow(0 0 18px rgba(45,212,191,.25))}
+.brand b{display:block;color:var(--ink);font-size:15px;font-weight:700;letter-spacing:.2px}
+.brand small{display:block;color:var(--faint);font-size:11.5px;letter-spacing:.3px}
+.grow{flex:1}
+.pill{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px;border-radius:99px;border:1px solid var(--line2);
+  background:var(--panel);color:var(--dim);font-size:12.5px;white-space:nowrap}
+.pill .dot{width:8px;height:8px;border-radius:50%;background:var(--faint)}
+.pill.on .dot{background:var(--ok);box-shadow:0 0 0 0 rgba(52,211,153,.6);animation:pulse 2.2s infinite}
+.pill.off .dot{background:var(--bad)}
+.pill .sep{opacity:.35}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(52,211,153,.55)}70%{box-shadow:0 0 0 7px rgba(52,211,153,0)}100%{box-shadow:0 0 0 0 rgba(52,211,153,0)}}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:99px;overflow:hidden;height:32px}
+.seg button{border:0;background:transparent;color:var(--dim);padding:0 11px;font:inherit;font-size:12.5px;cursor:pointer}
+.seg button.on{background:var(--teal-dim);color:var(--teal)}
+
+/* ── buttons ── */
+button{font:inherit}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:36px;padding:0 14px;border-radius:10px;
+  border:1px solid var(--line2);background:var(--panel2);color:var(--ink);font-weight:600;font-size:13px;cursor:pointer;
+  transition:background .15s,border-color .15s,transform .15s,box-shadow .2s;white-space:nowrap}
+.btn:hover:not(:disabled){background:var(--panel3);border-color:rgba(255,255,255,.18)}
+.btn:active:not(:disabled){transform:translateY(1px)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.primary{border:0;color:#04201c;background:linear-gradient(135deg,#5eead4,#2dd4bf 45%,#22d3ee);box-shadow:0 6px 24px -6px rgba(45,212,191,.55)}
+.btn.primary:hover:not(:disabled){filter:brightness(1.06);box-shadow:0 8px 30px -6px rgba(45,212,191,.7)}
+.btn.sm{height:30px;padding:0 11px;font-size:12.5px;border-radius:8px}
+.btn.ghost{background:transparent}
+.btn.danger{color:var(--bad);border-color:rgba(248,113,113,.3);background:transparent}
+.btn.danger:hover:not(:disabled){background:var(--bad-dim)}
+.btn.warn{color:var(--warn);border-color:rgba(251,191,36,.28);background:transparent}
+.btn.warn:hover:not(:disabled){background:var(--warn-dim)}
+.ib{width:32px;height:32px;padding:0;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;border:1px solid transparent;
+  background:transparent;color:var(--dim);cursor:pointer;transition:all .15s}
+.ib:hover{background:var(--panel3);color:var(--ink);border-color:var(--line2)}
+.ib.del:hover{color:var(--bad);background:var(--bad-dim);border-color:rgba(248,113,113,.25)}
+
+/* ── layout ── */
+.wrap{max-width:1320px;margin:0 auto;padding:26px 28px 80px}
+.hero{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin:6px 0 22px}
+.hero h1{font-size:28px;line-height:1.2;color:var(--ink);font-weight:750;letter-spacing:-.4px}
+.hero h1 span{background:linear-gradient(90deg,#5eead4,#22d3ee);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{color:var(--dim);margin-top:6px;max-width:640px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px}
+.stat{position:relative;overflow:hidden;background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:var(--r);padding:16px 18px}
+.stat .k{display:flex;align-items:center;gap:8px;color:var(--dim);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.7px}
+body[dir=rtl] .stat .k{letter-spacing:0}
+body[dir=rtl] .stat .v{text-align:right}
+.stat .k svg{color:var(--teal)}
+.stat .v{direction:ltr;unicode-bidi:isolate;margin-top:8px;color:var(--ink);font-size:28px;font-weight:750;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+.stat .v small{font-size:14px;color:var(--faint);font-weight:600;margin-inline-start:4px}
+.stat .s{color:var(--faint);font-size:12px;margin-top:2px}
+.spark{position:absolute;inset-inline-end:14px;bottom:14px;display:flex;align-items:flex-end;gap:2px;height:34px}
+.spark i{display:block;width:4px;border-radius:2px;background:var(--teal);opacity:.75}
+.spark i.f{background:var(--bad)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:20px;align-items:start}
+.col{display:flex;flex-direction:column;gap:20px;min-width:0}
+.panel{background:linear-gradient(180deg,rgba(16,26,30,.9),rgba(12,20,23,.9));border:1px solid var(--line);border-radius:var(--r-lg);padding:20px}
+.ph{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.ph h2{font-size:15.5px;color:var(--ink);font-weight:700}
+.ph .tag{font-size:11px;color:var(--teal);background:var(--teal-dim);padding:2px 8px;border-radius:99px;font-weight:700}
+.psub{color:var(--dim);font-size:13px;margin-bottom:16px}
+
+/* ── models ── */
+.toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:14px}
+.search{flex:1;min-width:200px;position:relative}
+.search svg{position:absolute;inset-inline-start:12px;top:50%;transform:translateY(-50%);color:var(--faint)}
+.search input{padding-inline-start:36px}
+#count{color:var(--faint);font-size:12.5px;padding:0 4px;font-variant-numeric:tabular-nums}
+.models{display:flex;flex-direction:column;gap:10px}
+.card{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;padding:14px 14px 14px 16px;border-radius:var(--r);
+  background:var(--panel);border:1px solid var(--line);transition:border-color .2s,transform .2s var(--ease),background .2s;animation:rise .35s var(--ease) both}
+.card:hover{border-color:rgba(45,212,191,.28);background:var(--panel2)}
+.card.off{opacity:.55}
+.card.off:hover{opacity:.85}
+.card.testing{border-color:rgba(45,212,191,.5);box-shadow:0 0 0 3px rgba(45,212,191,.08)}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.av{width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;color:#fff;
+  letter-spacing:.3px;position:relative;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.av .hd{position:absolute;inset-inline-end:-3px;bottom:-3px;width:12px;height:12px;border-radius:50%;border:2px solid var(--panel);background:var(--faint)}
+.av .hd.pass{background:var(--ok)}.av .hd.fail{background:var(--bad)}.av .hd.run{background:var(--teal);animation:pulse 1s infinite}
+.mi{min-width:0}
+.mn{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--ink);font-weight:650;font-size:14.5px}
+.chip{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;padding:2px 7px;border-radius:6px;background:var(--panel3);color:var(--dim);border:1px solid var(--line)}
+.chip.off{color:var(--warn);border-color:rgba(251,191,36,.25);background:var(--warn-dim)}
+.chip.pass{color:var(--ok);border-color:rgba(52,211,153,.25);background:var(--ok-dim)}
+.chip.fail{color:var(--bad);border-color:rgba(248,113,113,.25);background:var(--bad-dim)}
+.md{display:flex;gap:6px 14px;flex-wrap:wrap;margin-top:3px;color:var(--faint);font:12px/1.5 var(--mono)}
+.md span{display:inline-flex;align-items:center;gap:5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.md svg{width:12px;height:12px}
+.acts{display:flex;align-items:center;gap:4px}
+.tg{position:relative;width:38px;height:22px;border-radius:99px;border:0;cursor:pointer;background:#24333a;transition:background .2s;margin:0 6px;flex:none}
+.tg:after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:16px;height:16px;border-radius:50%;background:#cfdcdc;transition:transform .22s var(--ease)}
+.tg.on{background:var(--teal2)}
+.tg.on:after{transform:translateX(16px);background:#fff}
+body[dir=rtl] .tg.on:after{transform:translateX(-16px)}
+.empty{text-align:center;color:var(--dim);padding:42px 16px;border:1px dashed var(--line2);border-radius:var(--r);font-weight:600}
+.empty svg{width:34px;height:34px;display:block;margin:0 auto 12px;color:var(--teal);opacity:.8}
+.empty p{color:var(--faint);font-weight:400;font-size:13px;margin-top:4px}
+
+/* ── switches (router panel) ── */
+.opt{display:flex;gap:14px;align-items:flex-start;padding:14px 0;border-top:1px solid var(--line)}
+.opt:first-of-type{border-top:0;padding-top:4px}
+.opt .ot{flex:1;min-width:0}
+.opt b{color:var(--ink);font-weight:650;display:flex;align-items:center;gap:8px}
+.opt p{color:var(--dim);font-size:12.5px;margin-top:3px}
+.state{font-size:10.5px;font-weight:800;padding:1px 7px;border-radius:6px;letter-spacing:.5px}
+.state.on{color:var(--ok);background:var(--ok-dim)}.state.off{color:var(--faint);background:var(--panel3)}.state.unknown{color:var(--faint);background:var(--panel3)}
+.switch{position:relative;display:inline-block;width:44px;height:26px;flex:none;margin-top:2px}
+.switch input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer;z-index:2}
+.switch .track{position:absolute;inset:0;border-radius:99px;background:#24333a;transition:background .2s}
+.switch .knob{position:absolute;top:3px;inset-inline-start:3px;width:20px;height:20px;border-radius:50%;background:#cfdcdc;transition:transform .22s var(--ease);box-shadow:0 2px 6px rgba(0,0,0,.4)}
+.switch input:checked~.track{background:linear-gradient(135deg,#14b8a6,#0891b2)}
+.switch input:checked~.knob{transform:translateX(18px);background:#fff}
+body[dir=rtl] .switch input:checked~.knob{transform:translateX(-18px)}
+.switch input:focus-visible~.track{outline:2px solid var(--teal);outline-offset:2px}
+.ara-stats{display:none;margin-top:8px;font:11.5px/1.6 var(--mono);color:var(--teal);background:var(--teal-dim);border-radius:8px;padding:6px 9px}
+.ara-stats .sep{opacity:.4;margin:0 6px}
+.check{display:flex;align-items:center;gap:8px;color:var(--dim);font-size:12.5px;cursor:pointer;margin-top:4px}
+.check input{accent-color:var(--teal2);width:15px;height:15px}
+
+/* ── activity ── */
+.feed{display:flex;flex-direction:column;gap:6px;max-height:420px;overflow:auto;padding-inline-end:2px}
+.ev{display:grid;grid-template-columns:3px minmax(0,1fr) auto;gap:12px;align-items:center;padding:9px 12px 9px 0;border-radius:10px;background:var(--panel);border:1px solid var(--line);animation:rise .3s var(--ease) both}
+body[dir=rtl] .ev{padding:9px 0 9px 12px}
+.ev .bar{align-self:stretch;border-radius:3px;background:var(--ok)}
+.ev.bad .bar{background:var(--bad)}
+.ev.sw .bar{background:var(--warn)}
+.ev .path{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;color:var(--text);font-size:13px}
+.ev .path .ask{color:var(--dim)}
+.ev .path .fin{color:var(--ink);font-weight:650}
+.ev.bad .path .fin{color:var(--bad)}
+.ev .path svg{width:14px;height:14px;color:var(--faint)}
+body[dir=rtl] .ev .path svg{transform:scaleX(-1)}
+.ev .meta{display:flex;gap:6px;align-items:center;color:var(--faint);font:11.5px var(--mono);white-space:nowrap}
+.ev .meta .lat{color:var(--text);background:var(--panel3);padding:1px 7px;border-radius:6px}
+.ev .det{grid-column:2/4;color:var(--faint);font-size:12px;margin-top:-2px}
+.ev .det .x{color:var(--bad)}
+.badge{font-size:10.5px;font-weight:700;color:var(--teal);background:var(--teal-dim);padding:1px 7px;border-radius:6px}
+
+/* ── forms ── */
+label.l{display:block;color:var(--dim);font-size:12px;font-weight:650;margin:14px 0 6px}
+label.l b{color:var(--bad)}
+input,select,textarea{width:100%;height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line2);background:#081013;color:var(--ink);
+  font:inherit;font-size:13.5px;outline:none;transition:border-color .15s,box-shadow .15s}
+textarea{height:auto;padding:10px 12px;font:12px/1.6 var(--mono);resize:vertical;color:var(--text);white-space:pre;overflow:auto}
+input:focus,select:focus,textarea:focus{border-color:rgba(45,212,191,.6);box-shadow:0 0 0 3px rgba(45,212,191,.12)}
+input::placeholder{color:var(--faint)}
+input[readonly]{color:var(--text);font-family:var(--mono);font-size:12.5px}
+select{appearance:none;-webkit-appearance:none;cursor:pointer;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a9b9e' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-size:16px;background-position:right 12px center;padding-inline-end:36px}
+body[dir=rtl] select{background-position:left 12px center}
+.frow{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.kw{position:relative}
+.kw input{padding-inline-end:70px}
+.kw .btn{position:absolute;inset-inline-end:5px;top:5px;height:30px}
+.row{display:flex;gap:8px;align-items:center;margin-top:16px;flex-wrap:wrap}
+.hint{color:var(--faint);font-size:12px;margin-top:12px}
+.ok{color:var(--ok)}.bad{color:var(--bad)}
+#testResult{margin-top:12px;font-size:13px}
+#testResult:empty{display:none}
+#status:empty{display:none}
+#status{margin-bottom:12px;font-size:13px;padding:9px 12px;border-radius:10px;background:var(--panel);border:1px solid var(--line)}
+.copy{display:flex;gap:6px;align-items:center}
+.copy input{flex:1}
+
+/* ── drawer ── */
+.scrim{position:fixed;inset:0;background:rgba(2,6,8,.6);backdrop-filter:blur(3px);opacity:0;pointer-events:none;transition:opacity .25s;z-index:40}
+.drawer{position:fixed;top:0;bottom:0;inset-inline-end:0;width:min(520px,100vw);z-index:41;background:var(--bg2);border-inline-start:1px solid var(--line2);
+  transform:translateX(105%);transition:transform .32s var(--ease);display:flex;flex-direction:column;box-shadow:-30px 0 80px rgba(0,0,0,.5)}
+body[dir=rtl] .drawer{transform:translateX(-105%)}
+body.dr .scrim{opacity:1;pointer-events:auto}
+body.dr .drawer{transform:none}
+.dh{display:flex;align-items:center;gap:10px;padding:18px 22px;border-bottom:1px solid var(--line)}
+.dh h2{flex:1;color:var(--ink);font-size:16px}
+.db{padding:6px 22px 22px;overflow:auto;flex:1}
+.df{padding:14px 22px;border-top:1px solid var(--line);display:flex;gap:8px;align-items:center}
+.provs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:4px}
+.pv{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px;border-radius:11px;border:1px solid var(--line2);background:var(--panel);
+  color:var(--dim);font-size:11.5px;cursor:pointer;transition:all .15s;text-align:center;line-height:1.25}
+.pv .av{width:30px;height:30px;border-radius:9px;font-size:11px}
+.pv:hover{border-color:rgba(255,255,255,.2);color:var(--ink)}
+.pv.on{border-color:var(--teal);background:var(--teal-dim);color:var(--ink);box-shadow:0 0 0 3px rgba(45,212,191,.08)}
+#provider{display:none}
+
+/* ── toast ── */
+#toast{position:fixed;bottom:24px;left:50%;transform:translate(-50%,20px);opacity:0;pointer-events:none;z-index:60;transition:all .25s var(--ease);
+  background:#0f1b1f;border:1px solid var(--line2);color:var(--ink);padding:10px 16px;border-radius:12px;font-size:13px;box-shadow:0 12px 40px rgba(0,0,0,.5);max-width:90vw}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#toast.ok{border-color:rgba(52,211,153,.35)}#toast.bad{border-color:rgba(248,113,113,.4)}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid rgba(45,212,191,.25);border-top-color:var(--teal);border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.foot{margin-top:28px;color:var(--faint);font-size:12px;display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
+.foot code{font-family:var(--mono);color:var(--dim)}
+kbd{font:11px var(--mono);padding:1px 6px;border-radius:5px;border:1px solid var(--line2);background:var(--panel2);color:var(--dim)}
+
+@media (max-width:1100px){.grid{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:640px){.wrap,.top-in{padding-left:16px;padding-right:16px}.top-in{gap:10px}.brand small{display:none}.brand b{white-space:nowrap}#addBtn{width:36px;padding:0}#addBtn span{display:none}.toolbar .search{flex-basis:100%}.hide-sm{display:none!important}.frow{grid-template-columns:1fr}
+  .card{grid-template-columns:auto minmax(0,1fr)}.acts{grid-column:1/3;justify-content:flex-end}.provs{grid-template-columns:repeat(3,1fr)}.hero{flex-direction:column;align-items:flex-start}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+`;
+
+const ICON: Record<string, string> = {
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
+  bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+  copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
+  trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',
+  refresh: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
+  x: '<path d="M18 6L6 18M6 6l12 12"/>',
+  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  cube: '<path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M12 22V12M21 7l-9 5-9-5"/>',
+  route: '<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h8a4 4 0 0 0 0-8H8a4 4 0 0 1 0-8h8"/>',
+  check: '<path d="M20 6L9 17l-5-5"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  key: '<circle cx="8" cy="15" r="4"/><path d="M10.8 12.2L20 3M16 7l3 3"/>',
+  link: '<path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>',
+  sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
+  pulse: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
+};
+const icon = (n: string): string => `<svg class="i" viewBox="0 0 24 24">${ICON[n]}</svg>`;
+
+export function renderDashboardPage(providers: PageProvider[], version: string): string {
+  const providerOptions = providers.map((p) => `<option value="${p.id}">${p.label}</option>`).join('');
+  const boot = JSON.stringify({
+    version,
+    providers: providers.map((p) => ({ id: p.id, label: p.label, url: p.url, needsKey: p.needsKey })),
+    icons: ICON,
+  }).replace(/</g, '\\u003c');
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>ARA Gateway</title>
+<link rel="icon" href="${FAVICON}">
+<style>${CSS}</style>
+</head>
+<body>
+<div class="bg" aria-hidden="true"></div>
+
+<header class="top">
+  <div class="top-in">
+    <div class="brand">${LOGO_SVG}<div><b>ARA Gateway</b><small>by ARA TM · v${version}</small></div></div>
+    <div class="grow"></div>
+    <span class="pill hide-sm" id="health"><span class="dot"></span><span id="healthText">…</span></span>
+    <div class="seg" role="group" aria-label="Language"><button data-lang="en">EN</button><button data-lang="fa">فا</button></div>
+    <button id="addBtn" class="btn primary">${icon('plus')}<span data-i18n="addModel">Add model</span></button>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <div>
+      <h1 data-i18n-html="heroTitle">Your models, <span>inside Antigravity</span></h1>
+      <p data-i18n="heroSub">Add a provider, test it, and pick it in Antigravity's model menu. Changes apply instantly — no restart.</p>
+    </div>
+  </section>
+
+  <section class="stats">
+    <div class="stat"><div class="k">${icon('cube')}<span data-i18n="stModels">Models</span></div><div class="v" id="stModels">0</div><div class="s" id="stModelsSub">&nbsp;</div></div>
+    <div class="stat"><div class="k">${icon('route')}<span data-i18n="stRequests">Requests</span></div><div class="v" id="stReq">0</div><div class="s" data-i18n="stRecent">recent</div><div class="spark" id="spark"></div></div>
+    <div class="stat"><div class="k">${icon('check')}<span data-i18n="stSuccess">Success rate</span></div><div class="v" id="stOk">—</div><div class="s" id="stOkSub">&nbsp;</div></div>
+    <div class="stat"><div class="k">${icon('clock')}<span data-i18n="stLatency">Avg. latency</span></div><div class="v" id="stLat">—</div><div class="s" id="stUp">&nbsp;</div></div>
+  </section>
+
+  <div class="grid">
+    <div class="col">
+      <section class="panel">
+        <div class="ph"><h2 data-i18n="models">Models</h2><span class="tag" id="count"></span></div>
+        <p class="psub" data-i18n="modelsSub">Everything here shows up in Antigravity's model picker. Disabled models stay saved but hidden.</p>
+        <div class="toolbar">
+          <div class="search">${icon('search')}<input id="search" data-i18n-ph="searchPh" placeholder="Search models, providers, URLs…" autocomplete="off"></div>
+          <button class="btn sm" id="testAllBtn">${icon('bolt')}<span data-i18n="testAll">Test all</span></button>
+          <button class="btn sm warn" id="disableFailedBtn" disabled>Disable failed (0)</button>
+          <button class="btn sm" id="testDisabledBtn" disabled>Test disabled (0)</button>
+          <button class="ib" id="refreshBtn" data-i18n-title="refresh" title="Refresh">${icon('refresh')}</button>
+        </div>
+        <div id="status" aria-live="polite"></div>
+        <div id="list" class="models"><div class="empty"><span class="spin"></span></div></div>
+      </section>
+
+      <section class="panel">
+        <div class="ph"><h2 data-i18n="activity">Routing activity</h2><span class="tag" data-i18n="live">live</span></div>
+        <p class="psub" data-i18n="activitySub">Who actually answered each request. Antigravity keeps showing the model you picked; switches happen here.</p>
+        <div id="routingList" class="feed"><div class="empty">${icon('pulse')}<span data-i18n="noActivity">No requests yet</span><p data-i18n="noActivitySub">Send a message in Antigravity and it shows up here within a few seconds.</p></div></div>
+      </section>
+    </div>
+
+    <div class="col">
+      <section class="panel">
+        <div class="ph">${icon('sliders')}<h2 data-i18n="router">Router</h2></div>
+        <div class="opt">
+          <div class="ot"><b><span data-i18n="smartRouter">Smart router &amp; failover</span> <span class="state unknown" id="autoState">…</span></b>
+            <p data-i18n="smartRouterSub">Failed requests move to the next good model, and "Auto (Smart Router)" picks the best model for each request.</p></div>
+          <label class="switch"><input type="checkbox" id="autoToggle" checked aria-label="Smart router"><span class="track"></span><span class="knob"></span></label>
+        </div>
+        <div class="opt">
+          <div class="ot"><b><span data-i18n="araMode">ARA Mode · context compaction</span> <span class="state unknown" id="araState">…</span></b>
+            <p data-i18n="araModeSub">When a chat outgrows a model's window, a judge model drops old tool output that's no longer needed. What stays is kept word for word.</p>
+            <div class="ara-stats" id="araStats"></div></div>
+          <label class="switch"><input type="checkbox" id="araToggle" checked aria-label="ARA Mode"><span class="track"></span><span class="knob"></span></label>
+        </div>
+        <div class="opt">
+          <div class="ot"><label class="check"><input type="checkbox" id="noticeToggle"><span data-i18n="notice">Show a short "routed to …" note inside answers</span></label></div>
+        </div>
+      </section>
+
+      <section class="panel" id="gatewayPanel">
+        <div class="ph">${icon('key')}<h2 data-i18n="unified">Unified API key</h2></div>
+        <p class="psub" data-i18n="unifiedSub">Use all your models from Claude Code or any Anthropic-compatible tool. Claude model names route to your best model automatically.</p>
+        <label class="l" data-i18n="baseUrl">Base URL</label>
+        <div class="copy"><input id="gwBase" readonly><button class="ib" data-copy="gwBase" title="Copy">${icon('copy')}</button></div>
+        <label class="l" data-i18n="apiKey">API key</label>
+        <div class="kw" dir="ltr"><input id="gwKey" readonly type="password"><button type="button" class="btn sm ghost" id="gwShow" data-i18n="show">Show</button></div>
+        <label class="l" data-i18n="setup">Setup (new terminal, then run claude)</label>
+        <textarea id="gwSnippet" readonly rows="6" spellcheck="false" dir="ltr"></textarea>
+        <div class="row">
+          <button class="btn sm" id="gwCopy">${icon('copy')}<span data-i18n="copySetup">Copy setup</span></button>
+          <div class="grow"></div>
+          <button class="btn sm danger" id="gwRegen" data-i18n="regen">Regenerate key</button>
+        </div>
+        <p class="hint" data-i18n="keyHint">Anyone with this key can use your models. Regenerate it if it leaks.</p>
+      </section>
+    </div>
+  </div>
+
+  <footer class="foot">
+    <span>ARA Gateway v${version}</span>
+    <span><code>ara doctor</code> · <code>ara logs</code></span>
+    <span><kbd>N</kbd> <span data-i18n="kbdAdd">add model</span> · <kbd>/</kbd> <span data-i18n="kbdSearch">search</span></span>
+  </footer>
+</main>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="addPanel" aria-label="Add model" aria-hidden="true">
+  <div class="dh"><h2 data-i18n="addTitle">Add a model</h2><button class="ib" id="closeAdd" title="Close">${icon('x')}</button></div>
+  <div class="db">
+    <label class="l" data-i18n="provider">Provider</label>
+    <div class="provs" id="provs"></div>
+    <select id="provider">${providerOptions}</select>
+    <div class="frow">
+      <div><label class="l"><span data-i18n="modelId">Model ID</span> <b>*</b></label><input id="id" placeholder="gpt-4o" dir="ltr"></div>
+      <div><label class="l" data-i18n="displayName">Display name</label><input id="displayName" data-i18n-ph="displayPh" placeholder="e.g. GPT-4o"></div>
+    </div>
+    <label class="l"><span data-i18n="apiKey">API key</span> <b id="keyReq">*</b></label>
+    <div class="kw" dir="ltr"><input id="apiKey" type="password" placeholder="sk-…" autocomplete="off" dir="ltr"><button type="button" class="btn sm ghost" id="keyToggle" data-i18n="show">Show</button></div>
+    <label class="l" data-i18n="endpoint">Endpoint</label>
+    <input id="apiUrl" placeholder="https://api.openai.com/v1/chat/completions" dir="ltr">
+    <p class="hint" data-i18n="endpointHint">Filled in for each provider. Change it only for custom or self-hosted endpoints.</p>
+    <div id="testResult" aria-live="polite"></div>
+  </div>
+  <div class="df">
+    <button class="btn" id="testBtn">${icon('bolt')}<span data-i18n="testConn">Test Connection</span></button>
+    <div class="grow"></div>
+    <button class="btn primary" id="saveBtn" data-i18n="save">Save model</button>
+  </div>
+</aside>
+
+<div id="toast" role="status"></div>
+<script>window.__ARA__=${boot};</script>
+<script>${CLIENT_JS}</script>
+</body>
+</html>`;
+}
+
+// Client script. Plain ES5 so it runs in any embedded browser; no template literals.
+const CLIENT_JS = String.raw`
+(function () {
+  var B = window.__ARA__;
+  var $ = function (id) { return document.getElementById(id); };
+  var PROV = {}; B.providers.forEach(function (p) { PROV[p.id] = p; });
+  var COLORS = { openai: ['#10a37f', 'OA'], anthropic: ['#d97757', 'AN'], google: ['#4285f4', 'G'], openrouter: ['#6366f1', 'OR'],
+    ollama: ['#3f4b52', 'OL'], 'free-router': ['#d97706', 'FR'], custom: ['#64748b', '{ }'] };
+
+  // ── i18n ──
+  var T = {
+    en: {
+      addModel: 'Add model', heroTitle: 'Your models, <span>inside Antigravity</span>',
+      heroSub: "Add a provider, test it, and pick it in Antigravity's model menu. Changes apply instantly — no restart.",
+      stModels: 'Models', stRequests: 'Requests', stRecent: 'recent', stSuccess: 'Success rate', stLatency: 'Avg. latency',
+      models: 'Models', modelsSub: "Everything here shows up in Antigravity's model picker. Disabled models stay saved but hidden.",
+      searchPh: 'Search models, providers, URLs…', testAll: 'Test all', refresh: 'Refresh',
+      activity: 'Routing activity', live: 'live', activitySub: 'Who actually answered each request. Antigravity keeps showing the model you picked; switches happen here.',
+      noActivity: 'No requests yet', noActivitySub: 'Send a message in Antigravity and it shows up here within a few seconds.',
+      router: 'Router', smartRouter: 'Smart router & failover', smartRouterSub: 'Failed requests move to the next good model, and "Auto (Smart Router)" picks the best model for each request.',
+      araMode: 'ARA Mode · context compaction', araModeSub: "When a chat outgrows a model's window, a judge model drops old tool output that's no longer needed. What stays is kept word for word.",
+      notice: 'Show a short "routed to …" note inside answers',
+      unified: 'Unified API key', unifiedSub: 'Use all your models from Claude Code or any Anthropic-compatible tool. Claude model names route to your best model automatically.',
+      baseUrl: 'Base URL', apiKey: 'API key', setup: 'Setup (new terminal, then run claude)', copySetup: 'Copy setup', regen: 'Regenerate key',
+      keyHint: 'Anyone with this key can use your models. Regenerate it if it leaks.', show: 'Show', hide: 'Hide',
+      kbdAdd: 'add model', kbdSearch: 'search',
+      addTitle: 'Add a model', provider: 'Provider', modelId: 'Model ID', displayName: 'Display name', displayPh: 'e.g. GPT-4o',
+      endpoint: 'Endpoint', endpointHint: 'Filled in for each provider. Change it only for custom or self-hosted endpoints.',
+      testConn: 'Test Connection', save: 'Save model', saving: 'Saving…',
+      online: 'Online', offline: 'Gateway offline', up: 'up', enabled: 'enabled', disabledN: 'disabled',
+      of: 'of', healthyOf: 'healthy in last test', none: 'none yet',
+      disableFailed: 'Disable failed', testDisabled: 'Test disabled', testing: 'Testing',
+      chipOff: 'off', chipPass: 'ok', chipFail: 'failed',
+      tTest: 'Test connection', tReuse: 'Duplicate settings', tDelete: 'Delete', tOn: 'Enabled — click to disable', tOff: 'Disabled — click to enable',
+      noModels: 'No models yet', noModelsSub: 'Click "Add model" to connect your first provider.', noMatch: 'No models match',
+      loadFail: 'Could not load models', direct: 'direct', switches: 'switches', sw1: 'switch',
+      confirmDelete: 'Delete "{0}"? This cannot be undone.', removed: 'Removed "{0}"',
+      confirmDisable: 'Disable {0} failed model(s)? They stay in the list; the router stops using them.',
+      testOk: 'Connection works', testFailMsg: 'Connection failed: {0}', connected: 'Connected', failed: 'Failed',
+      testAllDone: 'Test all: {0}/{1} healthy', disabledDone: 'Disabled {0}/{1} failed models', reenabled: '{0}/{1} disabled models came back and were re-enabled',
+      backOn: '"{0}" is back on', turnedOff: '"{0}" disabled', saved: 'Saved "{0}". It appears in Antigravity in a moment.',
+      netErr: 'Network error', copied: 'Copied', newKey: 'New key generated', confirmRegen: 'Regenerate the key? Tools using the old key must be updated.',
+      reuseLoaded: 'Settings loaded — check and save', reuseNoKey: 'Settings loaded — enter the API key',
+      routerOn: 'Smart router is ON', routerOff: 'Smart router is OFF', araOn: 'ARA Mode is ON', araOff: 'ARA Mode is OFF',
+      noticeOn: 'Routing note in answers: ON', noticeOff: 'Routing note in answers: OFF', lastAra: 'Last compaction', judge: 'judge', kept: 'kept', dropped: 'dropped', fellBack: 'fell back to local compression',
+      unreachable: '(gateway unreachable)', noKey: 'No key needed'
+    },
+    fa: {
+      addModel: 'افزودن مدل', heroTitle: 'مدل‌های خودتان، <span>داخل Antigravity</span>',
+      heroSub: 'سرویس‌دهنده را اضافه کنید، تست کنید و از منوی مدل Antigravity انتخابش کنید. تغییرات فوراً اعمال می‌شوند و نیازی به ری‌استارت نیست.',
+      stModels: 'مدل‌ها', stRequests: 'درخواست‌ها', stRecent: 'اخیر', stSuccess: 'نرخ موفقیت', stLatency: 'میانگین تأخیر',
+      models: 'مدل‌ها', modelsSub: 'همهٔ مدل‌های این لیست در منوی مدل Antigravity دیده می‌شوند. مدل‌های غیرفعال ذخیره می‌مانند ولی نمایش داده نمی‌شوند.',
+      searchPh: 'جستجوی مدل، سرویس‌دهنده یا آدرس…', testAll: 'تست همه', refresh: 'بارگذاری دوباره',
+      activity: 'فعالیت مسیریابی', live: 'زنده', activitySub: 'اینجا می‌بینید هر درخواست را واقعاً کدام مدل جواب داده است. Antigravity همان مدلی را نشان می‌دهد که انتخاب کرده‌اید؛ جابه‌جایی‌ها اینجا ثبت می‌شوند.',
+      noActivity: 'هنوز درخواستی نیامده', noActivitySub: 'در Antigravity پیامی بفرستید؛ چند ثانیه بعد اینجا نمایش داده می‌شود.',
+      router: 'روتر', smartRouter: 'روتر هوشمند و جابه‌جایی خودکار', smartRouterSub: 'درخواست‌های ناموفق به مدل سالم بعدی می‌روند و «Auto (Smart Router)» برای هر درخواست بهترین مدل را انتخاب می‌کند.',
+      araMode: 'ARA Mode · فشرده‌سازی کانتکست', araModeSub: 'وقتی گفتگو از ظرفیت مدل بیشتر شود، یک مدل داور خروجی‌های قدیمی و غیرضروری ابزارها را حذف می‌کند. هر چیزی که می‌ماند عیناً حفظ می‌شود.',
+      notice: 'نمایش یادداشت کوتاه «مسیریابی به …» داخل پاسخ‌ها',
+      unified: 'کلید API واحد', unifiedSub: 'از همهٔ مدل‌هایتان در Claude Code یا هر ابزار سازگار با Anthropic استفاده کنید. نام مدل‌های Claude خودکار به بهترین مدل شما هدایت می‌شوند.',
+      baseUrl: 'آدرس پایه', apiKey: 'کلید API', setup: 'راه‌اندازی (در ترمینال جدید، بعد claude را اجرا کنید)', copySetup: 'کپی دستورها', regen: 'ساخت کلید جدید',
+      keyHint: 'هر کسی این کلید را داشته باشد می‌تواند از مدل‌های شما استفاده کند. اگر لو رفت، کلید جدید بسازید.', show: 'نمایش', hide: 'پنهان',
+      kbdAdd: 'افزودن مدل', kbdSearch: 'جستجو',
+      addTitle: 'افزودن مدل', provider: 'سرویس‌دهنده', modelId: 'شناسهٔ مدل', displayName: 'نام نمایشی', displayPh: 'مثلاً GPT-4o',
+      endpoint: 'آدرس API', endpointHint: 'برای هر سرویس‌دهنده خودکار پر می‌شود. فقط برای سرور اختصاصی یا شخصی تغییرش دهید.',
+      testConn: 'تست اتصال', save: 'ذخیرهٔ مدل', saving: 'در حال ذخیره…',
+      online: 'آنلاین', offline: 'گیت‌وی در دسترس نیست', up: 'مدت فعالیت:', enabled: 'فعال', disabledN: 'غیرفعال',
+      of: 'از', healthyOf: 'سالم در آخرین تست', none: 'هنوز نه',
+      disableFailed: 'غیرفعال‌سازی ناموفق‌ها', testDisabled: 'تست غیرفعال‌ها', testing: 'در حال تست',
+      chipOff: 'خاموش', chipPass: 'سالم', chipFail: 'ناموفق',
+      tTest: 'تست اتصال', tReuse: 'کپی تنظیمات', tDelete: 'حذف', tOn: 'فعال — برای غیرفعال کردن کلیک کنید', tOff: 'غیرفعال — برای فعال کردن کلیک کنید',
+      noModels: 'هنوز مدلی ندارید', noModelsSub: 'روی «افزودن مدل» بزنید تا اولین سرویس‌دهنده را وصل کنید.', noMatch: 'مدلی پیدا نشد برای',
+      loadFail: 'بارگذاری مدل‌ها ناموفق بود', direct: 'مستقیم', switches: 'جابه‌جایی', sw1: 'جابه‌جایی',
+      confirmDelete: '«{0}» حذف شود؟ این کار برگشت‌پذیر نیست.', removed: '«{0}» حذف شد',
+      confirmDisable: '{0} مدل ناموفق غیرفعال شود؟ در لیست می‌مانند ولی روتر دیگر از آن‌ها استفاده نمی‌کند.',
+      testOk: 'اتصال برقرار است', testFailMsg: 'اتصال ناموفق: {0}', connected: 'متصل شد', failed: 'ناموفق',
+      testAllDone: 'تست همه: {0} از {1} سالم', disabledDone: '{0} از {1} مدل ناموفق غیرفعال شدند', reenabled: '{0} از {1} مدل غیرفعال دوباره وصل و فعال شدند',
+      backOn: '«{0}» دوباره فعال شد', turnedOff: '«{0}» غیرفعال شد', saved: '«{0}» ذخیره شد و تا لحظاتی دیگر در Antigravity نمایش داده می‌شود.',
+      netErr: 'خطای شبکه', copied: 'کپی شد', newKey: 'کلید جدید ساخته شد', confirmRegen: 'کلید جدید ساخته شود؟ ابزارهایی که از کلید قبلی استفاده می‌کنند باید به‌روز شوند.',
+      reuseLoaded: 'تنظیمات بارگذاری شد؛ بررسی و ذخیره کنید', reuseNoKey: 'تنظیمات بارگذاری شد؛ کلید API را وارد کنید',
+      routerOn: 'روتر هوشمند روشن شد', routerOff: 'روتر هوشمند خاموش شد', araOn: 'ARA Mode روشن شد', araOff: 'ARA Mode خاموش شد',
+      noticeOn: 'یادداشت مسیریابی در پاسخ‌ها: روشن', noticeOff: 'یادداشت مسیریابی در پاسخ‌ها: خاموش', lastAra: 'آخرین فشرده‌سازی', judge: 'داور', kept: 'حفظ', dropped: 'حذف', fellBack: 'به فشرده‌سازی محلی برگشت',
+      unreachable: '(گیت‌وی در دسترس نیست)', noKey: 'کلید لازم نیست'
+    }
+  };
+  var lang = 'en';
+  try { lang = localStorage.getItem('ara.lang') || ((navigator.language || '').indexOf('fa') === 0 ? 'fa' : 'en'); } catch (e) {}
+  function t(k) {
+    var s = (T[lang] && T[lang][k]) || T.en[k] || k;
+    for (var i = 1; i < arguments.length; i++) s = s.split('{' + (i - 1) + '}').join(String(arguments[i]));
+    return s;
+  }
+  function applyLang() {
+    document.documentElement.lang = lang;
+    document.body.dir = lang === 'fa' ? 'rtl' : 'ltr';
+    [].forEach.call(document.querySelectorAll('[data-i18n]'), function (el) { el.textContent = t(el.getAttribute('data-i18n')); });
+    [].forEach.call(document.querySelectorAll('[data-i18n-html]'), function (el) { el.innerHTML = t(el.getAttribute('data-i18n-html')); });
+    [].forEach.call(document.querySelectorAll('[data-i18n-ph]'), function (el) { el.placeholder = t(el.getAttribute('data-i18n-ph')); });
+    [].forEach.call(document.querySelectorAll('[data-i18n-title]'), function (el) { el.title = t(el.getAttribute('data-i18n-title')); });
+    [].forEach.call(document.querySelectorAll('[data-lang]'), function (b) { b.className = b.getAttribute('data-lang') === lang ? 'on' : ''; });
+  }
+  [].forEach.call(document.querySelectorAll('[data-lang]'), function (b) {
+    b.addEventListener('click', function () {
+      lang = b.getAttribute('data-lang');
+      try { localStorage.setItem('ara.lang', lang); } catch (e) {}
+      applyLang(); render(); renderRouting(lastEvents); renderAutoState(autoToggle.checked); renderAraState(araToggle.checked); renderHealth(); applyProvider(); renderStats();
+    });
+  });
+
+  function ic(n) { return '<svg class="i" viewBox="0 0 24 24">' + B.icons[n] + '</svg>'; }
+  function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+  function attr(s) { return esc(s).replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+  function avatar(p, extra) {
+    var c = COLORS[p] || COLORS.custom;
+    return '<div class="av" style="background:linear-gradient(135deg,' + c[0] + ',' + c[0] + 'cc)">' + esc(c[1]) + (extra || '') + '</div>';
+  }
+  function host(u) { try { return new URL(u).host; } catch (e) { return u || ''; } }
+
+  var toastEl = $('toast'), toastTimer = null;
+  function toast(msg, cls) {
+    toastEl.textContent = msg;
+    toastEl.className = 'show ' + (cls || '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.className = ''; }, 3200);
+  }
+  var statusEl = $('status');
+  function note(msg, cls) { statusEl.innerHTML = '<span class="' + (cls || '') + '">' + esc(msg) + '</span>'; }
+
+  function fetchJSON(url, opts, tries) {
+    opts = opts || {};
+    var max = tries || 4;
+    return new Promise(function (resolve, reject) {
+      var attempt = 0;
+      function go() {
+        attempt++;
+        var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+        var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 6000) : null;
+        fetch(url, ctrl ? Object.assign({}, opts, { signal: ctrl.signal }) : opts).then(function (r) {
+          if (timer) clearTimeout(timer);
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          return r.json();
+        }).then(resolve).catch(function (e) {
+          if (attempt >= max) { reject(e); return; }
+          setTimeout(go, 700);
+        });
+      }
+      go();
+    });
+  }
+  function post(url, body) {
+    return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) })
+      .then(function (r) { return r.json(); });
+  }
+
+  // ── health pill ──
+  var health = null;
+  function fmtDur(s) {
+    s = Math.floor(s);
+    if (s < 60) return s + 's';
+    if (s < 3600) return Math.floor(s / 60) + 'm';
+    if (s < 86400) return Math.floor(s / 3600) + 'h ' + Math.floor((s % 3600) / 60) + 'm';
+    return Math.floor(s / 86400) + 'd ' + Math.floor((s % 86400) / 3600) + 'h';
+  }
+  function renderHealth() {
+    var pill = $('health'), txt = $('healthText');
+    if (!health) { pill.className = 'pill hide-sm off'; txt.textContent = t('offline'); $('stUp').innerHTML = '&nbsp;'; return; }
+    pill.className = 'pill hide-sm on';
+    txt.innerHTML = esc(t('online')) + ' <span class="sep">·</span> <bdi dir="ltr">127.0.0.1:' + esc(health.port) + (health.memory ? ' · ' + esc(health.memory.rssMB) + ' MB' : '') + '</bdi>';
+    $('stUp').textContent = t('up') + ' ' + fmtDur(health.uptime || 0);
+  }
+  function loadHealth() {
+    fetchJSON('/ara/health', {}, 1).then(function (h) { health = h; renderHealth(); }).catch(function () { health = null; renderHealth(); });
+  }
+  setInterval(loadHealth, 10000);
+  loadHealth();
+
+  // ── provider picker in the drawer ──
+  var provider = $('provider'), idEl = $('id'), nameEl = $('displayName'), keyEl = $('apiKey'), urlEl = $('apiUrl'), keyReq = $('keyReq');
+  var KNOWN_URLS = {}; B.providers.forEach(function (p) { KNOWN_URLS[p.url] = true; });
+  $('provs').innerHTML = B.providers.map(function (p) {
+    return '<button type="button" class="pv" data-p="' + attr(p.id) + '">' + avatar(p.id) + '<span>' + esc(p.label.replace(/ \(.*\)$/, '')) + '</span></button>';
+  }).join('');
+  $('provs').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('.pv') : null;
+    if (!b) return;
+    provider.value = b.getAttribute('data-p');
+    applyProvider();
+  });
+  function applyProvider() {
+    var p = provider.value;
+    var cur = (urlEl.value || '').trim();
+    if (!cur || KNOWN_URLS[cur]) urlEl.value = (PROV[p] && PROV[p].url) || '';
+    var needs = !PROV[p] || PROV[p].needsKey !== false;
+    keyEl.placeholder = needs ? 'sk-…' : t('noKey');
+    keyReq.style.display = needs ? 'inline' : 'none';
+    [].forEach.call(document.querySelectorAll('.pv'), function (b) { b.className = 'pv' + (b.getAttribute('data-p') === p ? ' on' : ''); });
+  }
+  provider.addEventListener('change', applyProvider);
+
+  // ── drawer ──
+  var drawer = $('addPanel');
+  function openAdd(focus) {
+    document.body.classList.add('dr');
+    drawer.setAttribute('aria-hidden', 'false');
+    if (focus !== false) setTimeout(function () { idEl.focus(); }, 280);
+  }
+  function closeAdd() { document.body.classList.remove('dr'); drawer.setAttribute('aria-hidden', 'true'); }
+  $('addBtn').addEventListener('click', function () { openAdd(); });
+  $('closeAdd').addEventListener('click', closeAdd);
+  $('scrim').addEventListener('click', closeAdd);
+  document.addEventListener('keydown', function (e) {
+    var typing = /INPUT|TEXTAREA|SELECT/.test((e.target && e.target.tagName) || '');
+    if (e.key === 'Escape') closeAdd();
+    else if (!typing && (e.key === 'n' || e.key === 'N')) { e.preventDefault(); openAdd(); }
+    else if (!typing && e.key === '/') { e.preventDefault(); $('search').focus(); }
+  });
+
+  // ── models ──
+  var list = $('list'), searchEl = $('search'), countEl = $('count');
+  var testStatuses = {}, testInfo = {}, testingNames = {}, bulkRunning = false, models = [];
+
+  function cardHtml(m, i) {
+    var ts = testStatuses[m.name];
+    var testing = testingNames[m.name];
+    var hd = '<span class="hd ' + (testing ? 'run' : ts || '') + '"></span>';
+    var chips = '';
+    if (m.disabled) chips += '<span class="chip off">' + esc(t('chipOff')) + '</span>';
+    if (!testing && ts === 'pass') chips += '<span class="chip pass" title="' + attr(testInfo[m.name] || '') + '">' + esc(t('chipPass')) + '</span>';
+    if (!testing && ts === 'fail') chips += '<span class="chip fail" title="' + attr(testInfo[m.name] || '') + '">' + esc(t('chipFail')) + '</span>';
+    if (testing) chips += '<span class="spin"></span>';
+    var label = (PROV[m.provider] && PROV[m.provider].label.replace(/ \(.*\)$/, '')) || m.provider;
+    return '<div class="card' + (testing ? ' testing' : '') + (m.disabled ? ' off' : '') + '" style="animation-delay:' + Math.min(i * 30, 300) + 'ms" data-name="' + attr(m.name) + '">' +
+      avatar(m.provider, hd) +
+      '<div class="mi"><div class="mn">' + esc(m.displayName) + ' <span class="chip">' + esc(label) + '</span>' + chips + '</div>' +
+      '<div class="md" dir="ltr"><span title="' + attr(m.apiUrl) + '">' + ic('link') + esc(host(m.apiUrl)) + '</span>' +
+      '<span>' + ic('cube') + esc(m.externalModelName) + '</span>' +
+      (m.keyMasked ? '<span>' + ic('key') + esc(m.keyMasked) + '</span>' : '') + '</div></div>' +
+      '<div class="acts">' +
+      '<button class="ib" data-action="test" data-name="' + attr(m.name) + '" title="' + attr(t('tTest')) + '">' + ic('bolt') + '</button>' +
+      '<button class="ib" data-action="reuse" data-name="' + attr(m.name) + '" data-provider="' + attr(m.provider) + '" data-url="' + attr(m.apiUrl) + '" data-extname="' + attr(m.externalModelName) + '" data-display="' + attr(m.displayName) + '" title="' + attr(t('tReuse')) + '">' + ic('copy') + '</button>' +
+      '<button class="ib del" data-action="delete" data-name="' + attr(m.name) + '" title="' + attr(t('tDelete')) + '">' + ic('trash') + '</button>' +
+      '<button class="tg' + (m.disabled ? '' : ' on') + '" data-action="toggle" data-name="' + attr(m.name) + '" data-disabled="' + (m.disabled ? '1' : '') + '" title="' + attr(m.disabled ? t('tOff') : t('tOn')) + '" aria-pressed="' + (m.disabled ? 'false' : 'true') + '"></button>' +
+      '</div></div>';
+  }
+
+  function matches(m, q) {
+    if (!q) return true;
+    q = q.toLowerCase();
+    return (m.displayName + ' ' + m.name + ' ' + m.provider + ' ' + m.apiUrl + ' ' + m.externalModelName).toLowerCase().indexOf(q) !== -1;
+  }
+
+  function render() {
+    renderToolbar();
+    renderStats();
+    var q = (searchEl.value || '').trim();
+    var shown = models.filter(function (m) { return matches(m, q); });
+    countEl.textContent = models.length ? (q ? shown.length + ' / ' + models.length : String(models.length)) : '';
+    if (!models.length) {
+      list.innerHTML = '<div class="empty">' + ic('cube') + esc(t('noModels')) + '<p>' + esc(t('noModelsSub')) + '</p></div>';
+      return;
+    }
+    if (!shown.length) {
+      list.innerHTML = '<div class="empty">' + ic('search') + esc(t('noMatch')) + ' "' + esc(q) + '"</div>';
+      return;
+    }
+    list.innerHTML = shown.map(cardHtml).join('');
+  }
+
+  function load() {
+    fetchJSON('/api/models', {}, 6).then(function (data) {
+      models = data.models || [];
+      render();
+    }).catch(function (e) {
+      list.innerHTML = '<div class="empty">' + ic('pulse') + esc(t('loadFail')) + '<p>' + esc(e.message) + '</p></div>';
+    });
+  }
+  searchEl.addEventListener('input', render);
+  $('refreshBtn').addEventListener('click', function () { load(); loadRouting(); loadHealth(); });
+
+  // ── stats ──
+  var lastEvents = [];
+  function renderStats() {
+    var on = models.filter(function (m) { return !m.disabled; }).length;
+    $('stModels').innerHTML = on + '<small>/ ' + models.length + '</small>';
+    var tested = 0, pass = 0;
+    models.forEach(function (m) { if (testStatuses[m.name]) { tested++; if (testStatuses[m.name] === 'pass') pass++; } });
+    $('stModelsSub').textContent = tested ? (pass + ' ' + t('of') + ' ' + tested + ' ' + t('healthyOf')) : (on + ' ' + t('enabled') + ' · ' + (models.length - on) + ' ' + t('disabledN'));
+    var ev = lastEvents;
+    $('stReq').textContent = String(ev.length);
+    if (!ev.length) { $('stOk').textContent = '—'; $('stLat').textContent = '—'; $('stOkSub').textContent = t('none'); $('spark').innerHTML = ''; return; }
+    var ok = ev.filter(function (e) { return e.ok; }).length;
+    $('stOk').innerHTML = Math.round((ok / ev.length) * 100) + '<small>%</small>';
+    $('stOkSub').textContent = ok + ' / ' + ev.length;
+    var avg = ev.reduce(function (a, e) { return a + (e.durationMs || 0); }, 0) / ev.length;
+    $('stLat').innerHTML = (avg / 1000).toFixed(1) + '<small>s</small>';
+    var last = ev.slice(0, 24).reverse();
+    var max = Math.max.apply(null, last.map(function (e) { return e.durationMs || 1; }));
+    $('spark').innerHTML = last.map(function (e) {
+      return '<i class="' + (e.ok ? '' : 'f') + '" style="height:' + Math.max(4, Math.round(((e.durationMs || 1) / max) * 34)) + 'px"></i>';
+    }).join('');
+  }
+
+  // ── routing activity ──
+  var routingList = $('routingList');
+  function fmtTime(ts) { return new Date(ts).toTimeString().slice(0, 8); }
+  function renderRouting(events) {
+    lastEvents = events || [];
+    renderStats();
+    if (!lastEvents.length) return;
+    routingList.innerHTML = lastEvents.map(function (e, i) {
+      var n = (e.attempts || []).length;
+      var pct = e.ara && e.ara.tokensBefore > 0 ? Math.max(0, Math.round((1 - e.ara.tokensAfter / e.ara.tokensBefore) * 100)) : 0;
+      var cls = !e.ok ? 'bad' : n ? 'sw' : '';
+      var det = n ? '<div class="det">' + e.attempts.map(function (a) { return '<span class="x">' + esc(a.model) + '</span>: ' + esc(a.reason); }).join(' → ') + '</div>' : '';
+      return '<div class="ev ' + cls + '" style="animation-delay:' + Math.min(i * 20, 200) + 'ms"><span class="bar"></span>' +
+        '<div class="path"><span class="ask">' + esc(e.requested) + '</span>' + ic('arrow') + '<span class="fin">' + esc(e.final) + '</span>' +
+        (e.ara ? '<span class="badge">ARA −' + pct + '%</span>' : '') + '</div>' +
+        '<div class="meta"><span>' + (n ? n + ' ' + esc(n > 1 ? t('switches') : t('sw1')) : esc(t('direct'))) + (e.isStream ? ' · stream' : '') + '</span>' +
+        '<span class="lat">' + ((e.durationMs || 0) / 1000).toFixed(1) + 's</span><span>' + fmtTime(e.ts) + '</span></div>' + det + '</div>';
+    }).join('');
+  }
+  function loadRouting() {
+    fetchJSON('/api/routing/recent', {}, 2).then(function (d) { renderRouting(d.events || []); }).catch(function () {});
+  }
+  setInterval(loadRouting, 4000);
+  loadRouting();
+
+  // ── router switches ──
+  var autoToggle = $('autoToggle'), autoState = $('autoState'), araToggle = $('araToggle'), araState = $('araState'), araStats = $('araStats'), noticeToggle = $('noticeToggle');
+  function fmtK(n) { return n >= 1000 ? Math.round(n / 1000) + 'k' : String(n); }
+  function renderAraStats(s) {
+    if (!s) { araStats.style.display = 'none'; return; }
+    araStats.style.display = 'block';
+    var sep = '<span class="sep">·</span>';
+    araStats.innerHTML = s.fellBack
+      ? esc(t('lastAra')) + ': ' + esc(t('fellBack')) + sep + esc(t('judge')) + ' ' + esc(s.judge)
+      : esc(t('lastAra')) + ': ~' + fmtK(s.tokensBefore) + ' → ~' + fmtK(s.tokensAfter) + sep + s.callsKept + ' ' + esc(t('kept')) + ', ' + s.callsDropped + ' ' + esc(t('dropped')) + sep + esc(t('judge')) + ' ' + esc(s.judge) + sep + (s.durationMs / 1000).toFixed(1) + 's';
+  }
+  function renderAutoState(on) { autoToggle.checked = on; autoState.textContent = on ? 'ON' : 'OFF'; autoState.className = 'state ' + (on ? 'on' : 'off'); }
+  function renderAraState(on) { araToggle.checked = on; araState.textContent = on ? 'ON' : 'OFF'; araState.className = 'state ' + (on ? 'on' : 'off'); }
+  function loadAutoState() {
+    fetchJSON('/api/router/status', {}, 5).then(function (s) {
+      renderAutoState(!!s.autoRouter); renderAraState(!!s.araMode); renderAraStats(s.ara || null); noticeToggle.checked = !!s.switchNotice;
+    }).catch(function () {
+      autoState.className = 'state unknown'; autoState.textContent = '?'; araState.className = 'state unknown'; araState.textContent = '?';
+    });
+  }
+  function bindToggle(el, field, onMsg, offMsg, renderFn) {
+    el.addEventListener('change', function () {
+      var want = el.checked, body = {};
+      body[field] = want;
+      el.disabled = true;
+      post('/api/router/toggle', body).then(function (s) {
+        el.disabled = false;
+        if (s.error) { toast(s.error, 'bad'); loadAutoState(); return; }
+        var on = field === 'enabled' ? !!s.autoRouter : !!s[field];
+        renderFn(on);
+        toast(on ? t(onMsg) : t(offMsg), on ? 'ok' : '');
+      }).catch(function () { el.disabled = false; toast(t('netErr'), 'bad'); loadAutoState(); });
+    });
+  }
+  bindToggle(autoToggle, 'enabled', 'routerOn', 'routerOff', renderAutoState);
+  bindToggle(araToggle, 'araMode', 'araOn', 'araOff', renderAraState);
+  bindToggle(noticeToggle, 'switchNotice', 'noticeOn', 'noticeOff', function (on) { noticeToggle.checked = on; });
+  loadAutoState();
+
+  // ── bulk actions ──
+  var testAllBtn = $('testAllBtn'), disableFailedBtn = $('disableFailedBtn'), testDisabledBtn = $('testDisabledBtn');
+  function renderToolbar() {
+    var failed = 0, off = 0;
+    models.forEach(function (m) { if (m.disabled) { off++; return; } if (testStatuses[m.name] === 'fail') failed++; });
+    disableFailedBtn.textContent = t('disableFailed') + ' (' + failed + ')';
+    disableFailedBtn.disabled = bulkRunning || failed === 0;
+    testDisabledBtn.textContent = t('testDisabled') + ' (' + off + ')';
+    testDisabledBtn.disabled = bulkRunning || off === 0;
+    testAllBtn.disabled = bulkRunning || !models.length;
+  }
+  function runBulk(items, step, onDone, onProgress) {
+    bulkRunning = true; renderToolbar();
+    var i = 0, ok = 0;
+    (function next() {
+      if (i >= items.length) { bulkRunning = false; renderToolbar(); onDone(ok, items.length); return; }
+      if (onProgress) onProgress(i + 1, items.length);
+      var m = items[i++];
+      step(m).then(function (good) { if (good) ok++; next(); }).catch(next);
+    })();
+  }
+  function testModel(name) {
+    testingNames[name] = true; render();
+    return post('/api/models/test', { name: name }).then(function (res) {
+      delete testingNames[name];
+      testStatuses[name] = res.ok ? 'pass' : 'fail';
+      if (res.message) testInfo[name] = res.message;
+      render();
+      return !!res.ok;
+    }).catch(function () { delete testingNames[name]; testStatuses[name] = 'fail'; render(); return false; });
+  }
+  function setDisabled(name, disabled) {
+    return post('/api/models/toggle', { name: name, disabled: disabled }).then(function (res) { if (res.error) throw new Error(res.error); return true; });
+  }
+  var testAllLabel = testAllBtn.innerHTML;
+  testAllBtn.addEventListener('click', function () {
+    if (bulkRunning || !models.length) return;
+    runBulk(models, function (m) { return testModel(m.name); }, function (ok, total) {
+      testAllBtn.innerHTML = testAllLabel; applyLang();
+      toast(t('testAllDone', ok, total), ok === total ? 'ok' : 'bad');
+      load();
+    }, function (n, total) { testAllBtn.innerHTML = '<span class="spin"></span> ' + esc(t('testing')) + ' ' + n + '/' + total; });
+  });
+  disableFailedBtn.addEventListener('click', function () {
+    if (bulkRunning) return;
+    var targets = models.filter(function (m) { return !m.disabled && testStatuses[m.name] === 'fail'; });
+    if (!targets.length || !confirm(t('confirmDisable', targets.length))) return;
+    runBulk(targets, function (m) { return setDisabled(m.name, true); }, function (ok, total) {
+      toast(t('disabledDone', ok, total), ok === total ? 'ok' : 'bad'); load();
+    });
+  });
+  testDisabledBtn.addEventListener('click', function () {
+    if (bulkRunning) return;
+    var targets = models.filter(function (m) { return m.disabled; });
+    if (!targets.length) return;
+    runBulk(targets, function (m) {
+      return testModel(m.name).then(function (passed) { return passed ? setDisabled(m.name, false).catch(function () { return false; }) : false; });
+    }, function (ok, total) { toast(t('reenabled', ok, total), ok ? 'ok' : 'bad'); load(); });
+  });
+
+  list.addEventListener('click', function (ev) {
+    var el = ev.target;
+    while (el && el !== list && !(el.getAttribute && el.getAttribute('data-action'))) el = el.parentElement;
+    if (!el || el === list) return;
+    var action = el.getAttribute('data-action'), name = el.getAttribute('data-name');
+    if (action === 'delete') {
+      if (!confirm(t('confirmDelete', name))) return;
+      post('/api/models/delete', { name: name }).then(function (res) {
+        if (res.error) { toast(res.error, 'bad'); return; }
+        toast(t('removed', name), 'ok'); load();
+      });
+    } else if (action === 'test') {
+      if (bulkRunning) return;
+      testModel(name).then(function (passed) { toast(passed ? t('testOk') : t('testFailMsg', testInfo[name] || '—'), passed ? 'ok' : 'bad'); });
+    } else if (action === 'toggle') {
+      var wasDisabled = el.getAttribute('data-disabled') === '1';
+      el.className = 'tg' + (wasDisabled ? ' on' : '');
+      setDisabled(name, !wasDisabled).then(function () {
+        toast(wasDisabled ? t('backOn', name) : t('turnedOff', name), wasDisabled ? 'ok' : ''); load();
+      }).catch(function (e) { toast(e.message || t('netErr'), 'bad'); load(); });
+    } else if (action === 'reuse') {
+      var p = el.getAttribute('data-provider') || 'custom';
+      if (!PROV[p]) p = 'custom';
+      provider.value = p; applyProvider();
+      idEl.value = el.getAttribute('data-extname') || '';
+      nameEl.value = el.getAttribute('data-display') || '';
+      urlEl.value = el.getAttribute('data-url') || '';
+      keyEl.value = '';
+      openAdd(false);
+      post('/api/models/key', { name: name }).then(function (res) {
+        if (res.apiKey) { keyEl.value = res.apiKey; toast(t('reuseLoaded'), 'ok'); } else { keyEl.focus(); toast(t('reuseNoKey')); }
+      }).catch(function () { keyEl.focus(); toast(t('reuseNoKey')); });
+    }
+  });
+
+  // ── add form ──
+  var testResult = $('testResult');
+  function toggleVis(btn, input) {
+    btn.addEventListener('click', function () {
+      var show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      btn.setAttribute('data-i18n', show ? 'hide' : 'show');
+      btn.textContent = t(show ? 'hide' : 'show');
+    });
+  }
+  toggleVis($('keyToggle'), keyEl);
+  function formBody() { return { provider: provider.value, id: idEl.value, apiKey: keyEl.value, apiUrl: urlEl.value, displayName: nameEl.value }; }
+  $('testBtn').addEventListener('click', function () {
+    testResult.innerHTML = '<span class="spin"></span>';
+    post('/api/models/test', formBody()).then(function (res) {
+      testResult.innerHTML = '<span class="' + (res.ok ? 'ok' : 'bad') + '">' + (res.ok ? '✓ ' + esc(t('connected')) : '✕ ' + esc(t('failed'))) + ' · ' + esc(res.message) + '</span>';
+    }).catch(function (e) { testResult.innerHTML = '<span class="bad">✕ ' + esc(t('netErr')) + ': ' + esc(e.message) + '</span>'; });
+  });
+  $('saveBtn').addEventListener('click', function () {
+    var btn = this;
+    btn.disabled = true; btn.textContent = t('saving');
+    post('/api/models', formBody()).then(function (res) {
+      btn.disabled = false; btn.textContent = t('save');
+      if (res.error) { toast(res.error, 'bad'); testResult.innerHTML = '<span class="bad">' + esc(res.error) + '</span>'; return; }
+      toast(t('saved', res.saved), 'ok');
+      idEl.value = ''; nameEl.value = ''; keyEl.value = ''; keyEl.type = 'password';
+      testResult.innerHTML = '';
+      closeAdd(); load();
+    }).catch(function (e) { btn.disabled = false; btn.textContent = t('save'); toast(e.message, 'bad'); });
+  });
+
+  // ── unified gateway ──
+  var gwBase = $('gwBase'), gwKey = $('gwKey'), gwSnippet = $('gwSnippet');
+  function loadGateway() {
+    fetchJSON('/api/gateway/key', {}, 5).then(function (s) {
+      var base = location.origin + '/v1';
+      gwBase.value = base;
+      gwKey.value = s.key;
+      gwSnippet.value = [
+        'Windows (cmd), permanent:',
+        'setx ANTHROPIC_BASE_URL ' + base,
+        'setx ANTHROPIC_AUTH_KEY ' + s.key,
+        '',
+        'PowerShell, current session:',
+        '$env:ANTHROPIC_BASE_URL = "' + base + '"',
+        '$env:ANTHROPIC_AUTH_KEY = "' + s.key + '"',
+        '',
+        'bash:',
+        'export ANTHROPIC_BASE_URL=' + base,
+        'export ANTHROPIC_AUTH_KEY=' + s.key,
+        '',
+        'then run: claude'
+      ].join(String.fromCharCode(10));
+    }).catch(function () { gwBase.value = t('unreachable'); });
+  }
+  toggleVis($('gwShow'), gwKey);
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+    var ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); } finally { document.body.removeChild(ta); }
+    return Promise.resolve();
+  }
+  $('gwCopy').addEventListener('click', function () { copyText(gwSnippet.value).then(function () { toast(t('copied'), 'ok'); }); });
+  [].forEach.call(document.querySelectorAll('[data-copy]'), function (b) {
+    b.addEventListener('click', function () { copyText($(b.getAttribute('data-copy')).value).then(function () { toast(t('copied'), 'ok'); }); });
+  });
+  $('gwRegen').addEventListener('click', function () {
+    if (!confirm(t('confirmRegen'))) return;
+    fetch('/api/gateway/regenerate', { method: 'POST' }).then(function () { loadGateway(); toast(t('newKey'), 'ok'); });
+  });
+
+  applyLang();
+  applyProvider();
+  loadGateway();
+  load();
+})();
+`;

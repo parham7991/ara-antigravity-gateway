@@ -28,13 +28,17 @@ Antigravity only talks to Google's models. ARA puts a gateway on `127.0.0.1` bet
 
 Unlike older mods, ARA **does not replace Antigravity's code**. It changes two small spots inside `app.asar` and one URL in `language_server.exe`, and keeps the original files for a clean uninstall. That's why it keeps working when the Antigravity UI changes, and why there's no black screen.
 
+<p align="center">
+  <img src="assets/dashboard.png" alt="ARA Gateway dashboard" width="900" />
+</p>
+
 ## Features
 
 - **Bring your own models.** OpenAI, Anthropic, Google AI Studio, OpenRouter, Ollama, or any OpenAI-compatible endpoint.
 - **Auto (Smart Router).** A virtual model that looks at each request (images, code, stack traces, tool calls, length) and picks the best model you've configured.
 - **Failover that doesn't stall.** Rate limits, timeouts, 402/413/422, and "prompt is too long" all move to the next suitable model. A circuit breaker keeps broken providers out of rotation for a while.
 - **ARA Mode context compaction.** When a chat outgrows a model's window, a judge model decides which old tool results can go. Everything that stays is kept word for word.
-- **Dashboard** at `http://127.0.0.1:50999/dashboard`: add and test models, bulk test or disable them, watch live routing activity.
+- **Dashboard** at `http://127.0.0.1:50999/dashboard`: live stats (requests, success rate, latency), one-click provider picker, per-model health, bulk test/disable, live routing feed. English and Persian (RTL). Works offline; no external fonts or scripts.
 - **Unified API key.** An Anthropic-compatible `/v1/messages` endpoint, so Claude Code and similar tools can use all your models too.
 - **Safe by default.** Listens on localhost only and rejects foreign `Host`/`Origin` headers, which blocks DNS rebinding and drive-by requests from web pages. API keys are encrypted at rest (AES-256-GCM).
 - **Survives updates.** Optional auto-repair re-applies the patch after Antigravity updates itself.

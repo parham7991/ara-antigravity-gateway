@@ -3,6 +3,13 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [3.1.2] - 2026-12-01
+
+### Changed
+- A rate-limited model (429) no longer freezes the agent. When the provider answers "retry after 300 s", the gateway used to wait the full five minutes before trying again. Now it switches to the next model in the chain at once, and when there is no other model it returns the error right away so you can retry or pick another model.
+- Same-model retries never wait longer than 8 seconds.
+- The log now shows which upstream model really answered each request, with time to first token and total time, for example `kilocode answered via upstream model "nvidia/nemotron-3-ultra-550b-a55b:free" (first token 2400 ms, total 18000 ms)`. Useful with combos and auto routers, where the name you pick is not the model that replies.
+
 ## [3.1.1] - 2026-12-01
 
 ### Changed

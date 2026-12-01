@@ -3,6 +3,17 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [3.1.0] - 2026-12-01
+
+### Added
+- New dashboard. Live stats (models, requests, success rate, average latency with a mini chart), uptime and memory in the header, provider picker with one click, health dot per model, enable/disable switch on every card, and an add-model drawer.
+- Persian UI with full right-to-left layout. Switch between EN and FA in the header; the choice is remembered.
+- Keyboard shortcuts: `N` adds a model, `/` focuses search, and `Esc` closes the drawer.
+
+### Changed
+- The dashboard no longer loads Google Fonts or anything else from the internet, so it opens instantly offline and on restricted networks.
+- Fixed a leftover favicon from the old project.
+
 ## [3.0.0] - 2026-12-01
 
 First release under the ARA name. Version 3 because it continues the 2.x line
@@ -34,4 +45,5 @@ of the project it grew out of (see NOTICE).
 ### Removed
 - The Electron tray app, auto-updater, and the full replacement of Antigravity's `dist` folder. That replacement caused the black screen (`a.getState is not a function`) on Antigravity 2.36.
 
+[3.1.0]: https://github.com/parham7991/ara-antigravity-gateway/releases/tag/v3.1.0
 [3.0.0]: https://github.com/parham7991/ara-antigravity-gateway/releases/tag/v3.0.0

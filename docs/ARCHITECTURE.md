@@ -1,0 +1,77 @@
+# Architecture
+
+## Pieces
+
+| Part | Where | Job |
+|---|---|---|
+| Gateway | `src/gateway/` | HTTP server on `127.0.0.1:<port>`. Serves the dashboard, answers Antigravity's model list, translates requests to OpenAI / Anthropic / Gemini / Ollama formats, and forwards everything else to Google untouched. |
+| Launcher | `src/gateway/launcher.ts` | Process entry. Avoids double starts, writes `active_port` and `gateway.pid`, runs the watchdog. |
+| Installer | `src/installer/` | Finds Antigravity, backs up, patches, packs, swaps, restores. |
+| Platform | `src/platform/` | Data paths, logging, key store, version. |
+| CLI | `src/cli.ts` | The `ara` command. |
+
+## What gets patched (desktop app)
+
+1. **`dist/languageServer.js`**. Right after the argument list (anchored on `--enable_sidecars`), the
+   `--api_server_url` and `--cloud_code_endpoint` values are rewritten to the gateway, and
+   `--inference_api_server_url` is added. Remote/SSH code paths are left alone.
+   If that anchor isn't found (a future build), `dist/lsDefaults.js` is patched instead.
+2. **`dist/main.js`**. A marked block (`/* ARA-GATEWAY-BEGIN … END */`) is inserted after `"use strict"`.
+   It spawns `node <runtime>/bin/ara-gateway.js` detached, with `ARA_PORT`, `ARA_PARENT_PID` and `ARA_WATCH_PROCESS`.
+   Setting `ARA_GATEWAY_DISABLED=1` skips it.
+3. **`resources/bin/language_server.exe`**. The hard-coded `https://daily-cloudcode-pa.googleapis.com`
+   is replaced in place by `http://localhost:<port>/v1internal/xxx…`. The replacement has the same length,
+   so no offsets move. The gateway strips `/v1internal/x+` before routing.
+
+Both JS files are compiled with `vm.Script` before packing. A syntax error aborts the install, and nothing on disk changes.
+
+## Packing
+
+`asarTools.packLike()` rebuilds the archive with the **same packed/unpacked layout** as the original.
+Native modules and binaries stay in `app.asar.unpacked`, exactly where Electron expects them. The new archive is written as
+`app.asar.ara-new`, verified, and then swapped in:
+
+```
+app.asar      -> app.asar.ara-prev
+app.asar.ara-new -> app.asar
+(delete .ara-prev)
+```
+
+If any rename fails, the previous archive is put back. Renames retry for a few seconds, because Windows keeps
+file handles open briefly after a process exits.
+
+## State detection
+
+`detectState(main.js, languageServer.js)` returns:
+
+- `pristine`: no markers. This copy is safe to use as the backup.
+- `ara`: our markers.
+- `foreign`: markers from other community patches, or a replaced `dist`. Such an archive is never used as a backup. The installer falls back to `app.asar.ara-orig` or `app.asar.backup` if they're clean, and otherwise asks you to reinstall Antigravity.
+
+After an Antigravity update the live archive is pristine again, at a new version, so it becomes the new backup.
+That's what `repair` (and the auto-repair startup entry) relies on.
+
+## Gateway lifecycle
+
+- Started by Antigravity's main process at launch.
+- If the port already answers `/ara/health` with `service: ara-gateway`, the new process exits quietly.
+- The watchdog polls every 5 s. Once the parent PID is gone, it waits a 30 s grace period and checks whether any
+  `Antigravity.exe` is still running. Then it shuts down.
+- `POST /ara/shutdown` with `X-ARA-Control: 1` stops it. The installer uses this before replacing files.
+
+## Local guard
+
+Every request is checked before routing. `Host` must be `127.0.0.1`, `localhost` or `[::1]` (any port),
+and `Origin`, if present, must be local too. Anything else gets `403`. This stops a web page from using DNS
+rebinding to reach your API keys through the gateway.
+
+## Data
+
+`~/.ara/gateway/` (override with `ARA_DATA_DIR`):
+
+- `custom_models.json`: models, keys encrypted as `ara1:<iv>.<tag>.<ciphertext>` (AES-256-GCM)
+- `keyring.key`: 32-byte data key, owner-only
+- `unified_key.json`, `active_port`, `gateway.pid`, `logs/`
+
+Encryption keeps keys out of plain sight in backups and screenshots. It can't protect against malware running
+as your own user, and nothing local can.

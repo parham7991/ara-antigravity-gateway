@@ -1,0 +1,37 @@
+# Changelog
+
+All notable changes to this project are documented here.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
+
+## [3.0.0] - 2026-12-01
+
+First release under the ARA name. Version 3 because it continues the 2.x line
+of the project it grew out of (see NOTICE).
+
+### Added
+- `ara` command line tool: `install`, `uninstall`, `repair`, `doctor`, `start`, `stop`, `status`, `dashboard`, `logs`.
+- One-click `install.bat`, `uninstall.bat`, `doctor.bat`, `dashboard.bat`.
+- Injection installer for the Antigravity desktop app. Only two files inside `app.asar` are touched; the rest of the app stays original, so new Antigravity UI builds keep working.
+- Original files are backed up once (`*.ara-orig`) and restored on uninstall. Archive swaps are atomic with rollback.
+- Auto-repair: optionally re-applies the patch at logon after Antigravity updates itself.
+- `ara doctor` checks Node, the Antigravity version, patch state, backups, the gateway, the port, models and Google connectivity, and tells you what to do next.
+- Gateway runtime is copied to `%LOCALAPPDATA%\ARA\gateway`, so you can delete or move the downloaded folder.
+- First-run bootstrap picks the fastest npm registry automatically (npmjs plus several mirrors). Override with `ARA_NPM_REGISTRY`.
+- Local request guard: the gateway refuses requests whose `Host` or `Origin` is not local. This blocks DNS rebinding and drive-by requests from web pages.
+- `/ara/health` endpoint and a control-only `/ara/shutdown` endpoint.
+- Gateway watchdog: it stops by itself when Antigravity closes. A second launch detects the running instance and exits.
+- Antigravity IDE (2.5+) support (beta) through `jetski.cloudCodeUrl`.
+- Log file with rotation at `~/.ara/gateway/logs/gateway.log`.
+- Installer end-to-end tests that use real asar archives.
+
+### Changed
+- No more Electron app. The gateway is a plain Node.js process, about 50 MB of RAM.
+- API keys are encrypted with AES-256-GCM and a per-user key file instead of Electron `safeStorage`. Older `fallback:` keys are still read.
+- Data moved to `~/.ara/gateway`. Models from `~/.gemini/antigravity` are migrated automatically on first start.
+- The binary patch of `language_server.exe` keeps the original URL length and works for any port.
+- Dashboard restyled.
+
+### Removed
+- The Electron tray app, auto-updater, and the full replacement of Antigravity's `dist` folder. That replacement caused the black screen (`a.getState is not a function`) on Antigravity 2.36.
+
+[3.0.0]: https://github.com/parham7991/ara-antigravity-gateway/releases/tag/v3.0.0

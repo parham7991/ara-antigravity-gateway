@@ -1,0 +1,185 @@
+<p align="center">
+  <img src="assets/logo.svg" width="96" alt="ARA" />
+</p>
+
+<h1 align="center">ARA Antigravity Gateway</h1>
+
+<p align="center">
+  Use any model in Google Antigravity: OpenAI, Claude, DeepSeek, OpenRouter, Ollama, or anything OpenAI-compatible.<br/>
+  A small local gateway with a smart router, automatic failover, and a web dashboard.
+</p>
+
+<p align="center">
+  <a href="https://github.com/parham7991/ara-antigravity-gateway/actions/workflows/ci.yml"><img src="https://github.com/parham7991/ara-antigravity-gateway/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <img src="https://img.shields.io/badge/Antigravity-2.36-14b8a6" alt="Antigravity 2.36">
+  <img src="https://img.shields.io/badge/node-%3E%3D18-0e7490" alt="Node 18+">
+  <img src="https://img.shields.io/badge/license-Apache--2.0-555" alt="License">
+</p>
+
+<p align="center">
+  <b>English</b> · <a href="README.fa.md">فارسی</a>
+</p>
+
+---
+
+## Why
+
+Antigravity only talks to Google's models. ARA puts a gateway on `127.0.0.1` between Antigravity and the internet. Your own models show up in the model picker next to Gemini. Google traffic still goes to Google, untouched.
+
+Unlike older mods, ARA **does not replace Antigravity's code**. It changes two small spots inside `app.asar` and one URL in `language_server.exe`, and keeps the original files for a clean uninstall. That's why it keeps working when the Antigravity UI changes, and why there's no black screen.
+
+## Features
+
+- **Bring your own models.** OpenAI, Anthropic, Google AI Studio, OpenRouter, Ollama, or any OpenAI-compatible endpoint.
+- **Auto (Smart Router).** A virtual model that looks at each request (images, code, stack traces, tool calls, length) and picks the best model you've configured.
+- **Failover that doesn't stall.** Rate limits, timeouts, 402/413/422, and "prompt is too long" all move to the next suitable model. A circuit breaker keeps broken providers out of rotation for a while.
+- **ARA Mode context compaction.** When a chat outgrows a model's window, a judge model decides which old tool results can go. Everything that stays is kept word for word.
+- **Dashboard** at `http://127.0.0.1:50999/dashboard`: add and test models, bulk test or disable them, watch live routing activity.
+- **Unified API key.** An Anthropic-compatible `/v1/messages` endpoint, so Claude Code and similar tools can use all your models too.
+- **Safe by default.** Listens on localhost only and rejects foreign `Host`/`Origin` headers, which blocks DNS rebinding and drive-by requests from web pages. API keys are encrypted at rest (AES-256-GCM).
+- **Survives updates.** Optional auto-repair re-applies the patch after Antigravity updates itself.
+- **`ara doctor`** finds out what's wrong and tells you how to fix it.
+
+## Requirements
+
+- Windows 10 or 11
+- [Antigravity](https://antigravity.google) desktop app (tested with **2.36.0**). The Antigravity IDE 2.5+ is supported in beta.
+- [Node.js](https://nodejs.org) 18 or newer (20 LTS recommended)
+
+## Install
+
+**Option A: release zip (no npm needed)**
+
+1. Download `ara-antigravity-gateway-<version>-win.zip` from [Releases](https://github.com/parham7991/ara-antigravity-gateway/releases) and extract it anywhere.
+2. Double-click **`install.bat`**.
+
+**Option B: from source**
+
+```bat
+git clone https://github.com/parham7991/ara-antigravity-gateway.git
+cd ara-antigravity-gateway
+install.bat
+```
+
+On first run `install.bat` checks which npm registry answers fastest from your network (the official one plus several mirrors), installs dependencies, builds, and then installs.
+
+The installer will:
+
+1. copy the gateway runtime to `%LOCALAPPDATA%\ARA\gateway` (you can delete the downloaded folder afterwards),
+2. close Antigravity,
+3. back up the original `app.asar` and `language_server.exe` (`*.ara-orig`),
+4. patch them and verify the result before swapping it in,
+5. start Antigravity again.
+
+Then open **http://127.0.0.1:50999/dashboard**, add a model, and choose it (or **Auto (Smart Router)**) in Antigravity's model picker.
+
+### Options
+
+```bat
+install.bat --auto-repair      :: re-apply automatically after Antigravity updates
+install.bat --port 51000       :: use another port
+install.bat --no-launch        :: don't start Antigravity at the end
+install.bat --target ide       :: force the Antigravity IDE installer
+```
+
+## Uninstall
+
+Double-click **`uninstall.bat`**. The original files are put back. Add `--purge` to also delete backups and the runtime. Your models in `~/.ara` are always kept.
+
+## Commands
+
+`install.bat` and friends are wrappers around the `ara` CLI. You can also run it directly with `node bin/ara.js <command>`:
+
+| Command | What it does |
+|---|---|
+| `install` | Patch Antigravity and install the gateway |
+| `uninstall [--purge]` | Restore original files |
+| `repair` | Re-apply after an Antigravity update (no-op if not needed) |
+| `doctor [--json]` | Diagnose the setup |
+| `start` / `stop` / `status` | Run, stop, or check the gateway by hand |
+| `dashboard` | Open the dashboard |
+| `logs [-n 100]` | Show the gateway log |
+
+## Using the router
+
+Pick **Auto (Smart Router)** in the model picker and ARA chooses per request. To force a choice for a single prompt:
+
+```
+#model:deepseek-chat      use this model
+#:code                    prefer coding models
+#:vision                  prefer vision models
+```
+
+## How it works
+
+```
+Antigravity (Electron)
+  ├─ main.js          ── starts ──►  ARA gateway (node, 127.0.0.1:50999)
+  └─ language_server  ── API calls ─►        │
+                                             ├─ your models  → OpenAI / Anthropic / OpenRouter / Ollama / …
+                                             └─ everything else → Google (passthrough)
+```
+
+- In `dist/languageServer.js`, the language server's API and Cloud Code endpoint flags are pointed at the gateway.
+- `dist/main.js` gets a small block at the top that starts the gateway with Node and passes Antigravity's PID. The gateway exits when Antigravity closes.
+- `language_server.exe` has one hard-coded Cloud Code URL. It's replaced with a same-length local URL, and the gateway removes the padding.
+
+More detail is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Files and folders
+
+| Path | What |
+|---|---|
+| `%LOCALAPPDATA%\ARA\gateway` | Installed runtime |
+| `%LOCALAPPDATA%\ARA\state.json` | Install state (port, version, options) |
+| `~/.ara/gateway/custom_models.json` | Your models (keys encrypted) |
+| `~/.ara/gateway/logs/gateway.log` | Log (rotates at 5 MB) |
+| `…\antigravity\resources\app.asar.ara-orig` | Original archive backup |
+
+Environment variables: `ARA_PORT`, `ARA_DATA_DIR`, `ARA_LOG_LEVEL` (`debug`, `info`, `warn`, `error`, `silent`), `ARA_GATEWAY_DISABLED=1` (start Antigravity without the gateway), `AGY_INSTALL_DIR` (custom Antigravity folder), `ARA_NPM_REGISTRY`.
+
+## Troubleshooting
+
+Run **`doctor.bat`** first. It catches almost everything.
+
+| Symptom | Fix |
+|---|---|
+| Models disappeared after an Antigravity update | Run `install.bat` again, or install with `--auto-repair` |
+| `EPERM` / `EBUSY` during install | Close Antigravity, including the tray icon. Antivirus may be scanning the folder; wait a moment and retry |
+| `Port 50999 is used by …` | Close that program or use `install.bat --port 51000` |
+| `npm install` hangs | Use the release zip, or set `ARA_NPM_REGISTRY` to a registry that works for you |
+| Antigravity sign-in or Gemini fails | That's Google connectivity, not ARA. `doctor` shows whether Google is reachable |
+| Want to compare with stock Antigravity | `set ARA_GATEWAY_DISABLED=1` before starting it, or run `uninstall.bat` |
+
+## Development
+
+```bash
+npm install
+npm run typecheck
+npm test          # ~330 tests, including installer end-to-end tests with real asar archives
+npm run build
+node bin/ara.js start     # run the gateway in the foreground
+```
+
+Layout:
+
+```
+src/
+  gateway/     HTTP gateway, router, translators, dashboard
+  installer/   asar tools, patches, binary patch, doctor, CLI backends
+  platform/    paths, logging, key store, version
+  cli.ts       `ara` command
+bin/           entry points
+scripts/       bootstrap (registry picker, first-run build)
+test/          vitest
+```
+
+## Credits
+
+ARA started from [Jev AnityG-Mode](https://github.com/trytotest13/Jev-AnityG-Mode-Antigravity-Custom-Model) by trytotest13 (Apache-2.0) and has been largely rewritten. See [NOTICE](NOTICE).
+
+## License
+
+[Apache-2.0](LICENSE) © 2026 ARA TM
+
+Not affiliated with Google. "Antigravity" and "Gemini" are trademarks of Google LLC.

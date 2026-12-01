@@ -1,0 +1,146 @@
+import * as crypto from 'crypto';
+import * as fs from 'fs';
+import { dataFile } from './paths';
+
+/**
+ * Local API-key store.
+ *
+ * Keys are encrypted at rest with AES-256-GCM. The data key lives in
+ * ~/.ara/gateway/keyring.key (owner-only permissions). This keeps keys out of
+ * plain sight in custom_models.json, backups and screenshots; it is not a
+ * defence against malware running as the same user.
+ *
+ * Formats understood by decryptString():
+ *   ara1:<iv>.<tag>.<ciphertext>  current format (base64 parts)
+ *   fallback:<base64>             legacy reversible encoding
+ *   enc:<base64>                  written by older builds with OS safeStorage (not portable)
+ *   anything else                 plaintext
+ */
+
+const PREFIX = 'ara1:';
+let cachedKey: Buffer | null = null;
+
+function keyPath(): string {
+  return process.env.ARA_KEYRING_FILE || dataFile('keyring.key');
+}
+
+function loadKey(): Buffer {
+  if (cachedKey) return cachedKey;
+  const file = keyPath();
+  try {
+    if (fs.existsSync(file)) {
+      const raw = Buffer.from(fs.readFileSync(file, 'utf-8').trim(), 'base64');
+      if (raw.length === 32) {
+        cachedKey = raw;
+        return raw;
+      }
+    }
+  } catch {
+    /* regenerate below */
+  }
+  const key = crypto.randomBytes(32);
+  fs.writeFileSync(file, key.toString('base64'), { mode: 0o600 });
+  try {
+    fs.chmodSync(file, 0o600);
+  } catch {
+    /* Windows: ACLs of the user profile apply */
+  }
+  cachedKey = key;
+  return key;
+}
+
+/** For tests: forget the cached data key. */
+export function resetKeyCache(): void {
+  cachedKey = null;
+}
+
+export function backupFile(filePath: string): void {
+  try {
+    if (fs.existsSync(filePath)) {
+      const backupPath = filePath + '.bak';
+      fs.copyFileSync(filePath, backupPath);
+      try {
+        fs.chmodSync(backupPath, 0o600);
+      } catch {
+        /* non-POSIX */
+      }
+    }
+  } catch (err) {
+    console.error('[Keystore] Failed to back up', filePath, err);
+  }
+}
+
+export function isEncryptionAvailable(): boolean {
+  try {
+    loadKey();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function encryptString(plainText: string): string {
+  if (!plainText || plainText === 'none') return plainText;
+  try {
+    const key = loadKey();
+    const iv = crypto.randomBytes(12);
+    const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+    const ct = Buffer.concat([cipher.update(plainText, 'utf-8'), cipher.final()]);
+    const tag = cipher.getAuthTag();
+    return `${PREFIX}${iv.toString('base64')}.${tag.toString('base64')}.${ct.toString('base64')}`;
+  } catch (err) {
+    console.error('[Keystore] Encryption unavailable, storing reversible encoding:', err);
+    return 'fallback:' + Buffer.from(plainText, 'utf-8').toString('base64');
+  }
+}
+
+export function decryptString(encryptedText: string): string {
+  if (!encryptedText || encryptedText === 'none') return encryptedText;
+
+  if (encryptedText.startsWith(PREFIX)) {
+    try {
+      const [ivB64, tagB64, ctB64] = encryptedText.substring(PREFIX.length).split('.');
+      const decipher = crypto.createDecipheriv('aes-256-gcm', loadKey(), Buffer.from(ivB64, 'base64'));
+      decipher.setAuthTag(Buffer.from(tagB64, 'base64'));
+      return Buffer.concat([decipher.update(Buffer.from(ctB64, 'base64')), decipher.final()]).toString('utf-8');
+    } catch (err) {
+      console.error('[Keystore] Decryption failed (keyring.key changed or file corrupted):', err);
+      return 'DECRYPTION_FAILED';
+    }
+  }
+  if (encryptedText.startsWith('fallback:')) {
+    try {
+      return Buffer.from(encryptedText.substring(9), 'base64').toString('utf-8');
+    } catch {
+      return 'DECRYPTION_FAILED';
+    }
+  }
+  if (encryptedText.startsWith('enc:')) {
+    // Older builds used OS safeStorage, which is not readable from here.
+    return 'DECRYPTION_FAILED_STORAGE_UNAVAILABLE';
+  }
+  return encryptedText;
+}
+
+interface ModelWithKey {
+  apiKey?: string;
+  encrypted?: boolean;
+  provider?: string;
+  [key: string]: unknown;
+}
+
+export function encryptModels(models: ModelWithKey[] | null): ModelWithKey[] {
+  if (!models || !Array.isArray(models)) return [];
+  return models.map((model) =>
+    model.apiKey && model.apiKey !== 'none' && !model.encrypted
+      ? { ...model, apiKey: encryptString(model.apiKey), encrypted: true }
+      : model,
+  );
+}
+
+export function decryptModels(models: ModelWithKey[] | null): ModelWithKey[] {
+  if (!models || !Array.isArray(models)) return [];
+  return models.map((model) =>
+    model.encrypted ? { ...model, apiKey: decryptString(model.apiKey as string), encrypted: false } : model,
+  );
+}

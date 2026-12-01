@@ -54,6 +54,7 @@ describe('asarTools', () => {
     expect(b).toEqual(a);
     expect(fs.readFileSync(path.join(out + '.unpacked', 'dist', 'vendor', 'tool', 'run.bin'), 'utf-8')).toBe('BINARY');
     expect(fs.readFileSync(path.join(out + '.unpacked', 'node_modules', 'native', 'build', 'addon.node'), 'utf-8')).toBe('NATIVE');
-    expect(asar.extractFile(out, 'node_modules/plain/index.js').toString()).toBe('module.exports = 1;');
+    expect(readText(out, 'node_modules/plain/index.js')).toBe('module.exports = 1;');
+    expect(hasFile(out, 'node_modules/native/build/addon.node')).toBe(true);
   });
 });

@@ -16,10 +16,13 @@ export interface Entry {
   link?: string;
 }
 
+/** asar looks paths up with the platform separator ("a/b/c" fails on Windows). */
+const native = (rel: string): string => rel.split('/').join(path.sep);
+
 /** Read one file from an archive as UTF-8 (null if missing). */
 export function readText(archive: string, rel: string): string | null {
   try {
-    return asar.extractFile(archive, rel).toString('utf-8');
+    return asar.extractFile(archive, native(rel)).toString('utf-8');
   } catch {
     return null;
   }
@@ -27,7 +30,7 @@ export function readText(archive: string, rel: string): string | null {
 
 export function hasFile(archive: string, rel: string): boolean {
   try {
-    asar.statFile(archive, rel);
+    asar.statFile(archive, native(rel));
     return true;
   } catch {
     return false;
@@ -121,7 +124,5 @@ export async function packLike(srcDir: string, dest: string, layout: Entry[]): P
     w.on('close', () => resolve());
     w.on('error', reject);
   });
-  // createPackageFromStreams writes unpacked files relative to the CWD-based
-  // root; make sure they landed next to the archive.
   uncache(dest);
 }

@@ -388,6 +388,45 @@ describe('empty-stream rotation (free-router rule 11)', () => {
   });
 });
 
+describe('long Retry-After never freezes the step', () => {
+  const STREAM_OK = 'data: {"model":"upstream-x","choices":[{"delta":{"content":"hi"}}]}\n\ndata: [DONE]\n\n';
+  it('stream 429 with Retry-After: 300 and a fallback -> switches to B at once', async () => {
+    const A = { ...mk('model-a'), maxRetries: 3 };
+    const B = mk('model-b');
+    responder = () =>
+      dials.length <= 1
+        ? { status: 429, body: '{"error":{"message":"rate limit"}}', headers: { 'retry-after': '300' } }
+        : { status: 200, body: STREAM_OK };
+    const res = fakeRes();
+    handleCustomModelRequest(res, A, { contents: [] } as never, true, 0, [B]);
+    await flush();
+    expect(dials.length).toBe(2);
+    expect(res.statusCode).toBe(200);
+    expect(res.chunks.join('')).toContain('data:');
+  });
+
+  it('stream 429 with Retry-After: 300 and no fallback -> fails fast instead of waiting 5 minutes', async () => {
+    const A = { ...mk('model-a'), maxRetries: 3 };
+    responder = () => ({ status: 429, body: '{"error":{"message":"rate limit"}}', headers: { 'retry-after': '300' } });
+    const res = fakeRes();
+    handleCustomModelRequest(res, A, { contents: [] } as never, true, 0, []);
+    await flush();
+    expect(dials.length).toBe(1);
+    expect(res.statusCode).toBe(429);
+    expect((res as unknown as { ended: boolean }).ended).toBe(true);
+  });
+
+  it('non-stream 429 with Retry-After: 300 and no fallback -> fails fast', async () => {
+    const A = { ...mk('model-a'), maxRetries: 3 };
+    responder = () => ({ status: 429, body: '{"error":{"message":"rate limit"}}', headers: { 'retry-after': '300' } });
+    const res = fakeRes();
+    handleCustomModelRequest(res, A, { contents: [] } as never, false, 0, []);
+    await flush();
+    expect(dials.length).toBe(1);
+    expect(res.statusCode).toBe(429);
+  });
+});
+
 describe('empty-completion rotation (Part 26, non-stream side)', () => {
   const EMPTY = JSON.stringify({ choices: [{ message: { content: '' } }] });
 

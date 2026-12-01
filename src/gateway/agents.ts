@@ -36,3 +36,52 @@ export function destroyAgents(): void {
   httpAgent.destroy();
   httpsAgent.destroy();
 }
+
+/**
+ * Longest upstream Retry-After the proxy will sit through inline. Anything
+ * longer (OmniRoute/Kilo answer 429 with "retry after 300 s") would freeze the
+ * agent step for minutes, so the request moves on instead.
+ */
+export const MAX_INLINE_RETRY_AFTER_MS = 8_000;
+
+export interface RetryPlan {
+  /** Retry the same model after `delay` ms. */
+  retrySame: boolean;
+  delay: number;
+  /** Human-readable reason, for the log. */
+  why: string;
+}
+
+/**
+ * Decides what to do with a retryable upstream failure (429 / 5xx).
+ *
+ * - 429 with another model in the chain: switch now - the same model is
+ *   rate limited, waiting only adds latency.
+ * - Retry-After longer than MAX_INLINE_RETRY_AFTER_MS: never wait inline;
+ *   switch if possible, otherwise fail fast so the IDE shows the error.
+ * - Otherwise: short same-model retry (Retry-After if given, else a quick delay).
+ */
+export function planRetry(opts: {
+  status: number;
+  retryAfterMs: number;
+  retryCount: number;
+  hasFallbacks: boolean;
+}): RetryPlan {
+  const { status, retryAfterMs, retryCount, hasFallbacks } = opts;
+  if (status === 429 && hasFallbacks) {
+    return { retrySame: false, delay: 0, why: 'rate limited - switching to the next model now' };
+  }
+  if (retryAfterMs > MAX_INLINE_RETRY_AFTER_MS) {
+    const secs = Math.round(retryAfterMs / 1000);
+    return {
+      retrySame: false,
+      delay: 0,
+      why: hasFallbacks
+        ? `upstream asked to wait ${secs}s - switching to the next model instead`
+        : `upstream asked to wait ${secs}s - not waiting (pick another model or try again later)`,
+    };
+  }
+  if (retryAfterMs > 0) return { retrySame: true, delay: retryAfterMs, why: 'Retry-After' };
+  const delay = status === 429 ? Math.min(1000 * 2 ** retryCount, MAX_INLINE_RETRY_AFTER_MS) : quickRetryDelay(retryCount);
+  return { retrySame: true, delay, why: 'transient error' };
+}

@@ -111,7 +111,7 @@ import * as dashboard from './dashboard';
 import { smartHealth, shouldSwitch, shouldSwitchBody, isContextOverflow } from './smartHealth';
 
 // API key store (imported statically so tests can mock it)
-import { agentFor, quickRetryDelay } from './agents';
+import { agentFor, planRetry, quickRetryDelay } from './agents';
 import * as cryptoStore from '../platform/keystore';
 
 // Model config validation (standalone module, no dependency cycle)
@@ -1255,11 +1255,18 @@ export function handleCustomModelRequest(
           // Part 3: hard-quota bodies skip the retry budget entirely.
           const verdict = shouldSwitchBody(apiRes.statusCode, errorBody);
           if (retryCount < MAX_RETRIES && verdict.retrySame) {
-            const retryAfter = parseRetryAfter(apiRes.headers);
-            const delay = retryAfter > 0 ? retryAfter : quickRetryDelay(retryCount);
-            log.warn(`[Proxy] Stream error, retrying in ${delay}ms (${retryCount + 1}/${MAX_RETRIES})...`);
-            setTimeout(() => handleCustomModelRequest(res, model, geminiBody, isStream, retryCount + 1, fallbacks, attempts, araAttempted), delay);
-            return;
+            const plan = planRetry({
+              status: apiRes.statusCode!,
+              retryAfterMs: parseRetryAfter(apiRes.headers),
+              retryCount,
+              hasFallbacks: fallbacks.length > 0,
+            });
+            if (plan.retrySame) {
+              log.warn(`[Proxy] Stream error, retrying in ${plan.delay}ms (${retryCount + 1}/${MAX_RETRIES})...`);
+              setTimeout(() => handleCustomModelRequest(res, model, geminiBody, isStream, retryCount + 1, fallbacks, attempts, araAttempted), plan.delay);
+              return;
+            }
+            log.warn(`[Proxy] ${apiRes.statusCode} from ${model.name}: ${plan.why}`);
           }
           // "Prompt too long" is a 400 the router CAN fix: compact, then rotate.
           if (recoverContextOverflow('Stream API error', apiRes.statusCode!, errorBody)) return;
@@ -1288,6 +1295,10 @@ export function handleCustomModelRequest(
       // stream to the IDE.
       let beganStream = false;
       let sawContent = false;
+      // Which model really answered (combos / auto routers on the upstream
+      // side report it in each chunk) and how long the first token took.
+      let upstreamModel: string | undefined;
+      let firstContentAt = 0;
       const beginStream = (): boolean => {
         if (beganStream) return true;
         if (res.headersSent) return false;
@@ -1303,6 +1314,7 @@ export function handleCustomModelRequest(
       let noticeSent = false;
       const emitChunk = (mapped: Record<string, unknown>): void => {
         if (!beginStream()) return;
+        if (!firstContentAt) firstContentAt = Date.now();
         // Gateway mode: the framer turns mapped Gemini chunks into Anthropic
         // SSE frames (message_start / content_block_* / message_delta).
         if (framer) {
@@ -1352,6 +1364,9 @@ export function handleCustomModelRequest(
             if (dataStr === '[DONE]') continue;
             try {
               const parsed = JSON.parse(dataStr);
+              if (!upstreamModel && parsed && typeof parsed.model === 'string' && parsed.model) {
+                upstreamModel = parsed.model;
+              }
               const mapped = registry.translateStreamChunk(provider, parsed, model.name);
 
               if (mapped) {
@@ -1402,6 +1417,10 @@ export function handleCustomModelRequest(
           }
         } else if (sawContent) {
           recordFrom(true);
+          log.info(
+            `[Proxy] ${model.displayName} answered via upstream model "${upstreamModel ?? 'unknown'}" ` +
+              `(first token ${firstContentAt - startMs} ms, total ${Date.now() - startMs} ms)`,
+          );
           if (framer) {
             res.write(framer.finish());
             res.end();
@@ -1438,26 +1457,40 @@ export function handleCustomModelRequest(
         // Retry on 5xx with exponential backoff (Part 3: quota-aware)
         if (apiRes.statusCode! >= 500 && apiRes.statusCode! < 600 && retryCount < MAX_RETRIES) {
           if (shouldSwitchBody(apiRes.statusCode, body).retrySame) {
-            const retryAfter = parseRetryAfter(apiRes.headers);
-            const delay = retryAfter > 0 ? retryAfter : quickRetryDelay(retryCount);
-            log.warn(
-              `[Proxy] Server error ${apiRes.statusCode} for ${model.name}, retrying in ${delay}ms (${retryCount + 1}/${MAX_RETRIES})...`,
-            );
-            setTimeout(() => handleCustomModelRequest(res, model, geminiBody, isStream, retryCount + 1, fallbacks, attempts, araAttempted), delay);
-            return;
+            const plan = planRetry({
+              status: apiRes.statusCode!,
+              retryAfterMs: parseRetryAfter(apiRes.headers),
+              retryCount,
+              hasFallbacks: fallbacks.length > 0,
+            });
+            if (plan.retrySame) {
+              log.warn(
+                `[Proxy] Server error ${apiRes.statusCode} for ${model.name}, retrying in ${plan.delay}ms (${retryCount + 1}/${MAX_RETRIES})...`,
+              );
+              setTimeout(() => handleCustomModelRequest(res, model, geminiBody, isStream, retryCount + 1, fallbacks, attempts, araAttempted), plan.delay);
+              return;
+            }
+            log.warn(`[Proxy] ${apiRes.statusCode} from ${model.name}: ${plan.why}`);
           }
         }
 
         // Retry on 429 with Retry-After header support + exponential backoff (Part 3: quota-aware)
         if (apiRes.statusCode === 429 && retryCount < MAX_RETRIES) {
           if (shouldSwitchBody(apiRes.statusCode, body).retrySame) {
-            const retryAfter = parseRetryAfter(apiRes.headers);
-            const delay = retryAfter > 0 ? retryAfter : 2000 * Math.pow(2, retryCount);
-            log.warn(
-              `[Proxy] Rate limited (429) for ${model.name}, retrying in ${delay}ms (${retryCount + 1}/${MAX_RETRIES})...`,
-            );
-            setTimeout(() => handleCustomModelRequest(res, model, geminiBody, isStream, retryCount + 1, fallbacks, attempts, araAttempted), delay);
-            return;
+            const plan = planRetry({
+              status: 429,
+              retryAfterMs: parseRetryAfter(apiRes.headers),
+              retryCount,
+              hasFallbacks: fallbacks.length > 0,
+            });
+            if (plan.retrySame) {
+              log.warn(
+                `[Proxy] Rate limited (429) for ${model.name}, retrying in ${plan.delay}ms (${retryCount + 1}/${MAX_RETRIES})...`,
+              );
+              setTimeout(() => handleCustomModelRequest(res, model, geminiBody, isStream, retryCount + 1, fallbacks, attempts, araAttempted), plan.delay);
+              return;
+            }
+            log.warn(`[Proxy] 429 from ${model.name}: ${plan.why}`);
           }
         }
 
@@ -1552,7 +1585,11 @@ export function handleCustomModelRequest(
           res.end(JSON.stringify(cloudCodeResponse));
           smartHealth.reportSuccess(healthKey(model), Date.now() - startMs);
           recordFrom(true);
-          log.info(`[Router] ${model.displayName} succeeded`);
+          log.info(
+            `[Router] ${model.displayName} succeeded via upstream model "${
+              typeof parsed.model === 'string' && parsed.model ? parsed.model : 'unknown'
+            }" (${Date.now() - startMs} ms)`,
+          );
         } catch (e) {
           log.error('[Proxy] Failed to map response:', e);
 

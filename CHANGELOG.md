@@ -3,6 +3,14 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [3.1.3] - 2026-12-02
+
+### Fixed
+- Agent stuck on "Working" with newer Antigravity builds. The new app names the file argument `Path` (`write_file`, `read_file`, `edit_file`), but the gateway renamed it to the old `AbsolutePath`. Antigravity rejected every file write with "invalid arguments", and the model kept retrying the same write forever. Tool arguments now follow the schema Antigravity declares in each request; the old name tables are only used when no schema is known.
+- Shell commands (`ls`, `cat`, `grep`, `echo > file`) are only turned into native tools that the current Antigravity build actually offers. `cat` maps to `read_file` when `view_file` no longer exists.
+- File content is never mistaken for the file path when the model uses unusual argument names.
+- The "answered via upstream model" log line no longer shows `keepalive`.
+
 ## [3.1.2] - 2026-12-01
 
 ### Changed

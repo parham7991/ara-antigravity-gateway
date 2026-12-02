@@ -7,7 +7,7 @@ import * as path from 'path';
 import { AsyncLocalStorage } from 'async_hooks';
 import log from '../../platform/log';
 import { modelToolCallIds, translatedToolCalls, rewrittenCommands, stateTimestamps, touchStateTimestamp } from '../shared';
-import { rewriteSshForPowerShell, unwrapSshCommand, sshFixEnabled } from './shellFix';
+import { fixCommandForPowerShell, unwrapSshCommand, unwrapEncodedParts, sshFixEnabled } from './shellFix';
 
 // ─── Types ────────────────────────────────────────────────────────────────
 
@@ -925,12 +925,12 @@ export function trackTranslatedToolCall(
   const translated: TranslatedToolCall = { ...translateToolCallToNative(origName, normalizedArgs), id: callId };
   if (translated.name === 'run_command' && sshFixEnabled()) {
     const original = typeof translated.args.CommandLine === 'string' ? translated.args.CommandLine : '';
-    const fixed = original ? rewriteSshForPowerShell(original) : null;
+    const fixed = original ? fixCommandForPowerShell(original) : null;
     if (fixed) {
       translated.args = { ...translated.args, CommandLine: fixed.command };
       rewrittenCommands.set(callId, original);
       touchStateTimestamp(stateTimestamps.translatedCalls, callId);
-      log.info(`[Proxy] ssh command made PowerShell-safe (${fixed.remote.length} chars sent as base64)`);
+      log.info('[Proxy] ssh command made PowerShell-safe');
     }
   }
   if (translated.name !== origName) {
@@ -1010,6 +1010,6 @@ export function restoreRewrittenArgs(callId: string, name: string, args: unknown
   if (name !== 'run_command' || !args || typeof args !== 'object') return args;
   const a = args as Record<string, unknown>;
   if (typeof a.CommandLine !== 'string') return args;
-  const original = rewrittenCommands.get(callId) ?? unwrapSshCommand(a.CommandLine);
+  const original = rewrittenCommands.get(callId) ?? unwrapSshCommand(a.CommandLine) ?? unwrapEncodedParts(a.CommandLine);
   return original ? { ...a, CommandLine: original } : args;
 }

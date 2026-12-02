@@ -27,7 +27,7 @@ const SSH_OPTS_WITH_ARG = new Set('BbcDEeFIiJLlmOoPpQRSWw'.split(''));
 /** Characters that never need quoting in a POSIX shell word. */
 const SAFE_WORD = /^[A-Za-z0-9_\-./:=@%+,]+$/;
 
-type Token = { kind: 'word'; value: string } | { kind: 'op'; value: string };
+type Token = ({ kind: 'word'; value: string } | { kind: 'op'; value: string }) & { start?: number; end?: number };
 
 /**
  * Split a command line using POSIX shell rules (the rules the model wrote
@@ -39,13 +39,16 @@ export function posixSplit(input: string): Token[] | null {
   let i = 0;
   let cur = '';
   let inWord = false;
+  let wordStart = 0;
   const push = () => {
-    if (inWord) out.push({ kind: 'word', value: cur });
+    if (inWord) out.push({ kind: 'word', value: cur, start: wordStart, end: i });
     cur = '';
     inWord = false;
   };
+  const op = (value: string, start: number, end: number) => out.push({ kind: 'op', value, start, end });
   while (i < input.length) {
     const c = input[i];
+    if (!inWord && c !== ' ' && c !== '\t' && c !== '\r' && c !== '\n') wordStart = i;
     if (c === "'") {
       const end = input.indexOf("'", i + 1);
       if (end < 0) return null;
@@ -108,7 +111,7 @@ export function posixSplit(input: string): Token[] | null {
     }
     if (c === '\n') {
       push();
-      out.push({ kind: 'op', value: ';' });
+      op(';', i, i + 1);
       i += 1;
       continue;
     }
@@ -117,16 +120,17 @@ export function posixSplit(input: string): Token[] | null {
       const m = /^[0-9]+(>>|>&|<&|>|<)/.exec(input.slice(i));
       if (m) {
         push();
-        let op = m[0];
-        i += op.length;
-        if (op.endsWith('&')) {
+        const at = i;
+        let v = m[0];
+        i += v.length;
+        if (v.endsWith('&')) {
           const t = /^[0-9-]+/.exec(input.slice(i));
           if (t) {
-            op += t[0];
+            v += t[0];
             i += t[0].length;
           }
         }
-        out.push({ kind: 'op', value: op });
+        op(v, at, i);
         continue;
       }
     }
@@ -134,13 +138,13 @@ export function posixSplit(input: string): Token[] | null {
     if (two === '<<') return null;
     if (two === '&&' || two === '||' || two === '>>' || two === '&>' || two === '>&') {
       push();
-      out.push({ kind: 'op', value: two });
+      op(two, i, i + 2);
       i += 2;
       continue;
     }
     if (c === '|' || c === ';' || c === '&' || c === '>' || c === '<') {
       push();
-      out.push({ kind: 'op', value: c });
+      op(c, i, i + 1);
       i += 1;
       continue;
     }
@@ -298,11 +302,15 @@ export interface SshRewrite {
  * Returns null when the command is not a single ssh invocation, needs no
  * help, or looks already written for PowerShell.
  */
-export function rewriteSshForPowerShell(commandLine: string, id: string = randomId()): SshRewrite | null {
+export function rewriteSshForPowerShell(
+  commandLine: string,
+  id: string = randomId(),
+  opts: { force?: boolean } = {},
+): SshRewrite | null {
   const cmd = commandLine.trim();
   if (!/^ssh(\.exe)?\s/i.test(cmd)) return null;
   // PowerShell-style escapes mean the model already wrote for PowerShell.
-  if (/`["$`]/.test(cmd)) return null;
+  if (!opts.force && /`["$`]/.test(cmd)) return null;
   // Already rewritten.
   if (cmd.includes(WRAP_MARK)) return null;
 
@@ -340,10 +348,15 @@ export function rewriteSshForPowerShell(commandLine: string, id: string = random
   }
 
   // Simple remote commands work fine as they are.
-  if (firstOp < 0 && /^[A-Za-z0-9_\-./:=@%+, ]+$/.test(remote)) return null;
+  if (!opts.force && firstOp < 0 && /^[A-Za-z0-9_\-./:=@%+, ]+$/.test(remote)) return null;
 
   if (remote.length > MAX_REMOTE_CHARS) return null;
-  return wrap(sshWords.slice(0, start), remote, id);
+  // ssh options keep Windows paths (-i C:\\Users\\me\\.ssh\\key) as typed when unquoted.
+  const headWords = tokens.slice(0, start).map((t) => {
+    const raw = t.start !== undefined && t.end !== undefined ? cmd.slice(t.start, t.end) : t.value;
+    return /['"]/.test(raw) ? t.value : raw;
+  });
+  return wrap(headWords, remote, id);
 }
 
 /**
@@ -410,6 +423,213 @@ export function unwrapSshCommand(commandLine: string): string | null {
   }
   const head = m[1].replace(/'((?:[^']|'')*)'/g, (_x, s: string) => shQuote(s.replace(/''/g, "'")));
   return `${head} ${shQuote(remote)}`;
+}
+
+// ─── Several commands in one line ─────────────────────────────────────────
+
+/** Separators between commands. */
+const SEPARATORS = new Set([';', '&&', '||', '&']);
+
+/** Commands that behave the same on the server, used to merge ssh steps. */
+const PORTABLE_GLUE = new Set(['sleep', 'echo', 'printf', 'true', 'false', 'wait', 'date']);
+
+/** Native programs that can run as separate PowerShell statements. */
+const NATIVE_OK = new Set(['ssh', 'scp', 'sftp', 'rsync', 'sleep', 'echo', 'git', 'python', 'python3', 'py', 'node', 'npm', 'npx', 'pip']);
+
+const isSshWord = (w: string) => /^ssh(\.exe)?$/i.test(w);
+const isWindowsy = (w: string) => /^[A-Za-z]:[\\/]/.test(w) || w.includes('\\');
+
+interface Segment {
+  tokens: Token[];
+  raw: string;
+}
+
+function splitStatements(cmd: string, tokens: Token[]): { segs: Segment[]; seps: string[] } | null {
+  const segs: Segment[] = [];
+  const seps: string[] = [];
+  let cur: Token[] = [];
+  const flush = () => {
+    if (!cur.length) return false;
+    const a = cur[0].start;
+    const b = cur[cur.length - 1].end;
+    if (a === undefined || b === undefined) return null;
+    segs.push({ tokens: cur, raw: cmd.slice(a, b) });
+    cur = [];
+    return true;
+  };
+  for (const t of tokens) {
+    if (t.kind === 'op' && SEPARATORS.has(t.value)) {
+      const had = flush();
+      if (had === null) return null;
+      if (had) seps.push(t.value);
+      else if (t.value !== ';') return null; // "&& x" with nothing before it
+      continue;
+    }
+    cur.push(t);
+  }
+  if (flush() === null) return null;
+  // A separator after the last command: keep a trailing "&", drop a trailing ";".
+  while (seps.length >= segs.length) {
+    const last = seps.pop() as string;
+    if (last === '&') {
+      seps.push('&');
+      break;
+    }
+  }
+  return { segs, seps };
+}
+
+function sshHeadKey(seg: Segment): string | null {
+  const words: string[] = [];
+  for (const t of seg.tokens) {
+    if (t.kind === 'op') break;
+    words.push(t.value);
+  }
+  const start = sshCommandStart(words);
+  return start < 0 ? null : words.slice(0, start).join('\u0000');
+}
+
+/**
+ * Every step goes to the same server (plus sleep/echo glue): run the whole
+ * thing there as one script, which keeps &, &&, || and sleep working.
+ */
+function mergeOnServer(segs: Segment[], seps: string[], id: string): SshRewrite | null {
+  let key: string | null = null;
+  const parts: string[] = [];
+  for (const seg of segs) {
+    const first = seg.tokens[0];
+    if (first.kind === 'word' && isSshWord(first.value)) {
+      const k = sshHeadKey(seg);
+      if (k === null || (key !== null && k !== key)) return null;
+      key = k;
+      const r = rewriteSshForPowerShell(seg.raw, id, { force: true });
+      if (!r) return null;
+      // Group any step that has its own ; & | or new lines so the separators
+      // between steps (&, &&, ||) apply to the whole step.
+      parts.push(/[;&|\n]/.test(r.remote) ? `{\n${r.remote}\n}` : r.remote);
+      continue;
+    }
+    if (first.kind !== 'word' || !PORTABLE_GLUE.has(first.value)) return null;
+    if (seg.tokens.some((t) => t.kind === 'word' && isWindowsy(t.value))) return null;
+    parts.push(seg.tokens.map((t) => (t.kind === 'op' ? t.value : shQuote(t.value))).join(' '));
+  }
+  if (key === null) return null;
+  let script = parts[0];
+  for (let k = 1; k < parts.length; k++) {
+    const sep = seps[k - 1];
+    script += sep === ';' ? '\n' : sep === '&' ? ' &\n' : ` ${sep} `;
+    script += parts[k];
+  }
+  if (seps.length >= parts.length && seps[seps.length - 1] === '&') script += ' &';
+  // A job sent to the background mid-line (e.g. `journalctl -f &`) would keep
+  // the session open forever; stop it once the last step has finished.
+  if (seps.slice(0, parts.length - 1).includes('&')) {
+    // set -m gives each job its own process group, so its children stop too.
+    script = `set -m\n${script}\n__r=$?; sleep 1; for __p in $(jobs -p); do kill -- -$__p 2>/dev/null; done; exit $__r`;
+  }
+  if (script.length > MAX_REMOTE_CHARS) return null;
+  return wrap(key.split('\u0000'), script, id);
+}
+
+/**
+ * Split a non-ssh step the way PowerShell sees it: quotes group words,
+ * backslashes are literal (Windows paths). Null if it uses \" escapes.
+ */
+function windowsWords(raw: string): string[] | null {
+  if (raw.includes('\\"')) return null;
+  const out: string[] = [];
+  const re = /"([^"]*)"|'([^']*)'|(\S+)/g;
+  let m: RegExpExecArray | null;
+  let cur = '';
+  let last = -1;
+  while ((m = re.exec(raw))) {
+    const piece = m[1] ?? m[2] ?? m[3];
+    if (m[3] !== undefined && /["']/.test(m[3])) return null; // a quote inside a bare word
+    if (last === m.index) cur += piece;
+    else {
+      if (last !== -1) out.push(cur);
+      cur = piece;
+    }
+    last = re.lastIndex;
+  }
+  if (last !== -1) out.push(cur);
+  return out;
+}
+
+/** Steps on different machines: one PowerShell statement per step. */
+function asPowerShellStatements(segs: Segment[], seps: string[], id: string): string | null {
+  if (seps.includes('&')) return null; // background jobs have no simple PowerShell 5.1 form
+  const stmts: string[] = [];
+  for (let k = 0; k < segs.length; k++) {
+    const seg = segs[k];
+    const first = seg.tokens[0];
+    if (first.kind !== 'word' || !NATIVE_OK.has(first.value.toLowerCase().replace(/\.exe$/, ''))) return null;
+    if (isSshWord(first.value)) {
+      const r = rewriteSshForPowerShell(seg.raw, `${id}${k}`, { force: true });
+      if (!r) return null;
+      stmts.push(r.command);
+      continue;
+    }
+    if (seg.tokens.some((t) => t.kind === 'op')) return null;
+    const words = windowsWords(seg.raw);
+    if (!words || !words.length) return null;
+    if (words.some((w) => w.includes('"'))) return null; // PowerShell 5.1 would strip it
+    stmts.push(words.map((w, n) => (n === 0 || SAFE_WORD.test(w) ? w : psQuote(w))).join(' '));
+  }
+  let out = stmts[0];
+  for (let k = 1; k < stmts.length; k++) {
+    const sep = seps[k - 1];
+    if (sep === ';') out += `; ${stmts[k]}`;
+    else if (sep === '&&') out += `; if ($LASTEXITCODE -eq 0) { ${stmts[k]} }`;
+    else out += `; if ($LASTEXITCODE -ne 0) { ${stmts[k]} }`;
+  }
+  if (seps.some((x) => x === '&&' || x === '||')) out += '; exit $LASTEXITCODE';
+  return out;
+}
+
+export interface CommandFix {
+  /** The command PowerShell will run. */
+  command: string;
+}
+
+/**
+ * Make a command that involves ssh run correctly on Windows PowerShell 5.1.
+ * Handles a single ssh call, and lines with several steps (`&&`, `||`, `;`,
+ * `&`, new lines) such as `scp file host:/tmp && ssh host "..."`.
+ * Returns null when nothing needs to change or the line is out of scope.
+ */
+export function fixCommandForPowerShell(commandLine: string, id: string = randomId()): CommandFix | null {
+  const single = rewriteSshForPowerShell(commandLine, id);
+  if (single) return { command: single.command };
+
+  const cmd = commandLine.trim();
+  if (/`["$`]/.test(cmd) || cmd.includes(WRAP_MARK)) return null;
+  const tokens = posixSplit(cmd);
+  if (!tokens) return null;
+  if (!tokens.some((t) => t.kind === 'word' && isSshWord(t.value))) return null;
+  const split = splitStatements(cmd, tokens);
+  if (!split || split.segs.length < 2) return null;
+
+  const merged = mergeOnServer(split.segs, split.seps, id);
+  if (merged) return { command: merged.command };
+  const statements = asPowerShellStatements(split.segs, split.seps, id);
+  return statements ? { command: statements } : null;
+}
+
+/**
+ * Readable form of any encoded parts left in a command (history view after
+ * a gateway restart): each encoded script is shown as a quoted POSIX string.
+ */
+export function unwrapEncodedParts(commandLine: string): string | null {
+  const re = /'(echo [A-Za-z0-9+/=]+\|base64 -d>\/tmp\/\.ara_[a-z0-9]+\.sh;bash [^']*)'/g;
+  let changed = false;
+  const out = commandLine.replace(re, (whole, inner: string) => {
+    const w = WRAP_RE.exec(inner);
+    if (!w) return whole;
+    changed = true;
+    return shQuote(Buffer.from(w[1], 'base64').toString('utf8').replace(/\n$/, ''));
+  });
+  return changed ? out : null;
 }
 
 /** True when the gateway runs next to Windows PowerShell and the fix is on. */

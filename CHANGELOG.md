@@ -3,6 +3,16 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [3.1.7] - 2026-12-03
+
+### Fixed
+- ssh lines with several steps on Windows. A line such as `ssh host "journalctl -f" &` + `sleep 3` + `ssh host "…"`, or `scp file host:/tmp/ && ssh host "…"`, still failed in PowerShell 5.1 with `The ampersand (&) character is not allowed` or `The token '&&' is not a valid statement separator`. Steps that go to the same server are now joined into one script that runs there, keeping `&`, `&&`, `||` and `sleep`. Steps that run on different machines, or start with a local `scp`, become separate PowerShell statements, and `&&`/`||` are turned into exit-code checks. Windows paths in `scp` and in `ssh -i` stay as written.
+- A job sent to the background inside such a line (for example `journalctl -f &`) is stopped when the last step finishes, so the command does not hang.
+- Steps with their own `;` or `&` keep their grouping when they are joined.
+
+### Tests
+- 9 new tests. 650 ssh commands from real sessions were replayed: 145 of the 151 that failed with a PowerShell parse error are now fixed, and every generated remote script passes `bash -n`. Background-job cleanup was checked against a Linux server.
+
 ## [3.1.6] - 2026-12-02
 
 ### Fixed

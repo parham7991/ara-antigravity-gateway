@@ -10,7 +10,9 @@ import {
   posixSplit,
   quotesBalanced,
   rewriteSshForPowerShell,
+  fixCommandForPowerShell,
   unwrapSshCommand,
+  unwrapEncodedParts,
   sshFixEnabled,
 } from '../src/gateway/translators/shellFix';
 import { trackTranslatedToolCall, restoreRewrittenArgs } from '../src/gateway/translators/utils';
@@ -44,7 +46,7 @@ function decoded(command: string): string {
 describe('posixSplit', () => {
   it('handles quotes, escapes and operators', () => {
     const t = posixSplit(`ssh h -p 22 "a \\"b\\" 'c'" | head -5; echo done 2>&1`);
-    expect(t).toEqual([
+    expect(t).toMatchObject([
       { kind: 'word', value: 'ssh' },
       { kind: 'word', value: 'h' },
       { kind: 'word', value: '-p' },
@@ -142,7 +144,7 @@ describe('rewriteSshForPowerShell', () => {
     const r = rewriteSshForPowerShell(`ssh j@h -p 2290 "ssh a@b 'systemctl status app | grep \\"Active\\"'"`, 'id6')!;
     const back = unwrapSshCommand(r.command)!;
     expect(back.startsWith('ssh j@h -p 2290 ')).toBe(true);
-    expect(posixSplit(back)!.at(-1)).toEqual({ kind: 'word', value: r.remote });
+    expect(posixSplit(back)!.at(-1)).toMatchObject({ kind: 'word', value: r.remote });
   });
 
   it.runIf(HAS_BASH)('runs the decoded script exactly as bash would run the original', () => {
@@ -150,6 +152,69 @@ describe('rewriteSshForPowerShell', () => {
     const r = rewriteSshForPowerShell(cmd, 'id7')!;
     const out = execFileSync('bash', ['-c', r.remote], { encoding: 'utf8' });
     expect(out).toBe('a b|c d|3\n');
+  });
+});
+
+describe('fixCommandForPowerShell: several steps in one line', () => {
+  const show = (c: string) => c.replace(/'echo [A-Za-z0-9+/=]+\|base64[^']*'/g, '<B64>');
+
+  it('runs steps on one server as a single script (keeps &, sleep, new lines)', () => {
+    const cmd = `ssh -p 2290 j@h "ssh a@b 'journalctl -f --since \\"10:00\\"'" &\nsleep 3\nssh -p 2290 j@h "ssh a@b 'echo \\"x&y\\"'"`;
+    const r = fixCommandForPowerShell(cmd, 'm1')!;
+    expect(show(r.command)).toBe('ssh -p 2290 j@h <B64>');
+    expect(decoded(r.command)).toBe(
+      `set -m\nssh a@b 'journalctl -f --since "10:00"' &\nsleep 3\n{\nssh a@b 'echo "x&y"'\n}\n` +
+        '__r=$?; sleep 1; for __p in $(jobs -p); do kill -- -$__p 2>/dev/null; done; exit $__r\n',
+    );
+  });
+
+  it('turns && between local scp and ssh into PowerShell 5.1 statements', () => {
+    const cmd = `scp -P 2290 C:\\Users\\me\\job.py j@h:/tmp/job.py && ssh -p 2290 j@h "python3 /tmp/job.py | grep \\"ok\\""`;
+    const r = fixCommandForPowerShell(cmd, 'm2')!;
+    expect(show(r.command)).toBe(
+      `scp -P 2290 'C:\\Users\\me\\job.py' j@h:/tmp/job.py; if ($LASTEXITCODE -eq 0) { ssh -p 2290 j@h <B64> }; exit $LASTEXITCODE`,
+    );
+  });
+
+  it('maps || to a failure check', () => {
+    const r = fixCommandForPowerShell(`ssh h1 "test -f /x" || ssh h2 "echo \\"missing\\""`, 'm3')!;
+    expect(show(r.command)).toBe('ssh h1 <B64>; if ($LASTEXITCODE -ne 0) { ssh h2 <B64> }; exit $LASTEXITCODE');
+  });
+
+  it('keeps Windows paths in ssh options', () => {
+    const r = fixCommandForPowerShell(`ssh -i C:\\Users\\me\\.ssh\\id h "echo \\"a&b\\""`, 'm4')!;
+    expect(show(r.command)).toBe(`ssh -i 'C:\\Users\\me\\.ssh\\id' h <B64>`);
+  });
+
+  it('leaves lines without ssh alone', () => {
+    expect(fixCommandForPowerShell('git status && git log -1')).toBeNull();
+    expect(fixCommandForPowerShell('npm run build')).toBeNull();
+  });
+
+  it('does not run background jobs across different machines', () => {
+    expect(fixCommandForPowerShell(`ssh h1 "tail -f /x" & ssh h2 "echo \\"y\\""`)).toBeNull();
+  });
+
+  it('shows encoded parts as readable text in history', () => {
+    const r = fixCommandForPowerShell(`scp a.txt h:/tmp/ && ssh h "cat /tmp/a.txt | grep \\"k\\""`, 'm5')!;
+    const back = unwrapEncodedParts(r.command)!;
+    expect(back).toContain(`'cat /tmp/a.txt | grep "k"'`);
+    expect(back).not.toContain('base64');
+  });
+
+  it.runIf(HAS_BASH)('stops background jobs when the last step ends', () => {
+    const r = fixCommandForPowerShell(`ssh h "sleep 30; echo late" &\nsleep 0\nssh h "echo done"`, 'm7')!;
+    const t0 = Date.now();
+    const out = execFileSync('bash', ['-c', decoded(r.command)], { encoding: 'utf8' });
+    expect(out).toBe('done\n');
+    expect(Date.now() - t0).toBeLessThan(10000);
+  });
+
+  it.runIf(HAS_BASH)('the merged script runs in bash with the same output', () => {
+    const cmd = `ssh h "echo \\"one & two\\"" && sleep 0 && ssh h "printf '%s\\n' \\"\\$((2*3))\\""`;
+    const r = fixCommandForPowerShell(cmd, 'm6')!;
+    const out = execFileSync('bash', ['-c', decoded(r.command)], { encoding: 'utf8' });
+    expect(out).toBe('one & two\n6\n');
   });
 });
 

@@ -39,6 +39,9 @@ export const activeStreamContexts = new Map<string, StreamContext>();
 /** toolCallId → { originalName, translatedName, cmd, cwd } */
 export const translatedToolCalls = new Map<string, TranslatedCallInfo>();
 
+/** toolCallId → command line the model wrote, before the PowerShell ssh fix */
+export const rewrittenCommands = new Map<string, string>();
+
 /** State entry timestamps for periodic cleanup */
 export const stateTimestamps: StateTimestamps = {
   streamCtx: new Map(),
@@ -79,6 +82,7 @@ export function startCleanupInterval(): void {
     for (const [key, ts] of stateTimestamps.translatedCalls) {
       if (now - ts > TOOL_TTL) {
         translatedToolCalls.delete(key);
+        rewrittenCommands.delete(key);
         stateTimestamps.translatedCalls.delete(key);
       }
     }

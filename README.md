@@ -37,6 +37,7 @@ Unlike older mods, ARA **does not replace Antigravity's code**. It changes two s
 
 - **Bring your own models.** OpenAI, Anthropic, Google AI Studio, OpenRouter, Ollama, or any OpenAI-compatible endpoint (DeepSeek, Groq, Mistral, Cerebras, NVIDIA, Kimi, Z.ai, LM Studio, llama.cpp, self-hosted routers...).
 - **Tool calls that just work.** Antigravity sends the exact parameters of every tool with each request. ARA checks each tool call from your model against them: wrong or old parameter names are mapped, types are converted, missing required fields get safe defaults and unknown keys are dropped. The agent edits files and runs commands with models that were never trained on Antigravity, and no longer loops on "invalid arguments". Verified against all 23 tools of Antigravity 2.37 and hundreds of real tool calls.
+- **ssh commands that run on Windows.** Models write remote commands with Linux quoting: `\"` escapes, nested `ssh` hops, heredocs, `&` in URLs. Windows PowerShell breaks all of these. ARA reads the command the way the model meant it and sends the remote part base64-encoded, so it reaches the server byte for byte. The model still sees its own command in the chat history. Turn it off with `ARA_SSH_FIX=0`.
 - **Streaming done right.** Tool calls survive streams that end without a finish signal, providers that repeat the tool name in every chunk, Anthropic-style `input_json_delta` events, and parallel tool calls (each result goes back with the id of its call).
 - **Auto (Smart Router).** A virtual model that looks at each request (images, code, stack traces, tool calls, length) and picks the best model you've configured.
 - **Failover that doesn't stall.** Rate limits, timeouts, 402/413/422, and "prompt is too long" all move to the next suitable model. A 429 with "retry after 300 s" switches models at once instead of freezing the agent. A circuit breaker keeps broken providers out of rotation for a while.
@@ -160,6 +161,7 @@ Run **`doctor.bat`** first. It catches almost everything.
 | Symptom | Fix |
 |---|---|
 | Agent stays on "Working", or tools fail with "invalid arguments" | Update to the [latest release](https://github.com/parham7991/ara-antigravity-gateway/releases/latest), then send "continue" in the same chat |
+| ssh commands fail with `unexpected EOF`, `The ampersand (&) character is not allowed` or `At line:1 char:` | Update to 3.1.6 or newer; these commands are fixed automatically. If you use RTK, add `ssh` and `scp` to `exclude_commands` in `%APPDATA%\rtk\config.toml` |
 | Replies are slow | `logs` shows the upstream model and timings for each reply; free models behind routers are often the slow part |
 | Models disappeared after an Antigravity update | Run `install.bat` again, or install with `--auto-repair` |
 | `EPERM` / `EBUSY` during install | Close Antigravity, including the tray icon. Antivirus may be scanning the folder; wait a moment and retry |

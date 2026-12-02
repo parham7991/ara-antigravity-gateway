@@ -3,6 +3,18 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [3.1.6] - 2026-12-02
+
+### Fixed
+- ssh commands on Windows. Models write remote commands with POSIX quoting (`\"` escapes, nested `ssh` hops, heredocs, `&` inside URLs, `$` variables meant for the server). Windows PowerShell 5.1 treats none of that as intended: backslash is not an escape, embedded quotes are stripped when arguments reach `ssh.exe`, and `&`/`$` are parsed locally. About half of such commands failed with `unexpected EOF`, `The ampersand (&) character is not allowed`, `At line:1 char:` or files written without their quotes, and the agent kept retrying variations. The gateway now reads the command with POSIX rules, takes the remote part and sends it base64-encoded inside a quote-free argument, so the server runs exactly what the model wrote. Inner quotes the model forgot to escape are read the way it meant them. Simple commands are left as they are.
+- The chat history shows the model its own command, not the encoded form, so it does not start writing base64 itself. This also works after a gateway restart.
+
+### Added
+- `ARA_SSH_FIX=0` turns the ssh fix off; `ARA_SSH_FIX=1` turns it on outside Windows.
+
+### Tests
+- 18 new tests. 456 ssh commands from real sessions were replayed: every rewritten remote script passes `bash -n`, and the encoded form was run end to end against a Linux server.
+
 ## [3.1.5] - 2026-12-02
 
 ### Documentation

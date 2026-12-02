@@ -13,6 +13,7 @@ import {
   formatTranslatedResponse,
   rememberDeclaredTools,
   trackTranslatedToolCall,
+  restoreRewrittenArgs,
   ToolCallArgs,
 } from './utils';
 import {
@@ -205,6 +206,7 @@ export function mapGeminiToAnthropic(geminiBody: GeminiRequestBody, modelName: s
                 originalName = translatedInfo.originalName;
                 originalArgs = { CommandLine: translatedInfo.cmd, Cwd: translatedInfo.cwd };
               }
+              originalArgs = restoreRewrittenArgs(callId, originalName, originalArgs) as typeof originalArgs;
               contentBlocks.push({
                 type: 'tool_use',
                 id: callId,

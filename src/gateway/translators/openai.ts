@@ -14,6 +14,7 @@ import {
   formatTranslatedResponse,
   rememberDeclaredTools,
   trackTranslatedToolCall,
+  restoreRewrittenArgs,
   ToolCallArgs,
 } from './utils';
 import {
@@ -235,6 +236,7 @@ export function mapGeminiToOpenAI(geminiBody: GeminiRequestBody, modelName: stri
                 originalName = translatedInfo.originalName;
                 originalArgs = { CommandLine: translatedInfo.cmd, Cwd: translatedInfo.cwd };
               }
+              originalArgs = restoreRewrittenArgs(callId, originalName, originalArgs) as typeof originalArgs;
               toolCalls.push({
                 id: callId,
                 type: 'function',

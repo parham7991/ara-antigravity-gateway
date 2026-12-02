@@ -11,7 +11,8 @@
 
 <p align="center">
   <a href="https://github.com/parham7991/ara-antigravity-gateway/actions/workflows/ci.yml"><img src="https://github.com/parham7991/ara-antigravity-gateway/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/Antigravity-2.36-14b8a6" alt="Antigravity 2.36">
+  <img src="https://img.shields.io/badge/Antigravity-2.36%20%7C%202.37-14b8a6" alt="Antigravity 2.36 | 2.37">
+  <a href="https://github.com/parham7991/ara-antigravity-gateway/releases/latest"><img src="https://img.shields.io/github/v/release/parham7991/ara-antigravity-gateway?color=0e7490" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/node-%3E%3D18-0e7490" alt="Node 18+">
   <img src="https://img.shields.io/badge/license-Apache--2.0-555" alt="License">
 </p>
@@ -34,20 +35,26 @@ Unlike older mods, ARA **does not replace Antigravity's code**. It changes two s
 
 ## Features
 
-- **Bring your own models.** OpenAI, Anthropic, Google AI Studio, OpenRouter, Ollama, or any OpenAI-compatible endpoint.
+- **Bring your own models.** OpenAI, Anthropic, Google AI Studio, OpenRouter, Ollama, or any OpenAI-compatible endpoint (DeepSeek, Groq, Mistral, Cerebras, NVIDIA, Kimi, Z.ai, LM Studio, llama.cpp, self-hosted routers...).
+- **Tool calls that just work.** Antigravity sends the exact parameters of every tool with each request. ARA checks each tool call from your model against them: wrong or old parameter names are mapped, types are converted, missing required fields get safe defaults and unknown keys are dropped. The agent edits files and runs commands with models that were never trained on Antigravity, and no longer loops on "invalid arguments". Verified against all 23 tools of Antigravity 2.37 and hundreds of real tool calls.
+- **Streaming done right.** Tool calls survive streams that end without a finish signal, providers that repeat the tool name in every chunk, Anthropic-style `input_json_delta` events, and parallel tool calls (each result goes back with the id of its call).
 - **Auto (Smart Router).** A virtual model that looks at each request (images, code, stack traces, tool calls, length) and picks the best model you've configured.
-- **Failover that doesn't stall.** Rate limits, timeouts, 402/413/422, and "prompt is too long" all move to the next suitable model. A circuit breaker keeps broken providers out of rotation for a while.
+- **Failover that doesn't stall.** Rate limits, timeouts, 402/413/422, and "prompt is too long" all move to the next suitable model. A 429 with "retry after 300 s" switches models at once instead of freezing the agent. A circuit breaker keeps broken providers out of rotation for a while.
+- **Fast.** Upstream connections are kept alive and reused, so each turn after the first skips DNS and TLS. Transient errors are retried after 0.3 s.
 - **ARA Mode context compaction.** When a chat outgrows a model's window, a judge model decides which old tool results can go. Everything that stays is kept word for word.
 - **Dashboard** at `http://127.0.0.1:50999/dashboard`: live stats (requests, success rate, latency), one-click provider picker, per-model health, bulk test/disable, live routing feed. English and Persian (RTL). Works offline; no external fonts or scripts.
 - **Unified API key.** An Anthropic-compatible `/v1/messages` endpoint, so Claude Code and similar tools can use all your models too.
 - **Safe by default.** Listens on localhost only and rejects foreign `Host`/`Origin` headers, which blocks DNS rebinding and drive-by requests from web pages. API keys are encrypted at rest (AES-256-GCM).
 - **Survives updates.** Optional auto-repair re-applies the patch after Antigravity updates itself.
+- **Clear logs.** Every reply shows which upstream model really answered, with time to first token and total time. Handy with combos and auto routers.
 - **`ara doctor`** finds out what's wrong and tells you how to fix it.
+
+See [CHANGELOG.md](CHANGELOG.md) for what changed in each release.
 
 ## Requirements
 
 - Windows 10 or 11
-- [Antigravity](https://antigravity.google) desktop app (tested with **2.36.0**). The Antigravity IDE 2.5+ is supported in beta.
+- [Antigravity](https://antigravity.google) desktop app (tested with **2.37.0** and **2.36.0**). The Antigravity IDE 2.5+ is supported in beta.
 - [Node.js](https://nodejs.org) 18 or newer (20 LTS recommended)
 
 ## Install
@@ -76,6 +83,10 @@ The installer will:
 5. start Antigravity again.
 
 Then open **http://127.0.0.1:50999/dashboard**, add a model, and choose it (or **Auto (Smart Router)**) in Antigravity's model picker.
+
+### Updating
+
+Download the new release zip, extract it, close Antigravity and run `install.bat` again. Your models, keys and settings in `~/.ara` are kept, and open chats continue where they stopped: just send "continue" in the same chat.
 
 ### Options
 
@@ -148,6 +159,8 @@ Run **`doctor.bat`** first. It catches almost everything.
 
 | Symptom | Fix |
 |---|---|
+| Agent stays on "Working", or tools fail with "invalid arguments" | Update to the [latest release](https://github.com/parham7991/ara-antigravity-gateway/releases/latest), then send "continue" in the same chat |
+| Replies are slow | `logs` shows the upstream model and timings for each reply; free models behind routers are often the slow part |
 | Models disappeared after an Antigravity update | Run `install.bat` again, or install with `--auto-repair` |
 | `EPERM` / `EBUSY` during install | Close Antigravity, including the tray icon. Antivirus may be scanning the folder; wait a moment and retry |
 | `Port 50999 is used by …` | Close that program or use `install.bat --port 51000` |
@@ -160,7 +173,7 @@ Run **`doctor.bat`** first. It catches almost everything.
 ```bash
 npm install
 npm run typecheck
-npm test          # ~330 tests, including installer end-to-end tests with real asar archives
+npm test          # ~540 tests: installer end-to-end with real asar archives, proxy end-to-end over real sockets, and every Antigravity 2.37 tool schema
 npm run build
 node bin/ara.js start     # run the gateway in the foreground
 ```

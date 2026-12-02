@@ -3,6 +3,14 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [3.1.5] - 2026-12-02
+
+### Documentation
+- README (English and Persian) describes the tool-call checking, streaming fixes, faster connections, instant model switch on rate limits and the clearer logs. Tested with Antigravity 2.37.0 and 2.36.0.
+- New "Updating" section: install a new release over the old one; models, keys and open chats are kept.
+- Troubleshooting covers an agent stuck on "Working" and slow replies.
+- `docs/ARCHITECTURE.md` explains how tool calls are fitted to the tools Antigravity declares.
+
 ## [3.1.4] - 2026-12-02
 
 ### Fixed

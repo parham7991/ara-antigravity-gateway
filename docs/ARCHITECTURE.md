@@ -51,6 +51,31 @@ file handles open briefly after a process exits.
 After an Antigravity update the live archive is pristine again, at a new version, so it becomes the new backup.
 That's what `repair` (and the auto-repair startup entry) relies on.
 
+## Tool calls
+
+Antigravity declares its tools (`functionDeclarations`) in every request, and the declared parameters change
+between builds (2.37 uses `Path` where 2.36 used `AbsolutePath`, and `run_command` has no `Cwd`). The schema
+layer in `src/gateway/translators/utils.ts` keeps the declarations of the current request and fits every tool
+call coming back from a model to them:
+
+1. **Name.** Exact match first, then known aliases (`view_file` → `read_file`, `bash` → `run_command`...), only
+   towards tools that are declared.
+2. **Arguments.** The raw arguments are parsed with repair for truncated or double-encoded JSON. Keys are
+   matched by exact name, case-insensitive name, then aliases. Values are coerced to the declared type
+   (`"true"` → `true`, `"40"` → `40`) and enums are matched case-insensitively.
+3. **Required fields.** Missing ones get a safe default (a short `toolSummary` built from the command, `WaitMsBeforeAsync: 5000`...).
+4. **Unknown keys** are dropped, because Antigravity rejects calls with undeclared parameters.
+
+The declarations are stored per request with `AsyncLocalStorage`, so two Antigravity windows on one gateway
+never see each other's tools. When a request has no declarations (old builds), the legacy name tables are used.
+
+Streams are buffered per call and emitted when the provider signals the end of the tool call. A stream that
+closes without a finish signal is flushed, so the call still reaches the IDE. Tool results go back to the model
+paired with the id of the call they answer.
+
+`test/fixtures/antigravity-app-tools.json` holds the real 2.37 declarations. The tests fuzz every tool with
+broken arguments and check that the result is accepted by the declared schema.
+
 ## Gateway lifecycle
 
 - Started by Antigravity's main process at launch.

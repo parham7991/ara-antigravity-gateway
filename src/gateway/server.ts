@@ -1364,7 +1364,15 @@ export function handleCustomModelRequest(
             if (dataStr === '[DONE]') continue;
             try {
               const parsed = JSON.parse(dataStr);
-              if (!upstreamModel && parsed && typeof parsed.model === 'string' && parsed.model) {
+              if (
+                !upstreamModel &&
+                parsed &&
+                typeof parsed.model === 'string' &&
+                parsed.model &&
+                parsed.model !== 'keepalive' &&
+                Array.isArray(parsed.choices) &&
+                parsed.choices.length > 0
+              ) {
                 upstreamModel = parsed.model;
               }
               const mapped = registry.translateStreamChunk(provider, parsed, model.name);

@@ -309,6 +309,131 @@ function guessPathValue(entries: [string, unknown][]): [string, unknown] | undef
   );
 }
 
+// ─── Declared tool schemas ────────────────────────────────────────────────
+// Antigravity versions differ in their tool parameter names: older builds use
+// write_file{AbsolutePath}, newer ones write_file{Path}, read_file{Path}, and
+// there is no view_file/list_dir at all. The tools the IDE declares in each
+// request are the source of truth, so arguments are fitted to that schema
+// whenever it is known; the static alias tables are only a fallback.
+
+export interface DeclaredTool {
+  props: string[];
+  required: string[];
+}
+
+const declaredTools = new Map<string, DeclaredTool>();
+
+interface DeclLike {
+  name?: string;
+  parameters?: { properties?: Record<string, unknown>; required?: unknown } | null;
+}
+
+/** Records the tool schemas of the latest request (called by the request translators). */
+export function rememberDeclaredTools(groups: { functionDeclarations?: DeclLike[] }[] | null | undefined): void {
+  if (!Array.isArray(groups)) return;
+  const next = new Map<string, DeclaredTool>();
+  for (const g of groups) {
+    for (const f of g?.functionDeclarations || []) {
+      if (!f || typeof f.name !== 'string') continue;
+      const props = Object.keys(f.parameters?.properties || {});
+      const required = Array.isArray(f.parameters?.required)
+        ? (f.parameters!.required as unknown[]).filter((r): r is string => typeof r === 'string')
+        : [];
+      next.set(f.name, { props, required });
+    }
+  }
+  if (next.size === 0) return;
+  declaredTools.clear();
+  for (const [k, v] of next) declaredTools.set(k, v);
+}
+
+export function getDeclaredTool(name: string): DeclaredTool | undefined {
+  return declaredTools.get(name);
+}
+
+/** True when the IDE's schema is known and does not contain this tool. */
+export function isToolUndeclared(name: string): boolean {
+  return declaredTools.size > 0 && !declaredTools.has(name);
+}
+
+/** For tests. */
+export function clearDeclaredTools(): void {
+  declaredTools.clear();
+}
+
+const squash = (k: string): string => k.toLowerCase().replace(/[_\-\s]/g, '');
+
+// Keys that all mean "the file this tool works on".
+const PATH_FAMILY = new Set([
+  'path',
+  'absolutepath',
+  'filepath',
+  'file',
+  'filename',
+  'targetfile',
+  'target_file',
+  'fullpath',
+  'uri',
+]);
+// Keys that all mean "the text to write".
+const CONTENT_FAMILY = new Set(['content', 'contents', 'codecontent', 'text', 'data', 'body', 'filecontent']);
+const DIR_FAMILY = new Set(['directorypath', 'dirpath', 'dir', 'directory', 'folder', 'folderpath', 'searchpath']);
+
+function family(k: string): string | undefined {
+  const q = squash(k);
+  if (PATH_FAMILY.has(q)) return 'path';
+  if (CONTENT_FAMILY.has(q)) return 'content';
+  if (DIR_FAMILY.has(q)) return 'dir';
+  return undefined;
+}
+
+function fitToSchema(name: string, args: Record<string, unknown>, schema: DeclaredTool): Record<string, unknown> {
+  const props = new Set(schema.props);
+  const out: Record<string, unknown> = {};
+  const leftovers: [string, unknown][] = [];
+
+  // Exact keys first, so a correct argument is never displaced.
+  for (const [k, v] of Object.entries(args)) {
+    if (props.has(k)) out[k] = v;
+    else leftovers.push([k, v]);
+  }
+
+  const unmatched: [string, unknown][] = [];
+  for (const [k, v] of leftovers) {
+    const free = schema.props.filter((p) => !(p in out));
+    const target =
+      free.find((p) => squash(p) === squash(k)) ||
+      (family(k) ? free.find((p) => family(p) === family(k)) : undefined) ||
+      (() => {
+        const canon = TOOL_ALIAS.get(`${name}.${k}`) || UNIVERSAL_ALIAS[k];
+        return canon ? free.find((p) => p === canon || family(p) === family(canon)) : undefined;
+      })();
+    if (target) {
+      out[target] = v;
+      log.info(`[Utils] "${name}": argument "${k}" -> "${target}" (IDE schema)`);
+    } else {
+      unmatched.push([k, v]);
+    }
+  }
+
+  // A required path still missing: take a path-looking leftover, never the content.
+  for (const req of schema.required) {
+    if (req in out || family(req) !== 'path') continue;
+    const found = unmatched.find(
+      ([k, v]) => family(k) !== 'content' && typeof v === 'string' && v.length < 1024 && !v.includes('\n') && /[\\/.]/.test(v),
+    );
+    if (found) {
+      out[req] = found[1];
+      unmatched.splice(unmatched.indexOf(found), 1);
+      log.info(`[Utils] "${name}": filled required "${req}" from "${found[0]}"`);
+    }
+  }
+
+  // Unknown keys are passed through unchanged; the IDE decides.
+  for (const [k, v] of unmatched) out[k] = v;
+  return out;
+}
+
 /**
  * Normalizes parameter names from external models to match Antigravity's expected PascalCase format.
  */
@@ -317,6 +442,15 @@ export function normalizeToolArgs(
   args: Record<string, unknown> | null | undefined,
 ): Record<string, unknown> {
   if (!args || typeof args !== 'object') return args || {};
+
+  const schema = declaredTools.get(name);
+  if (schema && schema.props.length > 0) {
+    if (Array.isArray(args)) {
+      const first = schema.required[0] || schema.props[0];
+      return args.length > 0 && typeof args[0] === 'string' ? { [first]: args[0] } : {};
+    }
+    return fitToSchema(name, args, schema);
+  }
 
   const primaryKey = TOOL_PRIMARY[name];
   if (!primaryKey) return applyUniversalPathFallback(args);
@@ -421,10 +555,14 @@ export function translateToolCallToNative(name: string, args: ToolCallArgs): Tra
 
   const cmd = args.CommandLine.trim();
   const cwd = args.Cwd || process.cwd();
+  // Only translate into a native tool the IDE actually offers in this build;
+  // otherwise the call fails validation and the agent loops on the error.
+  const offered = (...names: string[]): string | undefined =>
+    declaredTools.size === 0 ? names[0] : names.find((n) => declaredTools.has(n));
 
   // 1. list_dir translation
   const isListDir = /^(ls|dir)(\s+[\w\-\/\.\*]+)*$/i.test(cmd);
-  if (isListDir) {
+  if (isListDir && offered('list_dir')) {
     let dirPath = cwd;
     const tokens = cmd.split(/\s+/).slice(1);
     const pathToken = tokens.find((t) => !t.startsWith('-') && !t.startsWith('/'));
@@ -437,16 +575,17 @@ export function translateToolCallToNative(name: string, args: ToolCallArgs): Tra
 
   // 2. view_file translation
   const catMatch = /^(cat|type)\s+(["']?)(.*?)\2$/i.exec(cmd);
-  if (catMatch) {
+  const viewTool = offered('view_file', 'read_file');
+  if (catMatch && viewTool) {
     const filePath = catMatch[3].trim();
     const absPath = path.isAbsolute(filePath) ? filePath : path.resolve(cwd, filePath);
-    log.info(`[Proxy] Translating run_command "${cmd}" to view_file on "${absPath}"`);
-    return { name: 'view_file', args: { AbsolutePath: absPath } };
+    log.info(`[Proxy] Translating run_command "${cmd}" to ${viewTool} on "${absPath}"`);
+    return { name: viewTool, args: { AbsolutePath: absPath } };
   }
 
   // 2b. write_file translation (echo redirect)
   const echoRedirectMatch = /^(echo|printf)\s+(.+?)\s*>\s*(.+)$/i.exec(cmd);
-  if (echoRedirectMatch) {
+  if (echoRedirectMatch && offered('write_file')) {
     const content = echoRedirectMatch[2].replace(/^["']|["']$/g, '');
     const filePath = echoRedirectMatch[3].trim();
     const absPath = path.isAbsolute(filePath) ? filePath : path.resolve(cwd, filePath);
@@ -455,7 +594,7 @@ export function translateToolCallToNative(name: string, args: ToolCallArgs): Tra
   }
 
   // 3. grep_search translation
-  if (cmd.toLowerCase().startsWith('grep') || cmd.toLowerCase().startsWith('findstr')) {
+  if ((cmd.toLowerCase().startsWith('grep') || cmd.toLowerCase().startsWith('findstr')) && offered('grep_search')) {
     let query = '';
     let searchPath = cwd;
     const regexQuotes = /"([^"]+)"|'([^']+)'/g;
@@ -547,7 +686,7 @@ export function formatTranslatedResponse(translatedInfo: TranslatedCallInfo, res
     return typeof responseData === 'string' ? responseData : JSON.stringify(responseData);
   }
 
-  if (translatedName === 'view_file') {
+  if (translatedName === 'view_file' || translatedName === 'read_file') {
     if (responseData && typeof responseData === 'object') {
       const data = responseData as FileListResponse;
       return data.content || data.CodeContent || JSON.stringify(responseData);

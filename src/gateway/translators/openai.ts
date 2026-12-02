@@ -11,6 +11,7 @@ import {
   translateToolCallToNative,
   formatTranslatedResponse,
   normalizeToolArgs,
+  rememberDeclaredTools,
   trackTranslatedToolCall,
   ToolCallArgs,
 } from './utils';
@@ -175,6 +176,7 @@ interface DSMLParsedResult {
 
 function mapGeminiToolsToOpenAI(geminiTools: GeminiTool[]): OpenAITool[] {
   if (!geminiTools || !Array.isArray(geminiTools)) return [];
+  rememberDeclaredTools(geminiTools);
   const openaiTools: OpenAITool[] = [];
   for (const toolGroup of geminiTools) {
     if (toolGroup.functionDeclarations && Array.isArray(toolGroup.functionDeclarations)) {

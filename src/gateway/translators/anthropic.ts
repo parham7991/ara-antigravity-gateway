@@ -10,6 +10,7 @@ import {
   fixParamTypes,
   formatTranslatedResponse,
   normalizeToolArgs,
+  rememberDeclaredTools,
   trackTranslatedToolCall,
   ToolCallArgs,
 } from './utils';
@@ -152,6 +153,7 @@ interface GeminiUsageMetadata {
 
 function mapGeminiToolsToAnthropic(geminiTools: GeminiTool[]): AnthropicTool[] {
   if (!geminiTools || !Array.isArray(geminiTools)) return [];
+  rememberDeclaredTools(geminiTools);
   const anthropicTools: AnthropicTool[] = [];
   for (const toolGroup of geminiTools) {
     if (toolGroup.functionDeclarations && Array.isArray(toolGroup.functionDeclarations)) {

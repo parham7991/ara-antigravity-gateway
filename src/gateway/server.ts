@@ -1197,7 +1197,9 @@ export function handleCustomModelRequest(
   const payload = registry.translateRequest(provider, geminiBody, model.externalModelName);
   const headers = registry.getProviderHeaders(provider, model.apiKey);
 
-  if (isStream && registry.supportsStreaming(provider)) {
+  // Google picks streaming by endpoint (:streamGenerateContent); a body
+  // "stream" field is an unknown-field 400 there.
+  if (isStream && registry.supportsStreaming(provider) && registry.providerFamily(provider) !== 'google') {
     (payload as Record<string, unknown>).stream = true;
   }
 
@@ -1299,6 +1301,7 @@ export function handleCustomModelRequest(
       // side report it in each chunk) and how long the first token took.
       let upstreamModel: string | undefined;
       let firstContentAt = 0;
+      let lastChunkId: string | undefined;
       const beginStream = (): boolean => {
         if (beganStream) return true;
         if (res.headersSent) return false;
@@ -1364,6 +1367,7 @@ export function handleCustomModelRequest(
             if (dataStr === '[DONE]') continue;
             try {
               const parsed = JSON.parse(dataStr);
+              if (parsed && typeof parsed.id === 'string' && parsed.id) lastChunkId = parsed.id;
               if (
                 !upstreamModel &&
                 parsed &&
@@ -1403,6 +1407,10 @@ export function handleCustomModelRequest(
             }
           }
         }
+
+        // Tool calls still buffered (stream closed without finish_reason).
+        const flushed = registry.flushStream(provider, lastChunkId, model.name);
+        if (flushed) emitChunk(flushed as Record<string, unknown>);
 
         // Part 26: a 200 stream that closed without producing content is a
         // switchable failure - try the next model while nothing was committed.

@@ -94,29 +94,29 @@ export function mapGoogleChunkToGemini(chunk: unknown, _modelName: string): Gemi
  * If the user's URL already contains one of these endpoints, it's kept as-is.
  */
 export function getGoogleApiUrl(baseUrl: string, modelName: string, isStream: boolean): string {
-  let url = baseUrl;
+  let url = (baseUrl || '').trim();
+  const method = isStream ? ':streamGenerateContent' : ':generateContent';
 
   // If the URL doesn't already specify a method, append one
   if (!url.includes(':generateContent') && !url.includes(':streamGenerateContent')) {
-    // Strip trailing slash if present
-    url = url.replace(/\/$/, '');
+    url = url.replace(/\/+$/, '');
 
-    // Check if the URL ends with the model path (e.g. /models/gemini-1.5-pro)
-    const modelPathPattern = /\/models\/([^\/]+)$/;
-    const modelMatch = modelPathPattern.exec(url);
-
-    if (modelMatch) {
-      // URL like .../v1beta/models/gemini-1.5-pro → append :method
-      const method = isStream ? ':streamGenerateContent' : ':generateContent';
+    if (/\/models\/[^/]+$/.test(url)) {
+      // URL like .../v1beta/models/gemini-2.5-pro → append :method
       url += method;
     } else if (modelName) {
-      // Append full path with model name
-      const method = isStream ? ':streamGenerateContent' : ':generateContent';
-      url += `models/${modelName}${method}`;
+      // Bare base such as https://generativelanguage.googleapis.com/v1beta
+      const id = modelName.replace(/^\/?models\//, '');
+      url += url.endsWith('/models') ? `/${id}${method}` : `/models/${id}${method}`;
     } else {
-      // Fallback: assume the URL is already complete
       log.warn('[GoogleTranslator] Could not determine model name for URL construction');
     }
+  }
+
+  // streamGenerateContent only speaks SSE (what the stream reader expects)
+  // when alt=sse is set; without it Google returns one JSON array.
+  if (url.includes(':streamGenerateContent') && !/[?&]alt=sse\b/.test(url)) {
+    url += (url.includes('?') ? '&' : '?') + 'alt=sse';
   }
 
   return url;

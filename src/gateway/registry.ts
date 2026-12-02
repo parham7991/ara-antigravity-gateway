@@ -96,13 +96,25 @@ export function translateRequest(provider: string, geminiBody: unknown, modelNam
   const t = getTranslator(provider);
   const family = providerFamily(provider);
 
-  if (family === 'google') return geminiBody;
+  if (family === 'google') return toGoogleBody(geminiBody);
   if (family === 'openai') return t?.mapGeminiToOpenAI ? t.mapGeminiToOpenAI(geminiBody, modelName) : geminiBody;
   if (family === 'anthropic')
     return t?.mapGeminiToAnthropic ? t.mapGeminiToAnthropic(geminiBody, modelName) : geminiBody;
 
   log.warn(`[TranslatorRegistry] No request translator for provider "${provider}", passing through`);
   return geminiBody;
+}
+
+// Fields generateContent accepts. The IDE's inner request can carry extras
+// (session_id, labels, stream...) that AI Studio rejects with a 400.
+const GOOGLE_BODY_KEYS = ['contents', 'systemInstruction', 'tools', 'toolConfig', 'safetySettings', 'generationConfig', 'cachedContent'];
+
+function toGoogleBody(body: unknown): unknown {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return body;
+  const src = body as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const k of GOOGLE_BODY_KEYS) if (src[k] !== undefined) out[k] = src[k];
+  return out;
 }
 
 export function translateResponse(provider: string, providerRes: unknown, modelName: string): unknown {
@@ -128,6 +140,12 @@ export function translateStreamChunk(provider: string, chunk: unknown, modelName
     return t?.mapAnthropicChunkToGemini ? t.mapAnthropicChunkToGemini(chunk, modelName) : null;
 
   return null;
+}
+
+/** Tool calls still buffered when a stream closes without a finish signal. */
+export function flushStream(provider: string, streamId: string | undefined, modelName: string): unknown {
+  if (providerFamily(provider) !== 'openai' && provider !== 'custom' && providerFamily(provider) !== 'unknown') return null;
+  return openai.flushOpenAIStream(streamId || 'default_stream', modelName);
 }
 
 export function getProviderHeaders(provider: string, apiKey: string): ProviderHeaders {

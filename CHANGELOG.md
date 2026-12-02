@@ -3,6 +3,22 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [3.1.4] - 2026-12-02
+
+### Fixed
+- Every tool argument is now checked against the parameters Antigravity declares: names, types, enums, required fields and limits. Unknown keys are dropped, missing required fields (`toolSummary`, `WaitMsBeforeAsync`) get safe defaults, numbers and booleans sent as text are converted, and `Append` together with `Overwrite` no longer produces a conflicting `write_file` call.
+- Tool calls are no longer lost when a provider ends the stream without a `finish_reason`; buffered calls are flushed when the stream closes.
+- Anthropic-style providers (DeepSeek, Kimi, Z.ai, Fireworks...): streamed tool arguments (`input_json_delta`) are now read correctly, and every event of a message is matched to the same stream.
+- OpenAI-style streams that repeat the function name in every chunk no longer produce names like `write_filewrite_file`.
+- Tools without parameters (`list_plugin_accounts`) are no longer dropped.
+- Tool results are sent back to the model with the id of the call they answer, so models that run several tools at once do not mix up the results.
+- Shell commands are no longer rewritten into tools the current Antigravity build does not offer.
+- Two Antigravity windows using the gateway at the same time no longer share one tool list.
+- Google AI Studio: the dashboard preset URL (`.../v1beta`) built a broken endpoint (`v1betamodels/...`), streaming did not request SSE (`alt=sse`), and the request carried fields AI Studio rejects (`stream`, `session_id`).
+
+### Tests
+- The 23 tool schemas of Antigravity 2.37 are kept as a fixture; every tool is checked against six kinds of broken arguments, and 268 real tool calls from production logs replay as valid calls.
+
 ## [3.1.3] - 2026-12-02
 
 ### Fixed

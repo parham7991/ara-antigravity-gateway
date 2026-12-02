@@ -5,11 +5,12 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-import log from '../../platform/log';
 import {
-  fixParamTypes,
+  fitToolCall,
+  newCallId,
+  parseToolArguments,
+  sanitizeSchema,
   formatTranslatedResponse,
-  normalizeToolArgs,
   rememberDeclaredTools,
   trackTranslatedToolCall,
   ToolCallArgs,
@@ -161,12 +162,9 @@ function mapGeminiToolsToAnthropic(geminiTools: GeminiTool[]): AnthropicTool[] {
         const params = func.parameters
           ? (structuredClone(func.parameters) as unknown as Record<string, unknown>)
           : { type: 'OBJECT', properties: {} };
-        if (params.type && typeof params.type === 'string') {
-          (params as Record<string, string>).type = (params.type as string).toLowerCase();
-        }
-        if (params.properties) {
-          fixParamTypes(params.properties as Record<string, unknown>);
-        }
+        sanitizeSchema(params);
+        if (!params.type) (params as Record<string, unknown>).type = 'object';
+        if (!params.properties) (params as Record<string, unknown>).properties = {};
         anthropicTools.push({
           name: func.name,
           description: func.description || '',
@@ -180,6 +178,7 @@ function mapGeminiToolsToAnthropic(geminiTools: GeminiTool[]): AnthropicTool[] {
 
 export function mapGeminiToAnthropic(geminiBody: GeminiRequestBody, modelName: string): AnthropicRequestBody {
   const messages: AnthropicMessage[] = [];
+  const pendingIds: Record<string, string[]> = {};
   let system: string | undefined = undefined;
 
   if (geminiBody.systemInstruction && geminiBody.systemInstruction.parts) {
@@ -195,9 +194,10 @@ export function mapGeminiToAnthropic(geminiBody: GeminiRequestBody, modelName: s
         if (hasFunctionCall && item.role === 'model') {
           const contentBlocks: AnthropicContentBlock[] = [];
           for (const p of item.parts) {
-            if (p.text) contentBlocks.push({ type: 'text', text: p.text });
+            if (p.text && !p.thought) contentBlocks.push({ type: 'text', text: p.text });
             if (p.functionCall) {
-              const callId = p.functionCall.id || 'call_' + Math.random().toString(36).slice(2, 10);
+              const callId = p.functionCall.id || newCallId();
+              (pendingIds[p.functionCall.name] ||= []).push(callId);
               let originalName = p.functionCall.name;
               let originalArgs = p.functionCall.args;
               const translatedInfo = translatedToolCalls.get(callId);
@@ -209,10 +209,7 @@ export function mapGeminiToAnthropic(geminiBody: GeminiRequestBody, modelName: s
                 type: 'tool_use',
                 id: callId,
                 name: originalName,
-                input:
-                  typeof originalArgs === 'string'
-                    ? (JSON.parse(originalArgs) as Record<string, unknown>)
-                    : (originalArgs as Record<string, unknown>),
+                input: parseToolArguments(originalArgs ?? {}),
               });
             }
           }
@@ -223,7 +220,8 @@ export function mapGeminiToAnthropic(geminiBody: GeminiRequestBody, modelName: s
             if (p.functionResponse) {
               const funcName = p.functionResponse.name || '';
               const modelTCIds = modelToolCallIds.get(modelName) || {};
-              const toolCallId = p.functionResponse.id || modelTCIds[funcName] || 'call_' + funcName;
+              const toolCallId =
+                p.functionResponse.id || pendingIds[funcName]?.shift() || modelTCIds[funcName] || 'call_' + funcName;
               const responseData = p.functionResponse.response;
               let contentStr = '';
               const translatedInfo = translatedToolCalls.get(toolCallId);
@@ -312,11 +310,11 @@ export function mapAnthropicToGemini(anthRes: AnthropicResponse, modelName: stri
     } else if (block.type === 'thinking' && block.thinking) {
       parts.push({ text: block.thinking, thought: true });
     } else if (block.type === 'tool_use') {
-      const normalizedInput = normalizeToolArgs(block.name || '', block.input || {});
-      const translated = trackTranslatedToolCall(modelName, block.name || '', normalizedInput, block.id || '');
+      const fitted = fitToolCall(block.name || '', block.input || {});
+      const translated = trackTranslatedToolCall(modelName, fitted.name, fitted.args as ToolCallArgs, block.id || newCallId());
 
       functionCalls.push({
-        functionCall: { name: translated.name, args: translated.args as Record<string, unknown>, id: block.id },
+        functionCall: { name: translated.name, args: translated.args as Record<string, unknown>, id: translated.id },
       });
     }
   }
@@ -351,7 +349,10 @@ export function mapAnthropicToGemini(anthRes: AnthropicResponse, modelName: stri
 
 export function mapAnthropicChunkToGemini(chunk: AnthropicResponse, modelName: string): GeminiCandidate | null {
   const type = chunk.type;
-  const streamId = chunk.message?.id || 'anthropic_stream';
+  // Only message_start carries the message id; later events belong to the
+  // latest message started for this model.
+  if (type === 'message_start' && chunk.message?.id) currentAnthropicStream.set(modelName, chunk.message.id);
+  const streamId = chunk.message?.id || currentAnthropicStream.get(modelName) || 'anthropic_stream:' + modelName;
 
   if (!activeStreamContexts.has(streamId)) {
     activeStreamContexts.set(streamId, { accumulatedText: '', accumulatedReasoning: '', toolCalls: {} });
@@ -382,7 +383,7 @@ export function mapAnthropicChunkToGemini(chunk: AnthropicResponse, modelName: s
         finishReason: 'OTHER',
         index: 0,
       };
-    } else if (delta?.type === 'input_delta') {
+    } else if (delta?.type === 'input_json_delta' || delta?.type === 'input_delta') {
       if (context.toolCalls[idx]) {
         context.toolCalls[idx].arguments += delta.partial_json || '';
       }
@@ -391,30 +392,38 @@ export function mapAnthropicChunkToGemini(chunk: AnthropicResponse, modelName: s
 
   if (type === 'message_delta') {
     const delta = chunk.delta;
-    if (delta?.stop_reason === 'tool_use') {
-      const parts: GeminiPart[] = Object.values(context.toolCalls).map((tc) => {
-        let args: ToolCallArgs = {};
-        try {
-          args = JSON.parse(tc.arguments);
-        } catch (e) {
-          log.debug('[Anthropic] Stream tool args parse fallback:', (e as Error).message);
-          args = {};
-        }
-        args = normalizeToolArgs(tc.name, args) as ToolCallArgs;
-        const translated = trackTranslatedToolCall(modelName, tc.name, args, tc.id);
-        return { functionCall: { name: translated.name, args: translated.args as Record<string, unknown>, id: tc.id } };
-      });
+    const pending = Object.values(context.toolCalls).filter((tc) => tc.name);
+    if (delta?.stop_reason === 'tool_use' || (delta?.stop_reason && pending.length > 0)) {
+      const parts = emitAnthropicToolCalls(pending, modelName);
       activeStreamContexts.delete(streamId);
       return { content: { parts, role: 'model' }, finishReason: 'TOOL_CALL', index: 0 };
     }
   }
 
   if (type === 'message_stop') {
+    const pending = Object.values(context.toolCalls).filter((tc) => tc.name);
     activeStreamContexts.delete(streamId);
+    currentAnthropicStream.delete(modelName);
+    if (pending.length > 0) {
+      return { content: { parts: emitAnthropicToolCalls(pending, modelName), role: 'model' }, finishReason: 'TOOL_CALL', index: 0 };
+    }
     return { content: { parts: [], role: 'model' }, finishReason: 'STOP', index: 0 };
   }
 
   return null;
+}
+
+const currentAnthropicStream = new Map<string, string>();
+
+function emitAnthropicToolCalls(
+  pending: { id: string; name: string; arguments: string }[],
+  modelName: string,
+): GeminiPart[] {
+  return pending.map((tc) => {
+    const fitted = fitToolCall(tc.name, tc.arguments);
+    const translated = trackTranslatedToolCall(modelName, fitted.name, fitted.args as ToolCallArgs, tc.id || newCallId());
+    return { functionCall: { name: translated.name, args: translated.args as Record<string, unknown>, id: translated.id } };
+  });
 }
 
 export { mapGeminiToolsToAnthropic };

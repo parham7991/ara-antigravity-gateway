@@ -452,3 +452,112 @@ describe('placeholder ID stability across Off Model toggles', () => {
     expect(generateModelPlaceholderId(a, bothOn)).toBe(idA); // re-enable: back to the same IDs
   });
 });
+
+// ─── Tool calls with the real Antigravity app schema ─────────────────────
+
+describe('tool calls end-to-end with the real Antigravity tool schema', () => {
+  const APP_TOOLS = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'antigravity-app-tools.json'), 'utf-8'));
+  const CONF = 'server {\n    listen 443 ssl http2;\n    proxy_set_header Connection "upgrade";\n}\n';
+
+  function capture(handler: (res: http.ServerResponse) => void, sink: { body?: Record<string, unknown> }) {
+    upA.server.removeAllListeners('request');
+    upA.server.on('request', (req: http.IncomingMessage, res: http.ServerResponse) => {
+      upA.state.dials++;
+      let b = '';
+      req.on('data', (c: Buffer) => (b += c.toString('utf-8')));
+      req.on('end', () => {
+        sink.body = JSON.parse(b);
+        handler(res);
+      });
+    });
+  }
+
+  const sseLines = (res: http.ServerResponse, chunks: unknown[], end = true) => {
+    res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+    for (const c of chunks) res.write('data: ' + JSON.stringify(c) + '\n\n');
+    if (end) res.write('data: [DONE]\n\n');
+    res.end();
+  };
+
+  const toolArgsIn = (sseText: string): { name: string; args: Record<string, unknown> }[] => {
+    const out: { name: string; args: Record<string, unknown> }[] = [];
+    for (const line of sseText.split('\n')) {
+      if (!line.startsWith('data: ')) continue;
+      try {
+        const j = JSON.parse(line.slice(6));
+        for (const c of j.response?.candidates || []) for (const p of c.content?.parts || []) if (p.functionCall) out.push(p.functionCall);
+      } catch {
+        /* ignore */
+      }
+    }
+    return out;
+  };
+
+  it('the stream that looped on 2026-12-02 now reaches the IDE as a valid write_file call', async () => {
+    const sink: { body?: Record<string, unknown> } = {};
+    capture(
+      (res) =>
+        sseLines(res, [
+          { id: 'x1', model: 'keepalive', choices: [] },
+          { id: 'x1', model: 'nemotron', choices: [{ delta: { tool_calls: [{ index: 0, id: 'call-1', type: 'function', function: { name: 'write_file', arguments: '' } }] } }] },
+          { id: 'x1', model: 'nemotron', choices: [{ delta: { tool_calls: [{ index: 0, function: { arguments: JSON.stringify({ Path: 'E:\\AI\\scratch\\eoeo_agent.conf', Content: CONF }) } }] } }] },
+          { id: 'x1', model: 'nemotron', choices: [{ delta: {}, finish_reason: 'tool_calls' }] },
+        ]),
+      sink,
+    );
+    const r = await cloudPost('custom-openai-model-a', true, { ...chatBody, tools: APP_TOOLS });
+    expect(r.status).toBe(200);
+    const calls = toolArgsIn(r.text);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].name).toBe('write_file');
+    expect(calls[0].args).toEqual({ Path: 'E:\\AI\\scratch\\eoeo_agent.conf', Content: CONF, Overwrite: true });
+
+    // What the upstream model received: 23 tools, clean JSON Schema.
+    const tools = (sink.body as { tools: { function: { name: string } }[] }).tools;
+    expect(tools).toHaveLength(23);
+    const schemaText = JSON.stringify(tools);
+    expect(schemaText).not.toMatch(/"(minLength|minItems|maxItems)":"/);
+    expect(schemaText).not.toMatch(/"type":"[A-Z]/);
+  }, 15_000);
+
+  it('old-dialect tool names and arguments are fitted; a stream without finish_reason is flushed', async () => {
+    capture(
+      (res) =>
+        sseLines(
+          res,
+          [
+            { id: 'x2', choices: [{ delta: { tool_calls: [{ index: 0, id: 'c-a', function: { name: 'view_file', arguments: '{"AbsolutePath":"E:\\\\a.py","StartLine":"3"}' } }] } }] },
+            { id: 'x2', choices: [{ delta: { tool_calls: [{ index: 1, id: 'c-b', function: { name: 'run_command', arguments: '{"command":"git status"}' } }] } }] },
+          ],
+          false,
+        ),
+      {},
+    );
+    const r = await cloudPost('custom-openai-model-a', true, { ...chatBody, tools: APP_TOOLS });
+    expect(r.status).toBe(200);
+    const calls = toolArgsIn(r.text);
+    expect(calls.map((c) => c.name)).toEqual(['read_file', 'run_command']);
+    expect(calls[0].args).toEqual({ Path: 'E:\\a.py', StartLine: 3 });
+    expect(calls[1].args).toEqual({ CommandLine: 'git status', toolSummary: 'Run git status', WaitMsBeforeAsync: 5000 });
+  }, 15_000);
+
+  it('non-stream: tool results go back to the model paired with their call ids', async () => {
+    const sink: { body?: Record<string, unknown> } = {};
+    capture((res) => {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ choices: [{ message: { content: 'done' } }] }));
+    }, sink);
+    const body = {
+      tools: APP_TOOLS,
+      contents: [
+        { role: 'user', parts: [{ text: 'read both' }] },
+        { role: 'model', parts: [{ functionCall: { name: 'read_file', args: { Path: '/a' }, id: 'A1' } }, { functionCall: { name: 'read_file', args: { Path: '/b' }, id: 'B1' } }] },
+        { role: 'user', parts: [{ functionResponse: { name: 'read_file', response: { output: 'a' } } }, { functionResponse: { name: 'read_file', response: { output: 'b' } } }] },
+      ],
+    };
+    const r = await cloudPost('custom-openai-model-a', false, body);
+    expect(r.status).toBe(200);
+    const msgs = (sink.body as { messages: { role: string; tool_call_id?: string }[] }).messages;
+    expect(msgs.filter((m) => m.role === 'tool').map((m) => m.tool_call_id)).toEqual(['A1', 'B1']);
+  }, 15_000);
+});

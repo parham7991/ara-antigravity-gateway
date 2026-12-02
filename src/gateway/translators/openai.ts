@@ -7,10 +7,11 @@ import * as path from 'path';
 
 import log from '../../platform/log';
 import {
-  fixParamTypes,
+  fitToolCall,
+  newCallId,
+  sanitizeSchema,
   translateToolCallToNative,
   formatTranslatedResponse,
-  normalizeToolArgs,
   rememberDeclaredTools,
   trackTranslatedToolCall,
   ToolCallArgs,
@@ -184,12 +185,9 @@ function mapGeminiToolsToOpenAI(geminiTools: GeminiTool[]): OpenAITool[] {
         const params = func.parameters
           ? (structuredClone(func.parameters) as unknown as Record<string, unknown>)
           : { type: 'object', properties: {} };
-        if (params.type && typeof params.type === 'string') {
-          (params as Record<string, string>).type = (params.type as string).toLowerCase();
-        }
-        if (params.properties) {
-          fixParamTypes(params.properties as Record<string, unknown>);
-        }
+        sanitizeSchema(params);
+        if (!params.type) (params as Record<string, unknown>).type = 'object';
+        if (!params.properties) (params as Record<string, unknown>).properties = {};
         openaiTools.push({
           type: 'function',
           function: {
@@ -206,6 +204,9 @@ function mapGeminiToolsToOpenAI(geminiTools: GeminiTool[]): OpenAITool[] {
 
 export function mapGeminiToOpenAI(geminiBody: GeminiRequestBody, modelName: string): OpenAIRequestBody {
   const messages: OpenAIMessage[] = [];
+  // Call ids of the latest assistant turn, by tool name, so responses that
+  // arrive without an id still pair with the right call.
+  const pendingIds: Record<string, string[]> = {};
 
   if (geminiBody.systemInstruction && geminiBody.systemInstruction.parts) {
     const systemText = geminiBody.systemInstruction.parts.map((p) => p.text || '').join('');
@@ -222,9 +223,11 @@ export function mapGeminiToOpenAI(geminiBody: GeminiRequestBody, modelName: stri
 
         if (hasFunctionCall && item.role === 'model') {
           const toolCalls: OpenAIToolCall[] = [];
+          const textBefore = item.parts.filter((p) => p.text && !p.thought).map((p) => p.text).join('');
           for (const p of item.parts) {
             if (p.functionCall) {
-              const callId = p.functionCall.id || 'call_' + Math.random().toString(36).slice(2, 10);
+              const callId = p.functionCall.id || newCallId();
+              (pendingIds[p.functionCall.name] ||= []).push(callId);
               let originalName = p.functionCall.name;
               let originalArgs = p.functionCall.args;
               const translatedInfo = translatedToolCalls.get(callId);
@@ -242,13 +245,14 @@ export function mapGeminiToOpenAI(geminiBody: GeminiRequestBody, modelName: stri
               });
             }
           }
-          messages.push({ role: 'assistant', content: null, tool_calls: toolCalls });
+          messages.push({ role: 'assistant', content: textBefore || null, tool_calls: toolCalls });
         } else if (hasFunctionResponse) {
           for (const p of item.parts) {
             if (p.functionResponse) {
               const funcName = p.functionResponse.name || '';
               const modelTCIds = modelToolCallIds.get(modelName) || {};
-              const toolCallId = p.functionResponse.id || modelTCIds[funcName] || 'call_' + funcName;
+              const toolCallId =
+                p.functionResponse.id || pendingIds[funcName]?.shift() || modelTCIds[funcName] || 'call_' + funcName;
               const responseData = p.functionResponse.response;
               let contentStr = '';
               const translatedInfo = translatedToolCalls.get(toolCallId);
@@ -401,18 +405,8 @@ export function mapOpenAIToGemini(openAiRes: OpenAIResponse, modelName: string):
 
   if (choice?.message?.tool_calls && choice.message.tool_calls.length > 0) {
     const parts: GeminiPart[] = choice.message.tool_calls.map((tc) => {
-      let args: ToolCallArgs;
-      try {
-        args =
-          typeof tc.function.arguments === 'string'
-            ? JSON.parse(tc.function.arguments)
-            : (tc.function.arguments as unknown as ToolCallArgs);
-      } catch (e) {
-        log.debug('[OpenAI] Tool call args parse fallback:', (e as Error).message);
-        args = {};
-      }
-      args = normalizeToolArgs(tc.function.name, args) as ToolCallArgs;
-      const translated = trackTranslatedToolCall(modelName, tc.function.name, args, tc.id);
+      const fitted = fitToolCall(tc.function.name, tc.function.arguments);
+      const translated = trackTranslatedToolCall(modelName, fitted.name, fitted.args as ToolCallArgs, tc.id);
       return { functionCall: { name: translated.name, args: translated.args as Record<string, unknown>, id: tc.id } };
     });
     return {
@@ -429,8 +423,8 @@ export function mapOpenAIToGemini(openAiRes: OpenAIResponse, modelName: string):
   const dsml = parseDSMLToolCalls(text);
   if (dsml && dsml.functionCalls.length > 0) {
     const parts: GeminiPart[] = dsml.functionCalls.map((fc) => {
-      const na = normalizeToolArgs(fc.name, fc.args);
-      const tr = translateToolCallToNative(fc.name, na);
+      const fitted = fitToolCall(fc.name, fc.args);
+      const tr = translateToolCallToNative(fitted.name, fitted.args as ToolCallArgs);
       return { functionCall: { name: tr.name, args: tr.args as Record<string, unknown> } };
     });
     if (dsml.cleanText) parts.unshift({ text: dsml.cleanText });
@@ -477,9 +471,15 @@ export function mapOpenAIChunkToGemini(chunk: OpenAIResponse, modelName: string)
     for (const tc of delta.tool_calls) {
       const idx = tc.index ?? 0;
       if (!context.toolCalls[idx]) context.toolCalls[idx] = { id: '', name: '', arguments: '' };
-      if (tc.id) context.toolCalls[idx].id = tc.id;
-      if (tc.function?.name) context.toolCalls[idx].name += tc.function.name;
-      if (tc.function?.arguments) context.toolCalls[idx].arguments += tc.function.arguments;
+      const slot = context.toolCalls[idx];
+      if (tc.id) slot.id = tc.id;
+      const nm = tc.function?.name;
+      // Spec: the name arrives once. Some providers repeat the full name in
+      // every delta - never concatenate it into "write_filewrite_file".
+      if (nm) slot.name = !slot.name || nm.startsWith(slot.name) ? nm : slot.name === nm ? slot.name : slot.name + nm;
+      const a = tc.function?.arguments as unknown;
+      if (a && typeof a === 'object') slot.arguments = JSON.stringify(a);
+      else if (typeof a === 'string' && a) slot.arguments += a;
     }
   }
 
@@ -494,8 +494,8 @@ export function mapOpenAIChunkToGemini(chunk: OpenAIResponse, modelName: string)
   const dsml = parseDSMLToolCalls(context.accumulatedText);
   if (dsml && dsml.functionCalls.length > 0) {
     const parts: GeminiPart[] = dsml.functionCalls.map((fc) => {
-      const na = normalizeToolArgs(fc.name, fc.args);
-      const tr = translateToolCallToNative(fc.name, na);
+      const fitted = fitToolCall(fc.name, fc.args);
+      const tr = translateToolCallToNative(fitted.name, fitted.args as ToolCallArgs);
       return { functionCall: { name: tr.name, args: tr.args as Record<string, unknown> } };
     });
     context.accumulatedText = '';
@@ -505,20 +505,15 @@ export function mapOpenAIChunkToGemini(chunk: OpenAIResponse, modelName: string)
   const finishReason = choice.finish_reason;
   if (finishReason === 'stop' || finishReason === 'length') {
     // Check for pending native tool_calls before closing stream
-    const pendingToolCalls = Object.values(context.toolCalls).filter((tc) => tc.name && tc.arguments);
+    const pendingToolCalls = Object.values(context.toolCalls).filter((tc) => tc.name);
     if (pendingToolCalls.length > 0) {
       const parts: GeminiPart[] = pendingToolCalls.map((tc) => {
-        let args: ToolCallArgs = {};
-        try {
-          args = JSON.parse(tc.arguments);
-        } catch {
-          args = {};
-        }
-        args = normalizeToolArgs(tc.name, args) as ToolCallArgs;
-        const translated = trackTranslatedToolCall(modelName, tc.name, args, tc.id);
-        return { functionCall: { name: translated.name, args: translated.args as Record<string, unknown>, id: tc.id } };
+        const fitted = fitToolCall(tc.name, tc.arguments);
+        const translated = trackTranslatedToolCall(modelName, fitted.name, fitted.args as ToolCallArgs, tc.id || newCallId());
+        return { functionCall: { name: translated.name, args: translated.args as Record<string, unknown>, id: translated.id } };
       });
       activeStreamContexts.delete(streamId);
+      if (text) parts.unshift({ text });
       return { content: { parts, role: 'model' }, finishReason: 'TOOL_CALL', index: 0 };
     }
     // Check for accumulated DSML tool calls
@@ -526,8 +521,8 @@ export function mapOpenAIChunkToGemini(chunk: OpenAIResponse, modelName: string)
       const dsml2 = parseDSMLToolCalls(context.accumulatedText);
       if (dsml2 && dsml2.functionCalls.length > 0) {
         const parts: GeminiPart[] = dsml2.functionCalls.map((fc) => {
-          const na = normalizeToolArgs(fc.name, fc.args);
-          const tr = translateToolCallToNative(fc.name, na);
+          const fitted = fitToolCall(fc.name, fc.args);
+          const tr = translateToolCallToNative(fitted.name, fitted.args as ToolCallArgs);
           return { functionCall: { name: tr.name, args: tr.args as Record<string, unknown> } };
         });
         if (dsml2.cleanText) parts.unshift({ text: dsml2.cleanText });
@@ -540,20 +535,17 @@ export function mapOpenAIChunkToGemini(chunk: OpenAIResponse, modelName: string)
   }
 
   // Only emit tool calls when finishReason signals completion (args are fully accumulated)
-  if (finishReason === 'tool_calls') {
-    const parts: GeminiPart[] = Object.values(context.toolCalls).map((tc) => {
-      let args: ToolCallArgs = {};
-      try {
-        args = JSON.parse(tc.arguments);
-      } catch (e) {
-        log.debug('[OpenAI] Stream tool args parse fallback:', (e as Error).message);
-        args = {};
-      }
-      args = normalizeToolArgs(tc.name, args) as ToolCallArgs;
-      const translated = trackTranslatedToolCall(modelName, tc.name, args, tc.id);
-      return { functionCall: { name: translated.name, args: translated.args as Record<string, unknown>, id: tc.id } };
-    });
+  if (finishReason === 'tool_calls' || finishReason === 'function_call') {
+    const parts: GeminiPart[] = Object.values(context.toolCalls)
+      .filter((tc) => tc.name)
+      .map((tc) => {
+        const fitted = fitToolCall(tc.name, tc.arguments);
+        const translated = trackTranslatedToolCall(modelName, fitted.name, fitted.args as ToolCallArgs, tc.id || newCallId());
+        return { functionCall: { name: translated.name, args: translated.args as Record<string, unknown>, id: translated.id } };
+      });
     activeStreamContexts.delete(streamId);
+    if (text) parts.unshift({ text });
+    if (parts.length === 0) return { content: { parts: [], role: 'model' }, finishReason: 'STOP', index: 0 };
     return { content: { parts, role: 'model' }, finishReason: 'TOOL_CALL', index: 0 };
   }
 
@@ -562,6 +554,26 @@ export function mapOpenAIChunkToGemini(chunk: OpenAIResponse, modelName: string)
   }
 
   return null;
+}
+
+/**
+ * Emits tool calls still buffered when a stream ends without a
+ * finish_reason (some providers just close the connection). Returns null when
+ * nothing is pending.
+ */
+export function flushOpenAIStream(streamId: string, modelName: string): GeminiCandidate | null {
+  const context = activeStreamContexts.get(streamId);
+  if (!context) return null;
+  activeStreamContexts.delete(streamId);
+  const pending = Object.values(context.toolCalls).filter((tc) => tc.name);
+  if (pending.length === 0) return null;
+  const parts: GeminiPart[] = pending.map((tc) => {
+    const fitted = fitToolCall(tc.name, tc.arguments);
+    const translated = trackTranslatedToolCall(modelName, fitted.name, fitted.args as ToolCallArgs, tc.id || newCallId());
+    return { functionCall: { name: translated.name, args: translated.args as Record<string, unknown>, id: translated.id } };
+  });
+  log.info(`[OpenAI] stream ended without finish_reason - flushed ${parts.length} tool call(s)`);
+  return { content: { parts, role: 'model' }, finishReason: 'TOOL_CALL', index: 0 };
 }
 
 export { mapGeminiToolsToOpenAI };

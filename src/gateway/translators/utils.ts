@@ -4,6 +4,7 @@
  */
 
 import * as path from 'path';
+import { AsyncLocalStorage } from 'async_hooks';
 import log from '../../platform/log';
 import { modelToolCallIds, translatedToolCalls, stateTimestamps, touchStateTimestamp } from '../shared';
 
@@ -25,6 +26,13 @@ export interface ToolCallArgs {
 export interface TranslatedToolCall {
   name: string;
   args: Record<string, unknown>;
+  /** Call id (set by trackTranslatedToolCall). */
+  id?: string;
+}
+
+/** Fresh tool call id for providers that omit one. */
+export function newCallId(): string {
+  return 'call_' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
 }
 
 export interface TranslatedCallInfo {
@@ -310,22 +318,62 @@ function guessPathValue(entries: [string, unknown][]): [string, unknown] | undef
 }
 
 // ─── Declared tool schemas ────────────────────────────────────────────────
-// Antigravity versions differ in their tool parameter names: older builds use
-// write_file{AbsolutePath}, newer ones write_file{Path}, read_file{Path}, and
-// there is no view_file/list_dir at all. The tools the IDE declares in each
-// request are the source of truth, so arguments are fitted to that schema
-// whenever it is known; the static alias tables are only a fallback.
+// Antigravity builds differ in tool names and parameter names: older builds
+// use write_file{AbsolutePath}/view_file/list_dir, the current app uses
+// write_file{Path}/read_file{Path} and has no view_file/list_dir at all. The
+// IDE validates strictly: a missing required key, an unknown key or a wrong
+// type fails with "invalid arguments" and the agent retries forever. The tools
+// the IDE declares in each request are therefore the source of truth; the
+// static alias tables are only a fallback when no schema is known.
+
+export interface DeclaredProp {
+  type?: string;
+  enum?: unknown[];
+  default?: unknown;
+}
 
 export interface DeclaredTool {
   props: string[];
   required: string[];
+  types: Record<string, DeclaredProp>;
+  /** additionalProperties: true - unknown keys are allowed. */
+  open: boolean;
 }
 
-const declaredTools = new Map<string, DeclaredTool>();
+// Latest schema (fallback) plus a per-request copy: the request translator
+// runs synchronously before the upstream call, so the schema it records
+// follows that request's response callbacks even when Antigravity and another
+// client (Claude Code via the unified gateway) are active at the same time.
+const latestTools = new Map<string, DeclaredTool>();
+const requestTools = new AsyncLocalStorage<{ epoch: number; map: Map<string, DeclaredTool> }>();
+let epoch = 0; // bumped by clearDeclaredTools; older per-request copies are ignored
+const declaredTools = {
+  get map(): Map<string, DeclaredTool> {
+    const st = requestTools.getStore();
+    return st && st.epoch === epoch ? st.map : latestTools;
+  },
+  get size(): number {
+    return this.map.size;
+  },
+  has(name: string): boolean {
+    return this.map.has(name);
+  },
+  get(name: string): DeclaredTool | undefined {
+    return this.map.get(name);
+  },
+  keys(): IterableIterator<string> {
+    return this.map.keys();
+  },
+};
 
 interface DeclLike {
   name?: string;
-  parameters?: { properties?: Record<string, unknown>; required?: unknown } | null;
+  parameters?: {
+    properties?: Record<string, unknown>;
+    required?: unknown;
+    additionalProperties?: unknown;
+  } | null;
+  parametersJsonSchema?: unknown;
 }
 
 /** Records the tool schemas of the latest request (called by the request translators). */
@@ -335,16 +383,32 @@ export function rememberDeclaredTools(groups: { functionDeclarations?: DeclLike[
   for (const g of groups) {
     for (const f of g?.functionDeclarations || []) {
       if (!f || typeof f.name !== 'string') continue;
-      const props = Object.keys(f.parameters?.properties || {});
-      const required = Array.isArray(f.parameters?.required)
-        ? (f.parameters!.required as unknown[]).filter((r): r is string => typeof r === 'string')
+      const params = (f.parameters || f.parametersJsonSchema || {}) as NonNullable<DeclLike['parameters']>;
+      const propsObj = (params.properties || {}) as Record<string, Record<string, unknown>>;
+      const types: Record<string, DeclaredProp> = {};
+      for (const [k, v] of Object.entries(propsObj)) {
+        const t = v && typeof v.type === 'string' ? v.type.toLowerCase() : undefined;
+        types[k] = {
+          type: t,
+          enum: Array.isArray(v?.enum) ? (v.enum as unknown[]) : undefined,
+          default: v && 'default' in v ? v.default : undefined,
+        };
+      }
+      const required = Array.isArray(params.required)
+        ? (params.required as unknown[]).filter((r): r is string => typeof r === 'string')
         : [];
-      next.set(f.name, { props, required });
+      next.set(f.name, {
+        props: Object.keys(propsObj),
+        required,
+        types,
+        open: params.additionalProperties === true,
+      });
     }
   }
   if (next.size === 0) return;
-  declaredTools.clear();
-  for (const [k, v] of next) declaredTools.set(k, v);
+  latestTools.clear();
+  for (const [k, v] of next) latestTools.set(k, v);
+  requestTools.enterWith({ epoch, map: next });
 }
 
 export function getDeclaredTool(name: string): DeclaredTool | undefined {
@@ -358,32 +422,171 @@ export function isToolUndeclared(name: string): boolean {
 
 /** For tests. */
 export function clearDeclaredTools(): void {
-  declaredTools.clear();
+  latestTools.clear();
+  epoch++;
 }
 
 const squash = (k: string): string => k.toLowerCase().replace(/[_\-\s]/g, '');
 
-// Keys that all mean "the file this tool works on".
-const PATH_FAMILY = new Set([
-  'path',
-  'absolutepath',
-  'filepath',
-  'file',
-  'filename',
-  'targetfile',
-  'target_file',
-  'fullpath',
-  'uri',
-]);
-// Keys that all mean "the text to write".
-const CONTENT_FAMILY = new Set(['content', 'contents', 'codecontent', 'text', 'data', 'body', 'filecontent']);
-const DIR_FAMILY = new Set(['directorypath', 'dirpath', 'dir', 'directory', 'folder', 'folderpath', 'searchpath']);
+// Keys that mean the same thing across tool dialects.
+const FAMILIES: Record<string, string[]> = {
+  path: ['path', 'absolutepath', 'filepath', 'file', 'filename', 'targetfile', 'fullpath', 'uri', 'abspath'],
+  content: ['content', 'contents', 'codecontent', 'filecontent', 'text', 'data', 'body', 'code'],
+  dir: ['directorypath', 'dirpath', 'dir', 'directory', 'folder', 'folderpath', 'searchpath', 'searchdirectory'],
+  command: ['commandline', 'command', 'cmd', 'shellcommand', 'script', 'shell'],
+  target: ['target', 'targetcontent', 'oldstring', 'oldstr', 'oldtext', 'search', 'find', 'old', 'original'],
+  replacement: ['replacement', 'replacementcontent', 'newstring', 'newstr', 'newtext', 'replace', 'new', 'updated'],
+  query: ['query', 'q', 'search_query', 'searchquery', 'pattern', 'regex', 'term', 'keyword'],
+  startline: ['startline', 'start', 'fromline', 'linestart', 'offset'],
+  endline: ['endline', 'end', 'toline', 'lineend'],
+};
+const FAMILY_OF = new Map<string, string>();
+for (const [fam, keys] of Object.entries(FAMILIES)) for (const k of keys) FAMILY_OF.set(squash(k), fam);
+const family = (k: string): string | undefined => FAMILY_OF.get(squash(k));
 
-function family(k: string): string | undefined {
-  const q = squash(k);
-  if (PATH_FAMILY.has(q)) return 'path';
-  if (CONTENT_FAMILY.has(q)) return 'content';
-  if (DIR_FAMILY.has(q)) return 'dir';
+// Tool names other dialects use for the same job, newest first.
+const TOOL_NAME_ALIASES: Record<string, string[]> = {
+  read_file: ['view_file', 'read', 'cat', 'open_file', 'readfile', 'view'],
+  view_file: ['read_file', 'read', 'cat', 'open_file'],
+  write_file: ['write_to_file', 'create_file', 'write', 'save_file', 'writefile', 'create'],
+  write_to_file: ['write_file', 'create_file'],
+  edit_file: ['replace_file_content', 'str_replace', 'replace_in_file', 'edit', 'apply_edit', 'multi_edit'],
+  replace_file_content: ['edit_file', 'str_replace'],
+  run_command: ['bash', 'shell', 'execute_command', 'run_shell_command', 'exec', 'terminal', 'run_terminal_cmd'],
+  list_dir: ['ls', 'list_directory', 'list_files'],
+  grep_search: ['grep', 'search_files', 'find_in_files'],
+  search_web: ['web_search', 'google_search', 'search_internet'],
+};
+
+/**
+ * Maps a tool name the model produced to one the IDE declared: exact name,
+ * provider prefixes ("functions.x", "default_api:x"), case, then known
+ * aliases from other agent dialects. Unknown names are returned unchanged.
+ */
+export function resolveToolName(name: string): string {
+  if (!name || declaredTools.size === 0 || declaredTools.has(name)) return name;
+  const stripped = name.replace(/^(functions?|default_api|tools?|api)[.:/]/i, '').trim();
+  if (declaredTools.has(stripped)) return stripped;
+  const sq = squash(stripped);
+  for (const d of declaredTools.keys()) if (squash(d) === sq) return d;
+  for (const [target, aliases] of Object.entries(TOOL_NAME_ALIASES)) {
+    if (!declaredTools.has(target)) continue;
+    if (aliases.some((a) => squash(a) === sq)) {
+      log.info(`[Utils] tool "${name}" is not offered by this IDE build - using "${target}"`);
+      return target;
+    }
+  }
+  return name;
+}
+
+/** Robust JSON parse for streamed tool arguments. */
+export function parseToolArguments(raw: unknown): Record<string, unknown> {
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) return raw as Record<string, unknown>;
+  if (typeof raw !== 'string') return {};
+  const text = raw.trim();
+  if (!text) return {};
+  const tryParse = (t: string): Record<string, unknown> | undefined => {
+    try {
+      const v = JSON.parse(t);
+      if (v && typeof v === 'object' && !Array.isArray(v)) return v as Record<string, unknown>;
+      if (typeof v === 'string') return tryParse(v); // double-encoded
+    } catch {
+      /* fall through */
+    }
+    return undefined;
+  };
+  let out = tryParse(text);
+  if (out) return out;
+  // Some providers emit "{}" before the real arguments: "{}{"Path":...}".
+  if (text.startsWith('{}') && text.length > 2) {
+    out = tryParse(text.slice(2));
+    if (out) return out;
+  }
+  // Markdown fence around JSON.
+  const fence = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(text);
+  if (fence) {
+    out = tryParse(fence[1]);
+    if (out) return out;
+  }
+  // Raw control characters inside strings (common with long file contents).
+  out = tryParse(text.replace(/[\u0000-\u001f]/g, (c) => (c === '\n' ? '\\n' : c === '\r' ? '\\r' : c === '\t' ? '\\t' : '')));
+  if (out) return out;
+  // Truncated: close open strings/braces.
+  let fixed = text;
+  const quotes = (fixed.match(/(?<!\\)"/g) || []).length;
+  if (quotes % 2 === 1) fixed += '"';
+  const opens = (fixed.match(/{/g) || []).length - (fixed.match(/}/g) || []).length;
+  if (opens > 0) fixed += '}'.repeat(opens);
+  out = tryParse(fixed);
+  if (out) {
+    log.warn('[Utils] tool arguments were truncated JSON - repaired');
+    return out;
+  }
+  log.warn(`[Utils] could not parse tool arguments (${text.length} chars): ${text.slice(0, 120)}`);
+  return {};
+}
+
+function coerce(value: unknown, prop: DeclaredProp | undefined): unknown {
+  if (!prop) return value;
+  const t = prop.type;
+  if (t === 'integer' || t === 'number') {
+    if (typeof value === 'string' && value.trim() !== '' && !isNaN(Number(value))) {
+      const n = Number(value);
+      return t === 'integer' ? Math.trunc(n) : n;
+    }
+    if (typeof value === 'number' && t === 'integer' && !Number.isInteger(value)) return Math.trunc(value);
+    if (typeof value === 'boolean') return value ? 1 : 0;
+  } else if (t === 'boolean') {
+    if (typeof value === 'string') {
+      const v = value.trim().toLowerCase();
+      if (v === 'true' || v === 'yes' || v === '1') return true;
+      if (v === 'false' || v === 'no' || v === '0' || v === '') return false;
+    }
+    if (typeof value === 'number') return value !== 0;
+  } else if (t === 'string') {
+    if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+    if (value && typeof value === 'object') return JSON.stringify(value);
+  } else if (t === 'array') {
+    if (typeof value === 'string') {
+      const v = value.trim();
+      if (v.startsWith('[')) {
+        try {
+          const a = JSON.parse(v);
+          if (Array.isArray(a)) return a;
+        } catch {
+          /* keep */
+        }
+      }
+      return v === '' ? [] : [value];
+    }
+    if (value !== null && value !== undefined && !Array.isArray(value)) return [value];
+  } else if (t === 'object') {
+    if (typeof value === 'string' && value.trim().startsWith('{')) {
+      try {
+        return JSON.parse(value);
+      } catch {
+        /* keep */
+      }
+    }
+  }
+  if (prop.enum && typeof value === 'string' && !prop.enum.includes(value)) {
+    const hit = prop.enum.find((e) => typeof e === 'string' && squash(e) === squash(value));
+    if (hit !== undefined) return hit;
+  }
+  return value;
+}
+
+// Safe values for required fields models often leave out.
+function defaultFor(name: string, key: string, out: Record<string, unknown>, prop: DeclaredProp | undefined): unknown {
+  if (prop && prop.default !== undefined) return prop.default;
+  const k = squash(key);
+  if (k === 'toolsummary') {
+    const cmd = typeof out.CommandLine === 'string' ? out.CommandLine : '';
+    const words = cmd.trim().split(/\s+/).slice(0, 3).join(' ');
+    return words ? `Run ${words}`.slice(0, 60) : name.replace(/_/g, ' ');
+  }
+  if (k === 'waitmsbeforeasync') return 5000;
+  if (k === 'overwrite' || k === 'append' || k === 'isdaemon') return false;
   return undefined;
 }
 
@@ -401,26 +604,30 @@ function fitToSchema(name: string, args: Record<string, unknown>, schema: Declar
   const unmatched: [string, unknown][] = [];
   for (const [k, v] of leftovers) {
     const free = schema.props.filter((p) => !(p in out));
+    const fam = family(k);
     const target =
       free.find((p) => squash(p) === squash(k)) ||
-      (family(k) ? free.find((p) => family(p) === family(k)) : undefined) ||
+      (fam ? free.find((p) => family(p) === fam) : undefined) ||
       (() => {
         const canon = TOOL_ALIAS.get(`${name}.${k}`) || UNIVERSAL_ALIAS[k];
-        return canon ? free.find((p) => p === canon || family(p) === family(canon)) : undefined;
+        if (!canon) return undefined;
+        const cf = family(canon);
+        return free.find((p) => p === canon || (cf !== undefined && family(p) === cf));
       })();
     if (target) {
       out[target] = v;
-      log.info(`[Utils] "${name}": argument "${k}" -> "${target}" (IDE schema)`);
+      log.info(`[Utils] "${name}": argument "${k}" -> "${target}"`);
     } else {
       unmatched.push([k, v]);
     }
   }
 
-  // A required path still missing: take a path-looking leftover, never the content.
+  // A required path still missing: take a path-looking leftover, never content.
   for (const req of schema.required) {
     if (req in out || family(req) !== 'path') continue;
     const found = unmatched.find(
-      ([k, v]) => family(k) !== 'content' && typeof v === 'string' && v.length < 1024 && !v.includes('\n') && /[\\/.]/.test(v),
+      ([k, v]) =>
+        family(k) !== 'content' && typeof v === 'string' && v.length < 1024 && !v.includes('\n') && /[\\/.]/.test(v),
     );
     if (found) {
       out[req] = found[1];
@@ -429,9 +636,49 @@ function fitToSchema(name: string, args: Record<string, unknown>, schema: Declar
     }
   }
 
-  // Unknown keys are passed through unchanged; the IDE decides.
-  for (const [k, v] of unmatched) out[k] = v;
+  // Unknown keys fail the IDE's validation - drop them unless the schema is open.
+  for (const [k, v] of unmatched) {
+    if (schema.open) out[k] = v;
+    else log.warn(`[Utils] "${name}": dropped argument "${k}" (not in the IDE's schema)`);
+  }
+
+  for (const k of Object.keys(out)) {
+    if (out[k] === null || out[k] === undefined) {
+      delete out[k];
+      continue;
+    }
+    out[k] = coerce(out[k], schema.types[k]);
+  }
+
+  for (const req of schema.required) {
+    if (req in out) continue;
+    const d = defaultFor(name, req, out, schema.types[req]);
+    if (d !== undefined) {
+      out[req] = d;
+      log.info(`[Utils] "${name}": added missing required "${req}"`);
+    } else {
+      log.warn(`[Utils] "${name}": required argument "${req}" is missing`);
+    }
+  }
+
+  // write_file on an existing file needs Overwrite; models rarely set it and
+  // then loop on "file exists". Overwrite is what they mean unless appending.
+  if (props.has('Overwrite') && !('Overwrite' in out) && out.Append !== true && 'Content' in out) {
+    out.Overwrite = true;
+  }
+  // "Append cannot be combined with Overwrite=true."
+  if (out.Append === true && out.Overwrite === true) delete out.Overwrite;
   return out;
+}
+
+/**
+ * Full fitting of a model tool call to the IDE: resolves the tool name, then
+ * fits the arguments (names, unknown keys, types, required fields).
+ */
+export function fitToolCall(name: string, rawArgs: unknown): { name: string; args: Record<string, unknown> } {
+  const resolved = resolveToolName(name);
+  const args = parseToolArguments(rawArgs);
+  return { name: resolved, args: normalizeToolArgs(resolved, args) };
 }
 
 /**
@@ -444,13 +691,15 @@ export function normalizeToolArgs(
   if (!args || typeof args !== 'object') return args || {};
 
   const schema = declaredTools.get(name);
-  if (schema && schema.props.length > 0) {
+  if (schema) {
     if (Array.isArray(args)) {
       const first = schema.required[0] || schema.props[0];
-      return args.length > 0 && typeof args[0] === 'string' ? { [first]: args[0] } : {};
+      return first && args.length > 0 && typeof args[0] === 'string' ? fitToSchema(name, { [first]: args[0] }, schema) : {};
     }
     return fitToSchema(name, args, schema);
   }
+  // The IDE declared tools but not this one: leave it alone, never invent keys.
+  if (declaredTools.size > 0) return args;
 
   const primaryKey = TOOL_PRIMARY[name];
   if (!primaryKey) return applyUniversalPathFallback(args);
@@ -504,13 +753,6 @@ function applyUniversalPathFallback(args: Record<string, unknown>): Record<strin
     }
   }
 
-  for (const [, value] of Object.entries(args)) {
-    if (typeof value === 'string' && (value.includes('/') || value.includes('\\') || value.includes('.'))) {
-      result['AbsolutePath'] = value;
-      return result;
-    }
-  }
-
   return result;
 }
 
@@ -520,29 +762,59 @@ function applyUniversalPathFallback(args: Record<string, unknown>): Record<strin
  * Recursively converts Gemini parameter types (UPPERCASE) to lowercase format.
  * Gemini uses uppercase (STRING, NUMBER); OpenAI/Anthropic need lowercase.
  */
+const NUMERIC_KEYWORDS = new Set([
+  'minLength',
+  'maxLength',
+  'minimum',
+  'maximum',
+  'minItems',
+  'maxItems',
+  'minProperties',
+  'maxProperties',
+  'exclusiveMinimum',
+  'exclusiveMaximum',
+  'multipleOf',
+]);
+
+/**
+ * Converts one Gemini/proto-style schema node to plain JSON Schema in place:
+ * UPPERCASE types to lowercase, numeric keywords sent as strings ("1") to
+ * numbers (OpenAI-compatible providers reject the string form), recursively
+ * through properties, items, anyOf/oneOf/allOf and additionalProperties.
+ */
+export function sanitizeSchema(node: unknown): void {
+  if (!node || typeof node !== 'object') return;
+  if (Array.isArray(node)) {
+    for (const n of node) sanitizeSchema(n);
+    return;
+  }
+  const obj = node as Record<string, unknown>;
+  if (typeof obj.type === 'string') obj.type = obj.type.toLowerCase();
+  else if (Array.isArray(obj.type)) obj.type = obj.type.map((t) => (typeof t === 'string' ? t.toLowerCase() : t));
+  for (const k of Object.keys(obj)) {
+    if (NUMERIC_KEYWORDS.has(k) && typeof obj[k] === 'string' && !isNaN(Number(obj[k]))) obj[k] = Number(obj[k]);
+  }
+  if (obj.properties && typeof obj.properties === 'object') {
+    for (const v of Object.values(obj.properties as Record<string, unknown>)) sanitizeSchema(v);
+  }
+  if (obj.items) sanitizeSchema(obj.items);
+  for (const k of ['anyOf', 'oneOf', 'allOf', 'prefixItems']) if (Array.isArray(obj[k])) sanitizeSchema(obj[k]);
+  if (obj.additionalProperties && typeof obj.additionalProperties === 'object') sanitizeSchema(obj.additionalProperties);
+  if (obj.not && typeof obj.not === 'object') sanitizeSchema(obj.not);
+  // Gemini's "nullable: true" -> JSON Schema type union.
+  if (obj.nullable === true && typeof obj.type === 'string') {
+    obj.type = [obj.type, 'null'];
+    delete obj.nullable;
+  }
+}
+
+/**
+ * Recursively converts Gemini parameter types (UPPERCASE) to lowercase format.
+ * Kept for compatibility; delegates to sanitizeSchema for every property.
+ */
 export function fixParamTypes(properties: Record<string, unknown> | undefined): void {
   if (!properties) return;
-  for (const key of Object.keys(properties)) {
-    const val = properties[key];
-    if (val && typeof val === 'object') {
-      const obj = val as Record<string, unknown>;
-      if (typeof obj.type === 'string') {
-        obj.type = (obj.type as string).toLowerCase();
-      }
-      if (obj.properties && typeof obj.properties === 'object') {
-        fixParamTypes(obj.properties as Record<string, unknown>);
-      }
-      if (obj.items && typeof obj.items === 'object') {
-        const items = obj.items as Record<string, unknown>;
-        if (typeof items.type === 'string') {
-          items.type = (items.type as string).toLowerCase();
-        }
-        if (items.properties && typeof items.properties === 'object') {
-          fixParamTypes(items.properties as Record<string, unknown>);
-        }
-      }
-    }
-  }
+  for (const v of Object.values(properties)) sanitizeSchema(v);
 }
 
 /**
@@ -557,6 +829,10 @@ export function translateToolCallToNative(name: string, args: ToolCallArgs): Tra
   const cwd = args.Cwd || process.cwd();
   // Only translate into a native tool the IDE actually offers in this build;
   // otherwise the call fails validation and the agent loops on the error.
+  // The IDE runs shell commands itself in builds that declare run_command;
+  // rewriting them (echo > file, cat, ...) only loses quoting and can target
+  // tools this build does not have.
+  if (declaredTools.has('run_command')) return { name, args: args as Record<string, unknown> };
   const offered = (...names: string[]): string | undefined =>
     declaredTools.size === 0 ? names[0] : names.find((n) => declaredTools.has(n));
 
@@ -645,7 +921,7 @@ export function trackTranslatedToolCall(
   modelTCIds[origName] = callId;
   modelToolCallIds.set(modelName, modelTCIds);
   touchStateTimestamp(stateTimestamps.toolCallIds, modelName);
-  const translated = translateToolCallToNative(origName, normalizedArgs);
+  const translated: TranslatedToolCall = { ...translateToolCallToNative(origName, normalizedArgs), id: callId };
   if (translated.name !== origName) {
     translated.args = normalizeToolArgs(translated.name, translated.args);
     translatedToolCalls.set(callId, {

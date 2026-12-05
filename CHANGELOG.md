@@ -3,6 +3,27 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [3.2.0] - 2026-12-05
+
+### Added
+- Everyday commands are fixed for Windows PowerShell 5.1 before they run. In real sessions most failed commands that were not ssh came from a handful of Linux habits:
+  - `python -c "…"` (and `python3`, `py`, `node -e`) with quotes, `$` or several lines: PowerShell stripped the inner quotes and Python failed with `SyntaxError`. The script now runs from a temp file written byte for byte; pipes into it (`curl … | python -c …`) and the exit code are kept, and the file is removed afterwards.
+  - `a && b`, `a || b`: "not a valid statement separator". They become PowerShell statements that track success, with the same left-to-right meaning and exit code.
+  - `curl` (an alias of Invoke-WebRequest in PowerShell 5.1) becomes `curl.exe`.
+  - `ls -la`, `rm -rf`, `mkdir -p`, `cp -r` and `export NAME=value` get their PowerShell forms. `rm -rf` of a missing path counts as success, as on Linux; `rm` on `/` or `*` is never rewritten.
+  - `> /dev/null`, `2>/dev/null` and `&>/dev/null` become `$null`.
+  - `| head -n N`, `| tail -n N`, `| grep`, `| wc -l`, `head -n N file`, `tail -n N file` and `which` use cmdlets when those programs are not on PATH.
+  Anything unusual (background `&`, a trailing `# comment`, PowerShell code written on purpose) is left as written. The model sees its own command in the chat history, also after a gateway restart. `ARA_SHELL_FIX=0` turns this off; `ARA_SHELL_FIX=1` turns it on outside Windows.
+- Provider presets for Groq, NVIDIA NIM, Cerebras, DeepSeek, Mistral, xAI, Together AI, Fireworks and LM Studio.
+- *Load model list* in the Add model panel: asks the provider (OpenAI-compatible, Anthropic or Gemini) which models the key can use, marks free models, and fills the Model ID field as you type or click.
+- *Find local models*: finds Ollama, LM Studio, llama.cpp/LocalAI, vLLM, Jan, KoboldCpp, text-generation-webui and LiteLLM on their default ports and lists their models; one click fills provider, endpoint and model.
+
+### Compatibility
+- Verified with Antigravity 2.38.0: the app patch and the language server patch both apply.
+
+### Tests
+- 33 new tests. 186 non-ssh commands from real sessions were replayed: 23 of the 27 that failed are now fixed (the other 4 called programs that are not installed or a wrong path), and every rewritten line passes the PowerShell parser. The tests also run the rewritten lines and check output and exit codes: in Windows PowerShell 5.1 on the Windows CI runners, and in `pwsh` elsewhere when it is installed.
+
 ## [3.1.7] - 2026-12-03
 
 ### Fixed

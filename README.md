@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/parham7991/ara-antigravity-gateway/actions/workflows/ci.yml"><img src="https://github.com/parham7991/ara-antigravity-gateway/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/Antigravity-2.36%20%7C%202.37-14b8a6" alt="Antigravity 2.36 | 2.37">
+  <img src="https://img.shields.io/badge/Antigravity-2.36%20%7C%202.37%20%7C%202.38-14b8a6" alt="Antigravity 2.36 | 2.37 | 2.38">
   <a href="https://github.com/parham7991/ara-antigravity-gateway/releases/latest"><img src="https://img.shields.io/github/v/release/parham7991/ara-antigravity-gateway?color=0e7490" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/node-%3E%3D18-0e7490" alt="Node 18+">
   <img src="https://img.shields.io/badge/license-Apache--2.0-555" alt="License">
@@ -35,9 +35,11 @@ Unlike older mods, ARA **does not replace Antigravity's code**. It changes two s
 
 ## Features
 
-- **Bring your own models.** OpenAI, Anthropic, Google AI Studio, OpenRouter, Ollama, or any OpenAI-compatible endpoint (DeepSeek, Groq, Mistral, Cerebras, NVIDIA, Kimi, Z.ai, LM Studio, llama.cpp, self-hosted routers...).
+- **Bring your own models.** One-click presets for OpenAI, Anthropic, Google AI Studio, OpenRouter, Groq, NVIDIA NIM, Cerebras, DeepSeek, Mistral, xAI, Together, Fireworks, Ollama and LM Studio, plus any OpenAI-compatible endpoint (Kimi, Z.ai, llama.cpp, vLLM, self-hosted routers...).
+- **No more typing model IDs.** *Load model list* asks the provider which models your key can use and marks the free ones; type to search, click to fill. *Find local models* finds Ollama, LM Studio, llama.cpp, vLLM, Jan, KoboldCpp, text-generation-webui and LiteLLM running on your PC and lists their models.
 - **Tool calls that just work.** Antigravity sends the exact parameters of every tool with each request. ARA checks each tool call from your model against them: wrong or old parameter names are mapped, types are converted, missing required fields get safe defaults and unknown keys are dropped. The agent edits files and runs commands with models that were never trained on Antigravity, and no longer loops on "invalid arguments". Verified against all 23 tools of Antigravity 2.37 and hundreds of real tool calls.
 - **ssh commands that run on Windows.** Models write remote commands with Linux quoting: `\"` escapes, nested `ssh` hops, heredocs, `&` in URLs. Windows PowerShell breaks all of these. ARA reads the command the way the model meant it and sends the remote part base64-encoded, so it reaches the server byte for byte. Lines with several steps (`&`, `&&`, `||`, `scp … && ssh …`) work too. The model still sees its own command in the chat history. Turn it off with `ARA_SSH_FIX=0`.
+- **Everyday commands that run on Windows.** Models write Linux habits that PowerShell 5.1 rejects. ARA fixes them before they run: `python -c "…"` with quotes runs from a temp file (no more `SyntaxError`), `&&` and `||` keep their meaning and exit codes, `curl` becomes `curl.exe`, `ls -la`, `rm -rf`, `mkdir -p`, `cp -r` and `export` get their PowerShell forms, `> /dev/null` becomes `$null`, and `| head`, `| tail`, `| grep`, `| wc -l` use cmdlets when those tools are not installed. Replaying real sessions, 23 of 27 failed commands now run (the rest called programs that are not installed). Anything unusual is left as written, and the model still sees its own command. Turn it off with `ARA_SHELL_FIX=0`.
 - **Streaming done right.** Tool calls survive streams that end without a finish signal, providers that repeat the tool name in every chunk, Anthropic-style `input_json_delta` events, and parallel tool calls (each result goes back with the id of its call).
 - **Auto (Smart Router).** A virtual model that looks at each request (images, code, stack traces, tool calls, length) and picks the best model you've configured.
 - **Failover that doesn't stall.** Rate limits, timeouts, 402/413/422, and "prompt is too long" all move to the next suitable model. A 429 with "retry after 300 s" switches models at once instead of freezing the agent. A circuit breaker keeps broken providers out of rotation for a while.
@@ -55,7 +57,7 @@ See [CHANGELOG.md](CHANGELOG.md) for what changed in each release.
 ## Requirements
 
 - Windows 10 or 11
-- [Antigravity](https://antigravity.google) desktop app (tested with **2.37.0** and **2.36.0**). The Antigravity IDE 2.5+ is supported in beta.
+- [Antigravity](https://antigravity.google) desktop app (tested with **2.38.0**, **2.37.0** and **2.36.0**). The Antigravity IDE 2.5+ is supported in beta.
 - [Node.js](https://nodejs.org) 18 or newer (20 LTS recommended)
 
 ## Install
@@ -152,7 +154,7 @@ More detail is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | `~/.ara/gateway/logs/gateway.log` | Log (rotates at 5 MB) |
 | `…\antigravity\resources\app.asar.ara-orig` | Original archive backup |
 
-Environment variables: `ARA_PORT`, `ARA_DATA_DIR`, `ARA_LOG_LEVEL` (`debug`, `info`, `warn`, `error`, `silent`), `ARA_GATEWAY_DISABLED=1` (start Antigravity without the gateway), `AGY_INSTALL_DIR` (custom Antigravity folder), `ARA_NPM_REGISTRY`.
+Environment variables: `ARA_PORT`, `ARA_DATA_DIR`, `ARA_LOG_LEVEL` (`debug`, `info`, `warn`, `error`, `silent`), `ARA_GATEWAY_DISABLED=1` (start Antigravity without the gateway), `ARA_SSH_FIX=0` / `ARA_SHELL_FIX=0` (turn off the Windows command fixes), `AGY_INSTALL_DIR` (custom Antigravity folder), `ARA_NPM_REGISTRY`.
 
 ## Troubleshooting
 
@@ -161,7 +163,7 @@ Run **`doctor.bat`** first. It catches almost everything.
 | Symptom | Fix |
 |---|---|
 | Agent stays on "Working", or tools fail with "invalid arguments" | Update to the [latest release](https://github.com/parham7991/ara-antigravity-gateway/releases/latest), then send "continue" in the same chat |
-| ssh commands fail with `unexpected EOF`, `The ampersand (&) character is not allowed` or `At line:1 char:` | Update to 3.1.7 or newer; these commands are fixed automatically. If you use RTK, add `ssh` and `scp` to `exclude_commands` in `%APPDATA%\rtk\config.toml` |
+| Commands fail with `unexpected EOF`, `The ampersand (&) character is not allowed`, `is not a valid statement separator`, `A parameter cannot be found` or a Python `SyntaxError` | Update to 3.2.0 or newer; these commands are fixed automatically. If you use RTK, add `ssh` and `scp` to `exclude_commands` in `%APPDATA%\rtk\config.toml` |
 | Replies are slow | `logs` shows the upstream model and timings for each reply; free models behind routers are often the slow part |
 | Models disappeared after an Antigravity update | Run `install.bat` again, or install with `--auto-repair` |
 | `EPERM` / `EBUSY` during install | Close Antigravity, including the tray icon. Antivirus may be scanning the folder; wait a moment and retry |
@@ -175,7 +177,7 @@ Run **`doctor.bat`** first. It catches almost everything.
 ```bash
 npm install
 npm run typecheck
-npm test          # ~540 tests: installer end-to-end with real asar archives, proxy end-to-end over real sockets, and every Antigravity 2.37 tool schema
+npm test          # ~590 tests: installer end-to-end with real asar archives, proxy end-to-end over real sockets, every Antigravity 2.37 tool schema, and rewritten Windows commands executed in PowerShell when `pwsh` is installed
 npm run build
 node bin/ara.js start     # run the gateway in the foreground
 ```

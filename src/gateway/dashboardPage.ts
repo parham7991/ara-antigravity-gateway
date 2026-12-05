@@ -230,6 +230,13 @@ body[dir=rtl] select{background-position:left 12px center}
 .ok{color:var(--ok)}.bad{color:var(--bad)}
 #testResult{margin-top:12px;font-size:13px}
 #testResult:empty{display:none}
+.catrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+#catBox{margin-top:8px;font-size:12.5px;color:var(--dim)}
+#catBox:empty{display:none}
+#catBox .mc{display:inline-block;margin:4px 4px 0 0;padding:3px 8px;border-radius:7px;border:1px solid var(--line2);background:var(--panel);color:var(--ink);font-size:11.5px;cursor:pointer;direction:ltr}
+#catBox .mc:hover{border-color:var(--teal)}
+#catBox .mc.free::after{content:" free";color:var(--teal);font-weight:700}
+#catBox .srv{margin-top:8px}
 #status:empty{display:none}
 #status{margin-bottom:12px;font-size:13px;padding:9px 12px;border-radius:10px;background:var(--panel);border:1px solid var(--line)}
 .copy{display:flex;gap:6px;align-items:center}
@@ -413,9 +420,14 @@ export function renderDashboardPage(providers: PageProvider[], version: string):
     <div class="provs" id="provs"></div>
     <select id="provider">${providerOptions}</select>
     <div class="frow">
-      <div><label class="l"><span data-i18n="modelId">Model ID</span> <b>*</b></label><input id="id" placeholder="gpt-4o" dir="ltr"></div>
+      <div><label class="l"><span data-i18n="modelId">Model ID</span> <b>*</b></label><input id="id" placeholder="gpt-4o" dir="ltr" list="catList" autocomplete="off"><datalist id="catList"></datalist></div>
       <div><label class="l" data-i18n="displayName">Display name</label><input id="displayName" data-i18n-ph="displayPh" placeholder="e.g. GPT-4o"></div>
     </div>
+    <div class="catrow">
+      <button type="button" class="btn sm ghost" id="catBtn" title="Uses the API key below">${icon('search')}<span data-i18n="loadModels">Load model list</span></button>
+      <button type="button" class="btn sm ghost" id="localBtn">${icon('bolt')}<span data-i18n="findLocal">Find local models</span></button>
+    </div>
+    <div id="catBox" aria-live="polite"></div>
     <label class="l"><span data-i18n="apiKey">API key</span> <b id="keyReq">*</b></label>
     <div class="kw" dir="ltr"><input id="apiKey" type="password" placeholder="sk-…" autocomplete="off" dir="ltr"><button type="button" class="btn sm ghost" id="keyToggle" data-i18n="show">Show</button></div>
     <label class="l" data-i18n="endpoint">Endpoint</label>
@@ -444,7 +456,9 @@ const CLIENT_JS = String.raw`
   var $ = function (id) { return document.getElementById(id); };
   var PROV = {}; B.providers.forEach(function (p) { PROV[p.id] = p; });
   var COLORS = { openai: ['#10a37f', 'OA'], anthropic: ['#d97757', 'AN'], google: ['#4285f4', 'G'], openrouter: ['#6366f1', 'OR'],
-    ollama: ['#3f4b52', 'OL'], 'free-router': ['#d97706', 'FR'], custom: ['#64748b', '{ }'] };
+    ollama: ['#3f4b52', 'OL'], 'free-router': ['#d97706', 'FR'], custom: ['#64748b', '{ }'],
+    groq: ['#f55036', 'GQ'], nvidia: ['#76b900', 'NV'], cerebras: ['#f05a28', 'CB'], deepseek: ['#4d6bfe', 'DS'], mistral: ['#fa520f', 'MI'],
+    xai: ['#111827', 'xAI'], together: ['#0f6fff', 'TG'], fireworks: ['#6d28d9', 'FW'], lmstudio: ['#4f46e5', 'LM'] };
 
   // ── i18n ──
   var T = {
@@ -482,7 +496,10 @@ const CLIENT_JS = String.raw`
       reuseLoaded: 'Settings loaded — check and save', reuseNoKey: 'Settings loaded — enter the API key',
       routerOn: 'Smart router is ON', routerOff: 'Smart router is OFF', araOn: 'ARA Mode is ON', araOff: 'ARA Mode is OFF',
       noticeOn: 'Routing note in answers: ON', noticeOff: 'Routing note in answers: OFF', lastAra: 'Last compaction', judge: 'judge', kept: 'kept', dropped: 'dropped', fellBack: 'fell back to local compression',
-      unreachable: '(gateway unreachable)', noKey: 'No key needed'
+      unreachable: '(gateway unreachable)', noKey: 'No key needed',
+      loadModels: 'Load model list', findLocal: 'Find local models', catCount: '{0} models, {1} free. Type in Model ID to search, or pick one:',
+      catNone: 'No models returned', localNone: 'No model server found on this PC (Ollama, LM Studio, llama.cpp, vLLM, Jan, KoboldCpp, LiteLLM).',
+      localFound: 'Found on this PC — click a model:', picked: 'Model filled in — test it, then save'
     },
     fa: {
       addModel: 'افزودن مدل', heroTitle: 'مدل‌های خودتان، <span>داخل Antigravity</span>',
@@ -518,7 +535,10 @@ const CLIENT_JS = String.raw`
       reuseLoaded: 'تنظیمات بارگذاری شد؛ بررسی و ذخیره کنید', reuseNoKey: 'تنظیمات بارگذاری شد؛ کلید API را وارد کنید',
       routerOn: 'روتر هوشمند روشن شد', routerOff: 'روتر هوشمند خاموش شد', araOn: 'ARA Mode روشن شد', araOff: 'ARA Mode خاموش شد',
       noticeOn: 'یادداشت مسیریابی در پاسخ‌ها: روشن', noticeOff: 'یادداشت مسیریابی در پاسخ‌ها: خاموش', lastAra: 'آخرین فشرده‌سازی', judge: 'داور', kept: 'حفظ', dropped: 'حذف', fellBack: 'به فشرده‌سازی محلی برگشت',
-      unreachable: '(گیت‌وی در دسترس نیست)', noKey: 'کلید لازم نیست'
+      unreachable: '(گیت‌وی در دسترس نیست)', noKey: 'کلید لازم نیست',
+      loadModels: 'دریافت لیست مدل‌ها', findLocal: 'پیدا کردن مدل‌های محلی', catCount: '{0} مدل، {1} رایگان. در «شناسهٔ مدل» تایپ کنید یا یکی را انتخاب کنید:',
+      catNone: 'مدلی برنگشت', localNone: 'سرور مدلی روی این کامپیوتر پیدا نشد (Ollama، LM Studio، llama.cpp، vLLM، Jan، KoboldCpp، LiteLLM).',
+      localFound: 'روی این کامپیوتر پیدا شد — روی یک مدل بزنید:', picked: 'مدل پر شد؛ تست کنید و ذخیره کنید'
     }
   };
   var lang = 'en';
@@ -915,6 +935,46 @@ const CLIENT_JS = String.raw`
       testResult.innerHTML = '<span class="' + (res.ok ? 'ok' : 'bad') + '">' + (res.ok ? '✓ ' + esc(t('connected')) : '✕ ' + esc(t('failed'))) + ' · ' + esc(res.message) + '</span>';
     }).catch(function (e) { testResult.innerHTML = '<span class="bad">✕ ' + esc(t('netErr')) + ': ' + esc(e.message) + '</span>'; });
   });
+  // ── model list and local discovery ──
+  var catBox = $('catBox'), catList = $('catList');
+  function chip(id, free, extra) {
+    return '<span class="mc' + (free ? ' free' : '') + '" data-id="' + attr(id) + '"' + (extra || '') + '>' + esc(id) + '</span>';
+  }
+  function pickModel(id, p, url) {
+    if (p && PROV[p]) { provider.value = p; urlEl.value = url || PROV[p].url; applyProvider(); if (url) urlEl.value = url; }
+    idEl.value = id;
+    if (!nameEl.value) nameEl.value = id;
+    toast(t('picked'), 'ok');
+  }
+  $('catBtn').addEventListener('click', function () {
+    catBox.innerHTML = '<span class="spin"></span>';
+    post('/api/models/catalog', { provider: provider.value, apiUrl: urlEl.value, apiKey: keyEl.value }).then(function (res) {
+      if (!res.ok) { catBox.innerHTML = '<span class="bad">✕ ' + esc(res.message || t('failed')) + '</span>'; return; }
+      var list = res.models || [];
+      if (!list.length) { catBox.textContent = t('catNone'); return; }
+      catList.innerHTML = list.map(function (m) { return '<option value="' + attr(m.id) + '">' + (m.free ? 'free' : '') + '</option>'; }).join('');
+      var free = list.filter(function (m) { return m.free; });
+      var show = (free.length ? free : list).slice(0, 24);
+      catBox.innerHTML = esc(t('catCount', list.length, free.length)) + '<div>' + show.map(function (m) { return chip(m.id, m.free); }).join('') + '</div>';
+    }).catch(function (e) { catBox.innerHTML = '<span class="bad">✕ ' + esc(t('netErr')) + ': ' + esc(e.message) + '</span>'; });
+  });
+  $('localBtn').addEventListener('click', function () {
+    catBox.innerHTML = '<span class="spin"></span>';
+    fetchJSON('/api/local/discover', {}, 1).then(function (res) {
+      var servers = res.servers || [];
+      if (!servers.length) { catBox.textContent = t('localNone'); return; }
+      catBox.innerHTML = esc(t('localFound')) + servers.map(function (sv) {
+        return '<div class="srv"><b>' + esc(sv.name) + '</b> <bdi dir="ltr">' + esc(host(sv.url)) + '</bdi><div>' +
+          sv.models.slice(0, 30).map(function (m) { return chip(m, false, ' data-p="' + attr(sv.preset) + '" data-url="' + attr(sv.url) + '"'); }).join('') + '</div></div>';
+      }).join('');
+    }).catch(function (e) { catBox.innerHTML = '<span class="bad">✕ ' + esc(t('netErr')) + ': ' + esc(e.message) + '</span>'; });
+  });
+  catBox.addEventListener('click', function (e) {
+    var c = e.target.closest ? e.target.closest('.mc') : null;
+    if (!c) return;
+    pickModel(c.getAttribute('data-id'), c.getAttribute('data-p'), c.getAttribute('data-url'));
+  });
+
   $('saveBtn').addEventListener('click', function () {
     var btn = this;
     btn.disabled = true; btn.textContent = t('saving');

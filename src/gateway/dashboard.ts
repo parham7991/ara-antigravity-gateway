@@ -15,6 +15,8 @@ export interface ProviderPreset {
   url: string;
   needsKey: boolean;
   keyHint: string;
+  /** Provider type the model is saved with (defaults to id). Presets for OpenAI-compatible services use "custom". */
+  base?: string;
 }
 
 export const PROVIDERS: ProviderPreset[] = [
@@ -22,7 +24,16 @@ export const PROVIDERS: ProviderPreset[] = [
   { id: 'anthropic', label: 'Anthropic (Claude)', url: 'https://api.anthropic.com/v1/messages', needsKey: true, keyHint: 'sk-ant-...' },
   { id: 'google', label: 'Google AI Studio (Gemini)', url: 'https://generativelanguage.googleapis.com/v1beta', needsKey: true, keyHint: 'AIza...' },
   { id: 'openrouter', label: 'OpenRouter', url: 'https://openrouter.ai/api/v1/chat/completions', needsKey: true, keyHint: 'sk-or-v1-...' },
+  { id: 'groq', label: 'Groq', url: 'https://api.groq.com/openai/v1/chat/completions', needsKey: true, keyHint: 'gsk_...', base: 'custom' },
+  { id: 'nvidia', label: 'NVIDIA NIM', url: 'https://integrate.api.nvidia.com/v1/chat/completions', needsKey: true, keyHint: 'nvapi-...', base: 'custom' },
+  { id: 'cerebras', label: 'Cerebras', url: 'https://api.cerebras.ai/v1/chat/completions', needsKey: true, keyHint: 'csk-...', base: 'custom' },
+  { id: 'deepseek', label: 'DeepSeek', url: 'https://api.deepseek.com/v1/chat/completions', needsKey: true, keyHint: 'sk-...', base: 'custom' },
+  { id: 'mistral', label: 'Mistral', url: 'https://api.mistral.ai/v1/chat/completions', needsKey: true, keyHint: 'API key', base: 'custom' },
+  { id: 'xai', label: 'xAI (Grok)', url: 'https://api.x.ai/v1/chat/completions', needsKey: true, keyHint: 'xai-...', base: 'custom' },
+  { id: 'together', label: 'Together AI', url: 'https://api.together.xyz/v1/chat/completions', needsKey: true, keyHint: 'API key', base: 'custom' },
+  { id: 'fireworks', label: 'Fireworks', url: 'https://api.fireworks.ai/inference/v1/chat/completions', needsKey: true, keyHint: 'fw_...', base: 'custom' },
   { id: 'ollama', label: 'Ollama (Local)', url: 'http://localhost:11434/v1/chat/completions', needsKey: false, keyHint: 'no key needed' },
+  { id: 'lmstudio', label: 'LM Studio (Local)', url: 'http://localhost:1234/v1/chat/completions', needsKey: false, keyHint: 'no key needed', base: 'custom' },
   { id: 'free-router', label: 'Free Router (Local Gateway)', url: 'http://127.0.0.1:8787/v1', needsKey: false, keyHint: 'no key needed' },
   { id: 'custom', label: 'Custom (OpenAI-compatible)', url: '', needsKey: true, keyHint: "provider's API key" },
 ];
@@ -124,7 +135,7 @@ export function normalizeModelInput(body: unknown): { model?: NewModel; error?: 
       name: 'models/' + slug,
       displayName,
       description: 'Added via dashboard (' + preset.label + ')',
-      provider,
+      provider: preset.base || provider,
       apiKey,
       apiUrl,
       externalModelName: id.trim(),
@@ -216,6 +227,141 @@ function extractError(body: string): string {
     /* not JSON */
   }
   return body.slice(0, 200) || '(empty response)';
+}
+
+// ─── Model catalog and local discovery ────────────────────────────────────
+
+export interface CatalogModel {
+  id: string;
+  free: boolean;
+  contextLength?: number;
+}
+
+export interface CatalogResult {
+  ok: boolean;
+  models: CatalogModel[];
+  message?: string;
+}
+
+/** Base URL of an OpenAI-style API from a chat or messages URL. */
+export function apiBaseUrl(url: string): string {
+  return url
+    .trim()
+    .replace(/\/+$/, '')
+    .replace(/\/(chat\/completions|completions|messages|responses)$/, '')
+    .replace(/\/+$/, '');
+}
+
+function isFreeModel(id: string, pricing: unknown): boolean {
+  if (/:free$|\/free$|-free$/i.test(id)) return true;
+  if (pricing && typeof pricing === 'object') {
+    const p = pricing as Record<string, unknown>;
+    return String(p.prompt) === '0' && String(p.completion) === '0';
+  }
+  return false;
+}
+
+/** Turn a provider's model-list response into a sorted, de-duplicated list. */
+export function parseModelList(provider: string, body: unknown): CatalogModel[] {
+  const out = new Map<string, CatalogModel>();
+  if (!body || typeof body !== 'object') return [];
+  const b = body as Record<string, unknown>;
+  if (provider === 'google') {
+    for (const m of (b.models as Record<string, unknown>[] | undefined) || []) {
+      const methods = (m.supportedGenerationMethods as string[] | undefined) || [];
+      if (methods.length && !methods.includes('generateContent')) continue;
+      const id = String(m.name || '').replace(/^models\//, '');
+      if (id) out.set(id, { id, free: false, contextLength: Number(m.inputTokenLimit) || undefined });
+    }
+  } else {
+    const list = (b.data as Record<string, unknown>[] | undefined) || (b.models as Record<string, unknown>[] | undefined) || [];
+    for (const m of list) {
+      const id = String(m.id || m.name || m.model || '').trim();
+      if (!id) continue;
+      const ctx = Number(m.context_length || m.context_window || m.max_context_length) || undefined;
+      out.set(id, { id, free: isFreeModel(id, m.pricing), contextLength: ctx });
+    }
+  }
+  return [...out.values()].sort((x, y) => x.id.localeCompare(y.id));
+}
+
+/** Ask the provider which models this key can use. */
+export async function listProviderModels(input: { provider: string; apiUrl: string; apiKey: string }): Promise<CatalogResult> {
+  const preset = PROVIDERS.find((p) => p.id === input.provider);
+  const provider = preset ? preset.base || preset.id : input.provider;
+  const rawUrl = (input.apiUrl || '').trim() || (preset ? preset.url : '');
+  if (!/^https?:\/\//i.test(rawUrl)) return { ok: false, models: [], message: 'Enter the API URL first.' };
+  const key = (input.apiKey || '').trim();
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  let url: string;
+  if (provider === 'google') {
+    if (!key) return { ok: false, models: [], message: 'Enter the API key first.' };
+    const base = rawUrl.replace(/\/+$/, '').replace(/\/models.*$/, '');
+    url = base + '/models?pageSize=1000';
+    headers['x-goog-api-key'] = key;
+  } else if (provider === 'anthropic') {
+    if (!key) return { ok: false, models: [], message: 'Enter the API key first.' };
+    url = apiBaseUrl(rawUrl) + '/models?limit=1000';
+    headers['x-api-key'] = key;
+    headers['anthropic-version'] = '2023-06-01';
+  } else {
+    url = apiBaseUrl(rawUrl) + '/models';
+    if (key && key !== 'none') headers.Authorization = 'Bearer ' + key;
+  }
+  try {
+    const res = await fetch(url, { headers, signal: AbortSignal.timeout(15_000) });
+    const text = await res.text();
+    if (!res.ok) return { ok: false, models: [], message: 'HTTP ' + res.status + ': ' + extractError(text) };
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      return { ok: false, models: [], message: 'The provider did not return a model list.' };
+    }
+    const models = parseModelList(provider, parsed);
+    return { ok: true, models, message: models.length ? undefined : 'No models returned.' };
+  } catch (err) {
+    return { ok: false, models: [], message: (err as Error).message };
+  }
+}
+
+export interface LocalServer {
+  name: string;
+  preset: string;
+  url: string;
+  models: string[];
+}
+
+/** Model servers people run on their own PC, by default port. */
+export const LOCAL_SERVERS: { name: string; port: number; preset: string }[] = [
+  { name: 'Ollama', port: 11434, preset: 'ollama' },
+  { name: 'LM Studio', port: 1234, preset: 'lmstudio' },
+  { name: 'llama.cpp / LocalAI', port: 8080, preset: 'custom' },
+  { name: 'vLLM', port: 8000, preset: 'custom' },
+  { name: 'Jan', port: 1337, preset: 'custom' },
+  { name: 'KoboldCpp', port: 5001, preset: 'custom' },
+  { name: 'text-generation-webui', port: 5000, preset: 'custom' },
+  { name: 'LiteLLM', port: 4000, preset: 'custom' },
+];
+
+/** Probe the default ports above and list the servers that answer with a model list. */
+export async function discoverLocalServers(host = '127.0.0.1', timeoutMs = 1500): Promise<LocalServer[]> {
+  const found = await Promise.all(
+    LOCAL_SERVERS.map(async (s) => {
+      const base = 'http://' + host + ':' + s.port + '/v1';
+      try {
+        const res = await fetch(base + '/models', { signal: AbortSignal.timeout(timeoutMs) });
+        if (!res.ok) return null;
+        const models = parseModelList('custom', await res.json()).map((m) => m.id);
+        if (!models.length) return null;
+        const url = s.preset === 'ollama' || s.preset === 'lmstudio' ? PROVIDERS.find((p) => p.id === s.preset)!.url : base + '/chat/completions';
+        return { name: s.name, preset: s.preset, url, models: models.slice(0, 200) } as LocalServer;
+      } catch {
+        return null;
+      }
+    }),
+  );
+  return found.filter((x): x is LocalServer => !!x);
 }
 
 // ─── Dashboard HTML ───────────────────────────────────────────────────────

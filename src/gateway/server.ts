@@ -2016,6 +2016,8 @@ function saveCustomModels(models: CustomModel[]): boolean {
  *   POST /api/models         - add a model   {provider,id,displayName,apiKey,apiUrl}
  *   POST /api/models/delete  - remove by name {name}
  *   POST /api/models/test    - ping a saved model {name} or an unsaved form
+ *   POST /api/models/catalog - list the models a provider offers {provider,apiUrl,apiKey}
+ *   GET  /api/local/discover - find model servers running on this PC
  * Returns true when the request was a dashboard route (fully handled).
  */
 function handleDashboardRoute(
@@ -2030,6 +2032,8 @@ function handleDashboardRoute(
     url !== '/api/models' &&
     url !== '/api/models/delete' &&
     url !== '/api/models/test' &&
+    url !== '/api/models/catalog' &&
+    url !== '/api/local/discover' &&
     url !== '/api/models/key' &&
     url !== '/api/models/toggle' &&
     url !== '/api/router/status' &&
@@ -2180,6 +2184,22 @@ function handleDashboardRoute(
         return true;
       }
       json(200, { apiKey: saved.apiKey || '' });
+      return true;
+    }
+
+    if (req.method === 'POST' && url === '/api/models/catalog') {
+      dashboard
+        .listProviderModels({
+          provider: String(parsed.provider || ''),
+          apiUrl: String(parsed.apiUrl || ''),
+          apiKey: String(parsed.apiKey || ''),
+        })
+        .then((r) => json(200, r));
+      return true;
+    }
+
+    if (req.method === 'GET' && url === '/api/local/discover') {
+      dashboard.discoverLocalServers().then((servers) => json(200, { servers }));
       return true;
     }
 

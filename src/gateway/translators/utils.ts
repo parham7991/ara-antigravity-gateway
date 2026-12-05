@@ -8,6 +8,7 @@ import { AsyncLocalStorage } from 'async_hooks';
 import log from '../../platform/log';
 import { modelToolCallIds, translatedToolCalls, rewrittenCommands, stateTimestamps, touchStateTimestamp } from '../shared';
 import { fixCommandForPowerShell, unwrapSshCommand, unwrapEncodedParts, sshFixEnabled } from './shellFix';
+import { fixWindowsCommand, unwrapWindowsCommand, shellFixEnabled } from './winShell';
 
 // ─── Types ────────────────────────────────────────────────────────────────
 
@@ -923,14 +924,16 @@ export function trackTranslatedToolCall(
   modelToolCallIds.set(modelName, modelTCIds);
   touchStateTimestamp(stateTimestamps.toolCallIds, modelName);
   const translated: TranslatedToolCall = { ...translateToolCallToNative(origName, normalizedArgs), id: callId };
-  if (translated.name === 'run_command' && sshFixEnabled()) {
+  if (translated.name === 'run_command') {
     const original = typeof translated.args.CommandLine === 'string' ? translated.args.CommandLine : '';
-    const fixed = original ? fixCommandForPowerShell(original) : null;
-    if (fixed) {
-      translated.args = { ...translated.args, CommandLine: fixed.command };
+    const fixed = original && sshFixEnabled() ? fixCommandForPowerShell(original) : null;
+    const everyday = original && !fixed && shellFixEnabled() ? fixWindowsCommand(original) : null;
+    const command = fixed ? fixed.command : everyday;
+    if (command) {
+      translated.args = { ...translated.args, CommandLine: command };
       rewrittenCommands.set(callId, original);
       touchStateTimestamp(stateTimestamps.translatedCalls, callId);
-      log.info('[Proxy] ssh command made PowerShell-safe');
+      log.info(fixed ? '[Proxy] ssh command made PowerShell-safe' : '[Proxy] command made PowerShell-safe');
     }
   }
   if (translated.name !== origName) {
@@ -1010,6 +1013,10 @@ export function restoreRewrittenArgs(callId: string, name: string, args: unknown
   if (name !== 'run_command' || !args || typeof args !== 'object') return args;
   const a = args as Record<string, unknown>;
   if (typeof a.CommandLine !== 'string') return args;
-  const original = rewrittenCommands.get(callId) ?? unwrapSshCommand(a.CommandLine) ?? unwrapEncodedParts(a.CommandLine);
+  const original =
+    rewrittenCommands.get(callId) ??
+    unwrapWindowsCommand(a.CommandLine) ??
+    unwrapSshCommand(a.CommandLine) ??
+    unwrapEncodedParts(a.CommandLine);
   return original ? { ...a, CommandLine: original } : args;
 }

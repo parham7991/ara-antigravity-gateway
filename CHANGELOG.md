@@ -3,6 +3,14 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [3.4.1] - 2026-12-05
+
+### Fixed
+- Sub-agent names made up by the model (seen live with free models: `TypeName: "file_writer"`) were passed on, and Antigravity answered "subagent not found", losing the turn. A name that is not built in, not installed and not mentioned in the chat's system prompt or team tool descriptions now starts the general helper (`self`) with the same role and prompt. Names the chat lists are never changed.
+
+### Checked
+- Tested live against an OmniRoute server (combo and single models, streaming and not): three parallel `invoke_subagent` calls in one reply, history with a cancelled sub-agent, and six requests at once. OmniRoute queues requests over a combo's own concurrency, so the gateway's parallel limit can stay off with OmniRoute.
+
 ## [3.4.0] - 2026-12-05
 
 ### Added
@@ -182,6 +190,7 @@ of the project it grew out of (see NOTICE).
 ### Removed
 - The Electron tray app, auto-updater, and the full replacement of Antigravity's `dist` folder. That replacement caused the black screen (`a.getState is not a function`) on Antigravity 2.36.
 
+[3.4.1]: https://github.com/parham7991/ara-antigravity-gateway/releases/tag/v3.4.1
 [3.4.0]: https://github.com/parham7991/ara-antigravity-gateway/releases/tag/v3.4.0
 [3.3.0]: https://github.com/parham7991/ara-antigravity-gateway/releases/tag/v3.3.0
 [3.2.0]: https://github.com/parham7991/ara-antigravity-gateway/releases/tag/v3.2.0

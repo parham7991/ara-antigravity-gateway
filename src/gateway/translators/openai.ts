@@ -177,9 +177,9 @@ interface DSMLParsedResult {
 
 // ─── REQUEST: Gemini → OpenAI ──────────────────────────────────────────────
 
-function mapGeminiToolsToOpenAI(geminiTools: GeminiTool[]): OpenAITool[] {
+function mapGeminiToolsToOpenAI(geminiTools: GeminiTool[], systemText?: string): OpenAITool[] {
   if (!geminiTools || !Array.isArray(geminiTools)) return [];
-  rememberDeclaredTools(geminiTools);
+  rememberDeclaredTools(geminiTools, systemText);
   const openaiTools: OpenAITool[] = [];
   for (const toolGroup of geminiTools) {
     if (toolGroup.functionDeclarations && Array.isArray(toolGroup.functionDeclarations)) {
@@ -426,7 +426,7 @@ export function mapGeminiToOpenAI(geminiBody: GeminiRequestBody, modelName: stri
   };
 
   if (geminiBody.tools && Array.isArray(geminiBody.tools)) {
-    const openaiTools = mapGeminiToolsToOpenAI(geminiBody.tools);
+    const openaiTools = mapGeminiToolsToOpenAI(geminiBody.tools, (geminiBody.systemInstruction?.parts || []).map((p) => p.text || '').join('\n'));
     if (openaiTools.length > 0) payload.tools = openaiTools;
   }
 

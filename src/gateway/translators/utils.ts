@@ -6,7 +6,7 @@
 import * as path from 'path';
 import { AsyncLocalStorage } from 'async_hooks';
 import log from '../../platform/log';
-import { TEAM_TOOLS, teamPreFit, teamPostFit } from './teamTools';
+import { TEAM_TOOLS, teamPreFit, teamPostFit, setSystemPromptProvider } from './teamTools';
 export { teamOptions, setKnownAgentsProvider } from './teamTools';
 import { modelToolCallIds, translatedToolCalls, rewrittenCommands, stateTimestamps, touchStateTimestamp } from '../shared';
 import { fixCommandForPowerShell, unwrapSshCommand, unwrapEncodedParts, sshFixEnabled } from './shellFix';
@@ -349,7 +349,8 @@ export interface DeclaredTool {
 // follows that request's response callbacks even when Antigravity and another
 // client (Claude Code via the unified gateway) are active at the same time.
 const latestTools = new Map<string, DeclaredTool>();
-const requestTools = new AsyncLocalStorage<{ epoch: number; map: Map<string, DeclaredTool> }>();
+const requestTools = new AsyncLocalStorage<{ epoch: number; map: Map<string, DeclaredTool>; system?: string }>();
+let latestSystem = '';
 let epoch = 0; // bumped by clearDeclaredTools; older per-request copies are ignored
 const declaredTools = {
   get map(): Map<string, DeclaredTool> {
@@ -381,7 +382,10 @@ interface DeclLike {
 }
 
 /** Records the tool schemas of the latest request (called by the request translators). */
-export function rememberDeclaredTools(groups: { functionDeclarations?: DeclLike[] }[] | null | undefined): void {
+export function rememberDeclaredTools(
+  groups: { functionDeclarations?: DeclLike[] }[] | null | undefined,
+  systemText?: string,
+): void {
   if (!Array.isArray(groups)) return;
   const next = new Map<string, DeclaredTool>();
   for (const g of groups) {
@@ -412,7 +416,25 @@ export function rememberDeclaredTools(groups: { functionDeclarations?: DeclLike[
   if (next.size === 0) return;
   latestTools.clear();
   for (const [k, v] of next) latestTools.set(k, v);
-  requestTools.enterWith({ epoch, map: next });
+  // Agent names can be listed in the system prompt or in the team tools' own descriptions.
+  let toolDocs = '';
+  for (const g of groups) {
+    for (const f of g?.functionDeclarations || []) {
+      if (!f || (f.name !== 'invoke_subagent' && f.name !== 'swarm')) continue;
+      toolDocs += '\n' + JSON.stringify(f);
+    }
+  }
+  const system = (typeof systemText === 'string' ? systemText : '') + (systemText ? toolDocs : '');
+  latestSystem = system;
+  requestTools.enterWith({ epoch, map: next, system });
+}
+
+setSystemPromptProvider(() => currentSystemPrompt());
+
+/** The system prompt of the request whose tool call is being fitted (or the latest one). */
+export function currentSystemPrompt(): string {
+  const st = requestTools.getStore();
+  return st && st.epoch === epoch ? st.system || '' : latestSystem;
 }
 
 export function getDeclaredTool(name: string): DeclaredTool | undefined {
@@ -427,6 +449,7 @@ export function isToolUndeclared(name: string): boolean {
 /** For tests. */
 export function clearDeclaredTools(): void {
   latestTools.clear();
+  latestSystem = '';
   epoch++;
 }
 

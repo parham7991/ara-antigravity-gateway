@@ -91,6 +91,21 @@ describe('invoke_subagent arguments', () => {
     expect(fixTypeName('totally-unknown-thing')).toBe('totally-unknown-thing');
   });
 
+  it('a made-up agent name becomes self, but a name the chat lists is kept', () => {
+    setKnownAgentsProvider(() => []);
+    clearDeclaredTools();
+    rememberDeclaredTools(APP_TOOLS, 'You can start these subagents: code-auditor, research, browser.');
+    expect(fixTypeName('file_writer')).toBe('self');
+    expect(fixTypeName('code-auditor')).toBe('code-auditor');
+    expect(fixTypeName('Code-Auditor')).toBe('Code-Auditor');
+    expect(fixTypeName('code')).toBe('self'); // part of a name is not the name
+    const r = fitToolCall('invoke_subagent', { TypeName: 'file_writer', Role: 'Write a.txt', Prompt: 'Write a.txt' });
+    expect(r.args.TypeName).toBe('self');
+    clearDeclaredTools();
+    rememberDeclaredTools(APP_TOOLS);
+    expect(fixTypeName('file_writer')).toBe('file_writer'); // no system prompt: cannot tell, leave it
+  });
+
   it('workspace words', () => {
     expect(fixWorkspace('current')).toBe('inherit');
     expect(fixWorkspace('Isolated')).toBe('branch');

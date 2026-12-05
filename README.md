@@ -183,7 +183,7 @@ Run **`doctor.bat`** first. It catches almost everything.
 | Commands fail with `unexpected EOF`, `The ampersand (&) character is not allowed`, `is not a valid statement separator`, `A parameter cannot be found` or a Python `SyntaxError` | Update to 3.2.0 or newer; these commands are fixed automatically. If you use RTK, add `ssh` and `scp` to `exclude_commands` in `%APPDATA%\rtk\config.toml` |
 | Replies are slow | `logs` shows the upstream model and timings for each reply; free models behind routers are often the slow part |
 | An MCP server, skill or subagent does not show up, or a subagent hangs | Open *MCP · Skills · Agents* in the dashboard, add your project folder and press **Fix** on each red line. Then refresh MCP servers in Antigravity or start a new chat |
-| Parallel sub-agents hit rate limits (429) or fall back to weaker models | Dashboard → *Team work* → set *Max parallel requests per model* to what your provider allows (for example 3) |
+| Parallel sub-agents hit rate limits (429) or fall back to weaker models | Dashboard → *Team work* → set *Max parallel requests per model* to what your provider allows (for example 3). Not needed with OmniRoute, which queues requests itself |
 | Models disappeared after an Antigravity update | Run `install.bat` again, or install with `--auto-repair` |
 | `EPERM` / `EBUSY` during install | Close Antigravity, including the tray icon. Antivirus may be scanning the folder; wait a moment and retry |
 | `Port 50999 is used by …` | Close that program or use `install.bat --port 51000` |

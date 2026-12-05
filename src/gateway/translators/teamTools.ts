@@ -23,6 +23,26 @@ export function setKnownAgentsProvider(fn: () => string[]): void {
   knownAgents = fn;
 }
 
+// The chat's own system prompt (Antigravity lists the agents it may start there).
+let systemPrompt: () => string = () => '';
+export function setSystemPromptProvider(fn: () => string): void {
+  systemPrompt = fn;
+}
+
+const escapeRe = (t: string): string => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** True when the name appears as a whole word in the current system prompt. */
+function mentionedInPrompt(name: string): boolean | undefined {
+  let text = '';
+  try {
+    text = systemPrompt();
+  } catch {
+    text = '';
+  }
+  if (!text) return undefined; // unknown: cannot tell
+  return new RegExp(`(^|[^A-Za-z0-9_-])${escapeRe(name)}($|[^A-Za-z0-9_-])`, 'i').test(text);
+}
+
 const sq = (k: string): string => k.toLowerCase().replace(/[_\-\s.]/g, '');
 
 // Key aliases per tool (squashed alias -> declared key).
@@ -115,6 +135,11 @@ export function fixTypeName(value: string): string {
   if (RESEARCH_ALIASES.has(s)) return 'research';
   if (BROWSER_ALIASES.has(s)) return 'browser';
   if (SELF_ALIASES.has(s)) return 'self';
+  // A name that is not built in, not installed and not even mentioned in the
+  // chat's system prompt was made up by the model ("file_writer"). Antigravity
+  // would answer "subagent not found" and the turn is lost; the general helper
+  // gets the same job done.
+  if (mentionedInPrompt(v) === false) return 'self';
   return v;
 }
 

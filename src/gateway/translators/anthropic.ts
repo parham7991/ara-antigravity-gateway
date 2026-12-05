@@ -154,9 +154,9 @@ interface GeminiUsageMetadata {
 
 // ─── REQUEST: Gemini → Anthropic ──────────────────────────────────────────
 
-function mapGeminiToolsToAnthropic(geminiTools: GeminiTool[]): AnthropicTool[] {
+function mapGeminiToolsToAnthropic(geminiTools: GeminiTool[], systemText?: string): AnthropicTool[] {
   if (!geminiTools || !Array.isArray(geminiTools)) return [];
-  rememberDeclaredTools(geminiTools);
+  rememberDeclaredTools(geminiTools, systemText);
   const anthropicTools: AnthropicTool[] = [];
   for (const toolGroup of geminiTools) {
     if (toolGroup.functionDeclarations && Array.isArray(toolGroup.functionDeclarations)) {
@@ -353,7 +353,7 @@ export function mapGeminiToAnthropic(geminiBody: GeminiRequestBody, modelName: s
   }
 
   if (geminiBody.tools && Array.isArray(geminiBody.tools)) {
-    const anthTools = mapGeminiToolsToAnthropic(geminiBody.tools);
+    const anthTools = mapGeminiToolsToAnthropic(geminiBody.tools, (geminiBody.systemInstruction?.parts || []).map((p) => p.text || '').join('\n'));
     if (anthTools.length > 0) result.tools = anthTools;
   }
 

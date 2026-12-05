@@ -108,6 +108,8 @@ import {
 
 // Model Dashboard: browser UI + REST API over custom_models.json (served at /dashboard)
 import * as dashboard from './dashboard';
+import { handleCustomizeRoute } from './customize/routes';
+import { renderCustomizePage } from './customizePage';
 import { smartHealth, shouldSwitch, shouldSwitchBody, isContextOverflow } from './smartHealth';
 
 // API key store (imported statically so tests can mock it)
@@ -2340,6 +2342,12 @@ function handleRequest(req: http.IncomingMessage, res: http.ServerResponse): voi
 
     // 0. Dashboard UI + model management API (must run before the /models
     //    list interception below, which also matches /api/models).
+    if (req.method === 'GET' && req.url!.split('?')[0] === '/dashboard/customize') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(renderCustomizePage(appVersion()));
+      return;
+    }
+    if (handleCustomizeRoute(req, res, bodyStr)) return;
     if (handleDashboardRoute(req, res, bodyStr)) return;
 
     // 0b. Unified Gateway: Anthropic-compatible API for Claude Code & any

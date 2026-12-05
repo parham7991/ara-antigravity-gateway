@@ -3,6 +3,33 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [3.3.0] - 2026-12-05
+
+### Added
+- **MCP · Skills · Agents** page in the dashboard (`/dashboard/customize`, English and Persian). Built from the problems Antigravity users report most: a hidden MCP menu, a config path that moved, `npx` failing on Windows, servers starting in the Antigravity program folder, empty `mcp_config.json` files, VS Code/Claude formats, SSE-only servers, skills that never load and subagents that hang on a wrong tool name.
+- MCP servers:
+  - Paste a config from any client (`mcpServers`, VS Code `servers`/`mcp.servers`, Zed `context_servers`, a single server object), a command line (also multi-line and with `KEY=value` prefixes), a URL, or `claude|gemini|codex mcp add …` with its options. Comments and trailing commas are accepted.
+  - Converted for Antigravity: `url`/`httpUrl` → `serverUrl`, VS Code-only fields dropped, `.cmd` shims such as `npx` run through `cmd /c` on Windows, old SSE servers bridged through `mcp-remote` (headers kept), and project servers get `cwd` set to the project.
+  - 10 ready-made servers: Context7, Playwright, Chrome DevTools, GitHub, Filesystem, Memory, Sequential Thinking, Fetch, Brave Search and Firecrawl.
+  - Checks with one-click fixes: empty file, invalid JSON (never overwritten), VS Code format, servers left in the old `~/.gemini/antigravity` file, `.cmd` shims, programs not installed (with install hints), relative paths, `${input:…}` placeholders, empty keys, SSE transport.
+  - **Test** starts a stdio server or calls a remote one (Streamable HTTP, SSE replies, session id), runs `initialize` and `tools/list` (all pages) and shows the tools or the error with the server's own output.
+  - Edit as JSON, rename, turn off/on, delete. Secrets are masked in the list.
+- Skills:
+  - Lists global, project and legacy skill folders (`.agent/skills`, `_agents/skills`, `~/.gemini/antigravity/skills`).
+  - Install a skill folder from a GitHub link; a link to a repo with many skills offers a choice.
+  - Write a new skill in a form.
+  - Checks and fixes: `SKILL.md` one folder too deep, several skills packed in one folder, wrong file name case, missing or unclosed frontmatter, missing description, invalid names, name/folder mismatch, bodies over 500 lines, duplicates, legacy folders. Skills with scripts are marked.
+- Custom agents and subagents:
+  - Create and edit agents in a form: model tier, command policy, main agent/subagent roles, tools as checkboxes, MCP tools, skills, system prompt. Settings the form does not show are kept.
+  - Checks and fixes: unknown tool names with "did you mean" (`run_comand → run_command`), model tiers that do not exist, agents saved outside `.agents/agents`, invalid names, both roles off, missing skills, unknown keys.
+- Project folders are remembered, so project-level `.agents` settings can be managed next to the global ones.
+
+### Security
+- The new write routes require an `X-ARA-Control` header (no cross-site requests), accept only Antigravity's own config locations, write atomically with a `.ara-bak` backup and move deleted skills and agents to `~/.ara/gateway/trash`.
+
+### Tests
+- 28 new tests (623 in total), including a real stdio MCP server, a mocked GitHub install and the dashboard routes.
+
 ## [3.2.0] - 2026-12-05
 
 ### Added
@@ -134,5 +161,7 @@ of the project it grew out of (see NOTICE).
 ### Removed
 - The Electron tray app, auto-updater, and the full replacement of Antigravity's `dist` folder. That replacement caused the black screen (`a.getState is not a function`) on Antigravity 2.36.
 
+[3.3.0]: https://github.com/parham7991/ara-antigravity-gateway/releases/tag/v3.3.0
+[3.2.0]: https://github.com/parham7991/ara-antigravity-gateway/releases/tag/v3.2.0
 [3.1.0]: https://github.com/parham7991/ara-antigravity-gateway/releases/tag/v3.1.0
 [3.0.0]: https://github.com/parham7991/ara-antigravity-gateway/releases/tag/v3.0.0

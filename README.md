@@ -41,6 +41,11 @@ Unlike older mods, ARA **does not replace Antigravity's code**. It changes two s
 - **ssh commands that run on Windows.** Models write remote commands with Linux quoting: `\"` escapes, nested `ssh` hops, heredocs, `&` in URLs. Windows PowerShell breaks all of these. ARA reads the command the way the model meant it and sends the remote part base64-encoded, so it reaches the server byte for byte. Lines with several steps (`&`, `&&`, `||`, `scp … && ssh …`) work too. The model still sees its own command in the chat history. Turn it off with `ARA_SSH_FIX=0`.
 - **Everyday commands that run on Windows.** Models write Linux habits that PowerShell 5.1 rejects. ARA fixes them before they run: `python -c "…"` with quotes runs from a temp file (no more `SyntaxError`), `&&` and `||` keep their meaning and exit codes, `curl` becomes `curl.exe`, `ls -la`, `rm -rf`, `mkdir -p`, `cp -r` and `export` get their PowerShell forms, `> /dev/null` becomes `$null`, and `| head`, `| tail`, `| grep`, `| wc -l` use cmdlets when those tools are not installed. Replaying real sessions, 23 of 27 failed commands now run (the rest called programs that are not installed). Anything unusual is left as written, and the model still sees its own command. Turn it off with `ARA_SHELL_FIX=0`.
 - **Streaming done right.** Tool calls survive streams that end without a finish signal, providers that repeat the tool name in every chunk, Anthropic-style `input_json_delta` events, and parallel tool calls (each result goes back with the id of its call).
+- **MCP servers, skills and subagents without the guesswork.** Open *MCP · Skills · Agents* in the dashboard (`/dashboard/customize`).
+  - **MCP:** paste anything — the JSON from a README (Claude, Cursor, VS Code, Windsurf), `npx -y …`, a URL or `claude mcp add …` — or pick one of 10 ready-made servers. ARA converts it to Antigravity's `mcp_config.json` format, runs `npx`/`uvx` through `cmd /c` on Windows, bridges old SSE servers through `mcp-remote`, sets the working folder for project servers, and can **test** a server for real (starts it, lists its tools). One-click fixes for empty config files, the VS Code `servers` format, the old `~/.gemini/antigravity` location, missing programs and `${input:…}` placeholders. Every server can be edited, turned off or deleted.
+  - **Skills:** install a skill folder straight from a GitHub link, or write one in a form. ARA finds skills in the wrong folder, `SKILL.md` one level too deep, missing descriptions, unclosed frontmatter and bad names, and fixes them.
+  - **Agents:** create and edit custom agents in a form (model, command policy, tools as checkboxes, skills, system prompt). A misspelled tool name can make a subagent hang; ARA catches it (`run_comand → run_command`) and fixes it, along with agent files saved outside `.agents/agents`.
+  - Files are written atomically with a `.ara-bak` backup, deleted skills and agents go to a trash folder, and only Antigravity's own config locations can be changed.
 - **Auto (Smart Router).** A virtual model that looks at each request (images, code, stack traces, tool calls, length) and picks the best model you've configured.
 - **Failover that doesn't stall.** Rate limits, timeouts, 402/413/422, and "prompt is too long" all move to the next suitable model. A 429 with "retry after 300 s" switches models at once instead of freezing the agent. A circuit breaker keeps broken providers out of rotation for a while.
 - **Fast.** Upstream connections are kept alive and reused, so each turn after the first skips DNS and TLS. Transient errors are retried after 0.3 s.
@@ -153,6 +158,9 @@ More detail is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | `~/.ara/gateway/custom_models.json` | Your models (keys encrypted) |
 | `~/.ara/gateway/logs/gateway.log` | Log (rotates at 5 MB) |
 | `…\antigravity\resources\app.asar.ara-orig` | Original archive backup |
+| `~/.gemini/config/mcp_config.json`, `skills/`, `agents/` | Antigravity's global MCP servers, skills and agents (managed on the *MCP · Skills · Agents* page) |
+| `<project>/.agents/` | The same, for one project |
+| `~/.ara/gateway/customize.json`, `trash/` | Remembered project folders; deleted skills and agents |
 
 Environment variables: `ARA_PORT`, `ARA_DATA_DIR`, `ARA_LOG_LEVEL` (`debug`, `info`, `warn`, `error`, `silent`), `ARA_GATEWAY_DISABLED=1` (start Antigravity without the gateway), `ARA_SSH_FIX=0` / `ARA_SHELL_FIX=0` (turn off the Windows command fixes), `AGY_INSTALL_DIR` (custom Antigravity folder), `ARA_NPM_REGISTRY`.
 
@@ -165,6 +173,7 @@ Run **`doctor.bat`** first. It catches almost everything.
 | Agent stays on "Working", or tools fail with "invalid arguments" | Update to the [latest release](https://github.com/parham7991/ara-antigravity-gateway/releases/latest), then send "continue" in the same chat |
 | Commands fail with `unexpected EOF`, `The ampersand (&) character is not allowed`, `is not a valid statement separator`, `A parameter cannot be found` or a Python `SyntaxError` | Update to 3.2.0 or newer; these commands are fixed automatically. If you use RTK, add `ssh` and `scp` to `exclude_commands` in `%APPDATA%\rtk\config.toml` |
 | Replies are slow | `logs` shows the upstream model and timings for each reply; free models behind routers are often the slow part |
+| An MCP server, skill or subagent does not show up, or a subagent hangs | Open *MCP · Skills · Agents* in the dashboard, add your project folder and press **Fix** on each red line. Then refresh MCP servers in Antigravity or start a new chat |
 | Models disappeared after an Antigravity update | Run `install.bat` again, or install with `--auto-repair` |
 | `EPERM` / `EBUSY` during install | Close Antigravity, including the tray icon. Antivirus may be scanning the folder; wait a moment and retry |
 | `Port 50999 is used by …` | Close that program or use `install.bat --port 51000` |

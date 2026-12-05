@@ -15,7 +15,7 @@ export interface PageProvider {
   needsKey: boolean;
 }
 
-const LOGO_SVG =
+export const LOGO_SVG =
   '<svg viewBox="0 0 128 128" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">' +
   '<stop offset="0" stop-color="#2dd4bf"/><stop offset="1" stop-color="#0891b2"/></linearGradient></defs>' +
   '<rect x="4" y="4" width="120" height="120" rx="30" fill="#0b1517"/>' +
@@ -23,11 +23,11 @@ const LOGO_SVG =
   '<path d="M34 92 L60 32 L68 32 L94 92 L82 92 L64 49 L46 92 Z" fill="url(#lg)"/>' +
   '<rect x="50" y="70" width="28" height="9" rx="3" fill="#5eead4"/><circle cx="98" cy="34" r="6" fill="#5eead4"/></svg>';
 
-const FAVICON =
+export const FAVICON =
   "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='30' fill='%230b1517'/%3E" +
   "%3Cpath d='M34 92 L60 32 L68 32 L94 92 L82 92 L64 49 L46 92 Z' fill='%232dd4bf'/%3E%3Crect x='50' y='70' width='28' height='9' rx='3' fill='%235eead4'/%3E%3C/svg%3E";
 
-const CSS = `
+export const CSS = `
 :root{
   color-scheme:dark;
   --bg:#060a0c; --bg2:#0a1114;
@@ -273,12 +273,12 @@ body.dr .drawer{transform:none}
 kbd{font:11px var(--mono);padding:1px 6px;border-radius:5px;border:1px solid var(--line2);background:var(--panel2);color:var(--dim)}
 
 @media (max-width:1100px){.grid{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}}
-@media (max-width:640px){.wrap,.top-in{padding-left:16px;padding-right:16px}.top-in{gap:10px}.brand small{display:none}.brand b{white-space:nowrap}#addBtn{width:36px;padding:0}#addBtn span{display:none}.toolbar .search{flex-basis:100%}.hide-sm{display:none!important}.frow{grid-template-columns:1fr}
+@media (max-width:640px){#custLink span{display:none}.wrap,.top-in{padding-left:16px;padding-right:16px}.top-in{gap:10px}.brand small{display:none}.brand b{white-space:nowrap}#addBtn{width:36px;padding:0}#addBtn span{display:none}.toolbar .search{flex-basis:100%}.hide-sm{display:none!important}.frow{grid-template-columns:1fr}
   .card{grid-template-columns:auto minmax(0,1fr)}.acts{grid-column:1/3;justify-content:flex-end}.provs{grid-template-columns:repeat(3,1fr)}.hero{flex-direction:column;align-items:flex-start}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 `;
 
-const ICON: Record<string, string> = {
+export const ICON: Record<string, string> = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
   bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
@@ -324,6 +324,7 @@ export function renderDashboardPage(providers: PageProvider[], version: string):
     <div class="brand">${LOGO_SVG}<div><b>ARA Gateway</b><small>by ARA TM · v${version}</small></div></div>
     <div class="grow"></div>
     <span class="pill hide-sm" id="health"><span class="dot"></span><span id="healthText">…</span></span>
+    <a class="btn sm ghost" href="/dashboard/customize" id="custLink">${icon('link')}<span data-i18n="navCustom">MCP · Skills · Agents</span></a>
     <div class="seg" role="group" aria-label="Language"><button data-lang="en">EN</button><button data-lang="fa">فا</button></div>
     <button id="addBtn" class="btn primary">${icon('plus')}<span data-i18n="addModel">Add model</span></button>
   </div>
@@ -463,7 +464,7 @@ const CLIENT_JS = String.raw`
   // ── i18n ──
   var T = {
     en: {
-      addModel: 'Add model', heroTitle: 'Your models, <span>inside Antigravity</span>',
+      navCustom: 'MCP · Skills · Agents', addModel: 'Add model', heroTitle: 'Your models, <span>inside Antigravity</span>',
       heroSub: "Add a provider, test it, and pick it in Antigravity's model menu. Changes apply instantly — no restart.",
       stModels: 'Models', stRequests: 'Requests', stRecent: 'recent', stSuccess: 'Success rate', stLatency: 'Avg. latency',
       models: 'Models', modelsSub: "Everything here shows up in Antigravity's model picker. Disabled models stay saved but hidden.",
@@ -502,7 +503,7 @@ const CLIENT_JS = String.raw`
       localFound: 'Found on this PC — click a model:', picked: 'Model filled in — test it, then save'
     },
     fa: {
-      addModel: 'افزودن مدل', heroTitle: 'مدل‌های خودتان، <span>داخل Antigravity</span>',
+      navCustom: 'MCP · مهارت · ایجنت', addModel: 'افزودن مدل', heroTitle: 'مدل‌های خودتان، <span>داخل Antigravity</span>',
       heroSub: 'سرویس‌دهنده را اضافه کنید، تست کنید و از منوی مدل Antigravity انتخابش کنید. تغییرات فوراً اعمال می‌شوند و نیازی به ری‌استارت نیست.',
       stModels: 'مدل‌ها', stRequests: 'درخواست‌ها', stRecent: 'اخیر', stSuccess: 'نرخ موفقیت', stLatency: 'میانگین تأخیر',
       models: 'مدل‌ها', modelsSub: 'همهٔ مدل‌های این لیست در منوی مدل Antigravity دیده می‌شوند. مدل‌های غیرفعال ذخیره می‌مانند ولی نمایش داده نمی‌شوند.',

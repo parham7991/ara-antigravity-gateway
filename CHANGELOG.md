@@ -3,6 +3,20 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [3.5.0] - 2026-12-05
+
+### Added
+- **Phone control over Telegram** (`/dashboard/phone`, Antigravity hooks):
+  - "Done" / "stopped: error" message with the chat's last answer when a chat finishes. User-cancelled chats never notify.
+  - Away mode (`/away`, `/back`, or the dashboard switch): the Stop hook waits for the owner's reply and returns it to the agent as its next instruction (`decision: continue`); a "Done for now" button lets it stop; the wait time is configurable (1–240 min).
+  - Optional command approval in away mode: `run_command` asks Allow / Deny with inline buttons (`auto_approve` / `deny`), a text reply denies with the note, a timeout denies, `/back` hands the decision back to the IDE.
+  - Owner-only chat, pairing by `/start` while *Connect my Telegram* is on (5 minutes), `/status`, `/usage`, `/help`. The bot token is stored encrypted.
+  - SOCKS5 / HTTP CONNECT proxy (with login) and a custom Bot API address for networks that block Telegram. A bot already read by another program (409) is detected and left alone.
+  - One-click install into `~/.gemini/config/hooks.json` as entry `ara-tm` (other hooks untouched, `.ara-bak` backup); the bridge is kept in step with the gateway port and settings at start-up and answers safely at once when the gateway is not running (`PreToolUse` → allow, others → `{}`).
+- **Chat memory**: every finished chat is backed up to `~/.ara/gateway/chats/<id>/` (`transcript.jsonl`, `chat.md`, `summary.md`), listed and downloadable on the dashboard. New chats get a short note about the last two chats of the same project through the SessionStart hook (switchable).
+- **Token usage** per chat, model and day (`/api/usage`, dashboard panel, `usage.json`): provider numbers from OpenAI `usage`, Anthropic `message_start`/`message_delta` and Google `usageMetadata`, including streams; size-based estimates marked when a provider reports nothing.
+- **Slim history** (default ON, dashboard switch): in chats over ~24k tokens, tool results older than the newest 8 and longer than 1,500 characters are shortened to their first 400 characters plus a note. Text, tool calls and the first message are never changed; the trimmed zone moves in steps of 4 so prompt caches stay valid; skipped when it saves under 1,000 tokens. Live test: ~43.5k → ~17.5k tokens with a correct answer.
+
 ## [3.4.1] - 2026-12-05
 
 ### Fixed

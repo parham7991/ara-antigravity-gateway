@@ -109,9 +109,14 @@ import {
 // Model Dashboard: browser UI + REST API over custom_models.json (served at /dashboard)
 import * as dashboard from './dashboard';
 import { handleCustomizeRoute } from './customize/routes';
+import { slimBody } from './slim';
+import { handlePhoneRoute, syncPhoneHooks } from './phone/routes';
+import { restartPhone, stopPhone } from './phone/hub';
+import { renderPhonePage } from './phonePage';
+import { recordUsage, usageIn, estimateTokens as estimateTokensFromChars, usageSnapshot, resetUsage, chatTitle, flushUsage, type SeenUsage } from './usage';
 import { listAgents } from './customize/subagents';
 import { teamOptions, setKnownAgentsProvider } from './translators/utils';
-import { acquireLane, newStreamKey, scopedKey, teamBegin, teamNoteToolCalls, teamSnapshot } from './team';
+import { acquireLane, conversationKey, firstUserText, newStreamKey, scopedKey, teamBegin, teamNoteToolCalls, teamSnapshot } from './team';
 import { renderCustomizePage } from './customizePage';
 import { smartHealth, shouldSwitch, shouldSwitchBody, isContextOverflow } from './smartHealth';
 
@@ -226,6 +231,12 @@ export interface RouterSettings {
    * the gateway; ON rewrites them to "inherit". Default: ON.
    */
   teamSameModel: boolean;
+  /**
+   * Slim history: in long chats, shorten old, big tool outputs (the newest
+   * ones stay whole) before sending. Cuts the tokens every turn re-sends.
+   * Default: ON.
+   */
+  slimHistory: boolean;
 }
 
 /** Reads router_settings.json; notes default OFF, everything else ON. */
@@ -238,12 +249,13 @@ export function loadRouterSettings(): RouterSettings {
       switchNotice: raw.switchNotice === true,
       parallelLimit: clampParallel(raw.parallelLimit),
       teamSameModel: raw.teamSameModel !== false,
+      slimHistory: raw.slimHistory !== false,
     };
     teamOptions.sameModel = settings.teamSameModel;
     return settings;
   } catch {
     teamOptions.sameModel = true;
-    return { autoRouter: true, araMode: true, switchNotice: false, parallelLimit: 0, teamSameModel: true };
+    return { autoRouter: true, araMode: true, switchNotice: false, parallelLimit: 0, teamSameModel: true, slimHistory: true };
   }
 }
 
@@ -1072,11 +1084,47 @@ export function handleCustomModelRequest(
   const REQUEST_TIMEOUT_MS = model.timeout || 120_000;
   const startMs = Date.now();
 
+  // Token usage of this attempt: the provider's own numbers when it reports
+  // them, otherwise an estimate from the request and answer size.
+  const seenUsage: SeenUsage = { input: 0, output: 0 };
+  let outChars = 0;
+  let sentChars = 0;
+  let slimSaved = 0;
+  const noteUsage = (u: SeenUsage | null): void => {
+    if (!u) return;
+    seenUsage.input = Math.max(seenUsage.input, u.input);
+    seenUsage.output = Math.max(seenUsage.output, u.output);
+  };
+  const countOut = (cand: unknown): void => {
+    const parts = (cand as { content?: { parts?: { text?: unknown; functionCall?: unknown }[] } } | null)?.content?.parts;
+    if (!Array.isArray(parts)) return;
+    for (const p of parts) {
+      if (typeof p?.text === 'string') outChars += p.text.length;
+      if (p?.functionCall) outChars += JSON.stringify(p.functionCall).length;
+    }
+  };
+  const saveUsage = (): void => {
+    try {
+      recordUsage({
+        conv: conversationKey(geminiBody),
+        title: chatTitle(firstUserText(geminiBody)),
+        model: model.displayName,
+        input: seenUsage.input || estimateTokensFromChars(sentChars),
+        output: seenUsage.output || estimateTokensFromChars(outChars),
+        saved: slimSaved,
+        estimated: !seenUsage.input,
+      });
+    } catch (e) {
+      log.debug('[Usage] record failed:', (e as Error).message);
+    }
+  };
+
   /**
    * Routing Activity: one entry per request that reaches the client - which
    * model the IDE picked, every switch before the answer, and who answered.
    */
   const recordFrom = (ok: boolean, attemptList?: AttemptRecord[]): void => {
+    if (ok) saveUsage();
     const ctx = routingContexts.get(res);
     recordRouting({
       ts: Date.now(),
@@ -1275,7 +1323,21 @@ export function handleCustomModelRequest(
       ? 'openai'
       : model.provider;
 
-  const payload = registry.translateRequest(provider, geminiBody, model.externalModelName);
+  // Slim history: long chats re-send every old tool output each turn.
+  // Shorten the old, big ones (the newest stay whole) before translating.
+  let sendBody = geminiBody;
+  if (loadRouterSettings().slimHistory) {
+    const slim = slimBody(geminiBody);
+    if (slim.stats) {
+      sendBody = slim.body;
+      slimSaved = slim.stats.savedTokens;
+      log.info(
+        `[Slim] ${model.displayName}: shortened ${slim.stats.trimmed} old tool outputs, ` +
+          `~${slim.stats.tokensBefore} -> ~${slim.stats.tokensAfter} tokens`,
+      );
+    }
+  }
+  const payload = registry.translateRequest(provider, sendBody, model.externalModelName);
   const headers = registry.getProviderHeaders(provider, model.apiKey);
 
   // Google picks streaming by endpoint (:streamGenerateContent); a body
@@ -1401,6 +1463,7 @@ export function handleCustomModelRequest(
       const emitChunk = (mapped: Record<string, unknown>): void => {
         if (!beginStream()) return;
         noteToolCalls(geminiBody, mapped);
+        countOut(mapped);
         if (!firstContentAt) firstContentAt = Date.now();
         // Gateway mode: the framer turns mapped Gemini chunks into Anthropic
         // SSE frames (message_start / content_block_* / message_delta).
@@ -1451,6 +1514,7 @@ export function handleCustomModelRequest(
             if (dataStr === '[DONE]') continue;
             try {
               const parsed = JSON.parse(dataStr);
+              noteUsage(usageIn(parsed));
               if (
                 !upstreamModel &&
                 parsed &&
@@ -1640,6 +1704,8 @@ export function handleCustomModelRequest(
           const mapped = registry.translateResponse(providerForResponse, parsed, model.name);
           const firstCand = (mapped as { candidates?: Record<string, unknown>[] } | null)?.candidates?.[0];
           if (firstCand) noteToolCalls(geminiBody, firstCand);
+          noteUsage(usageIn(parsed));
+          countOut(firstCand);
 
           // A 200 that maps to no content is a dead completion ("Worked for 1s"
           // then "Agent execution terminated" in the IDE). Rotate while nothing
@@ -1809,7 +1875,9 @@ export function handleCustomModelRequest(
     }
   });
 
-  request.write(JSON.stringify(payload));
+  const payloadText = JSON.stringify(payload);
+  sentChars = payloadText.length;
+  request.write(payloadText);
   request.end();
 }
 
@@ -2127,7 +2195,9 @@ function handleDashboardRoute(
     url !== '/api/router/status' &&
     url !== '/api/router/toggle' &&
     url !== '/api/routing/recent' &&
-    url !== '/api/team'
+    url !== '/api/team' &&
+    url !== '/api/usage' &&
+    url !== '/api/usage/reset'
   ) {
     return false;
   }
@@ -2172,6 +2242,7 @@ function handleDashboardRoute(
         switchNotice: s.switchNotice,
         parallelLimit: s.parallelLimit,
         teamSameModel: s.teamSameModel,
+        slimHistory: s.slimHistory,
         ara: lastAraStats(),
       });
       return true;
@@ -2185,22 +2256,39 @@ function handleDashboardRoute(
       const switchNotice = parsed.switchNotice === undefined ? cur.switchNotice : parsed.switchNotice !== false;
       const parallelLimit = parsed.parallelLimit === undefined ? cur.parallelLimit : clampParallel(parsed.parallelLimit);
       const teamSameModel = parsed.teamSameModel === undefined ? cur.teamSameModel : parsed.teamSameModel !== false;
-      if (!saveRouterSettings({ autoRouter: enabled, araMode, switchNotice, parallelLimit, teamSameModel })) {
+      const slimHistory = parsed.slimHistory === undefined ? cur.slimHistory : parsed.slimHistory !== false;
+      if (!saveRouterSettings({ autoRouter: enabled, araMode, switchNotice, parallelLimit, teamSameModel, slimHistory })) {
         json(500, { error: 'Could not write router_settings.json (see proxy log).' });
         return true;
       }
       teamOptions.sameModel = teamSameModel;
       log.info(
         `[Router] Auto Rotation ${enabled ? 'ON' : 'OFF'}, ARA Mode ${araMode ? 'ON' : 'OFF'}, switch notice ${switchNotice ? 'ON' : 'OFF'}, ` +
-          `parallel limit ${parallelLimit || 'none'}, sub-agents on same model ${teamSameModel ? 'ON' : 'OFF'} via dashboard`,
+          `parallel limit ${parallelLimit || 'none'}, sub-agents on same model ${teamSameModel ? 'ON' : 'OFF'}, ` +
+          `slim history ${slimHistory ? 'ON' : 'OFF'} via dashboard`,
       );
-      json(200, { autoRouter: enabled, araMode, switchNotice, parallelLimit, teamSameModel });
+      json(200, { autoRouter: enabled, araMode, switchNotice, parallelLimit, teamSameModel, slimHistory });
       return true;
     }
 
     // Team work: agent conversations working now + per-model lanes.
     if (req.method === 'GET' && url === '/api/team') {
       json(200, { ...teamSnapshot(), parallelLimit: loadRouterSettings().parallelLimit });
+      return true;
+    }
+
+    // Token usage per chat / model / day.
+    if (req.method === 'GET' && url === '/api/usage') {
+      json(200, usageSnapshot(30));
+      return true;
+    }
+    if (req.method === 'POST' && url === '/api/usage/reset') {
+      if (req.headers['x-ara-control'] !== '1') {
+        json(403, { error: 'Missing X-ARA-Control header.' });
+        return true;
+      }
+      resetUsage();
+      json(200, { ok: true });
       return true;
     }
 
@@ -2454,6 +2542,12 @@ function handleRequest(req: http.IncomingMessage, res: http.ServerResponse): voi
       return;
     }
     if (handleCustomizeRoute(req, res, bodyStr)) return;
+    if (handlePhoneRoute(req, res, bodyStr, proxyPort)) return;
+    if (req.method === 'GET' && req.url!.split('?')[0] === '/dashboard/phone') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(renderPhonePage(appVersion()));
+      return;
+    }
     if (handleDashboardRoute(req, res, bodyStr)) return;
 
     // 0b. Unified Gateway: Anthropic-compatible API for Claude Code & any
@@ -3093,6 +3187,10 @@ export function startProxy(): Promise<number> {
       server!.listen(port, '127.0.0.1', () => {
         proxyPort = (server!.address() as import('net').AddressInfo).port;
         log.info(`[Proxy] Server listening on http://127.0.0.1:${proxyPort}`);
+        // Phone control + chat memory: keep the hook bridge on this port and
+        // start reading Telegram when a bot is set up.
+        syncPhoneHooks(proxyPort);
+        restartPhone();
         resolve(proxyPort);
       });
     }
@@ -3117,6 +3215,9 @@ export function stopProxy(): Promise<void> {
   return new Promise((resolve) => {
     // Stop cleanup interval to prevent orphaned timers
     stopCleanupInterval();
+    // Answer waiting hook calls first: server.close() waits for open requests.
+    stopPhone();
+    flushUsage();
 
     if (server) {
       server.close(() => {

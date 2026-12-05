@@ -50,6 +50,16 @@ Unlike older mods, ARA **does not replace Antigravity's code**. It changes two s
   - Optional **parallel limit per model**: extra requests wait for a free lane instead of flooding a provider into 429s.
   - **Team work** panel on the dashboard: which agents are working now, who handed out work, requests and tool calls per agent.
   - **Team kit** (one click on *MCP · Skills · Agents*): a `team-lead` main agent, `worker` and `reviewer` sub-agents and the `parallel-team` skill — plan by file ownership, launch workers together, do not poll, merge and verify.
+- **Your agent on your phone (Telegram).** Open *Phone · Memory · Tokens* in the dashboard (`/dashboard/phone`), paste a bot token from @BotFather, press *Connect my Telegram* and send `/start`, then *Install in Antigravity*.
+  - A message when a chat finishes (with its last answer) or stops with an error.
+  - **Away mode** (`/away`, `/back` in Telegram or a switch on the page): a finished chat waits for your reply, and your reply becomes its next task — keep a long job going from your phone. "Done for now" lets it stop. Nothing ever waits while away mode is off.
+  - Optional: in away mode, terminal commands ask for **Allow / Deny** on the phone; a text reply denies with your note, no answer in time means the command is not run.
+  - Owner-only: messages from any other chat are ignored. `/status` shows what is waiting, `/usage` today's tokens.
+  - Works where Telegram is blocked: a `socks5://` or `http://` proxy (v2rayN, Clash, `ssh -D`) or another Bot API address.
+  - Built on Antigravity's own hooks (`~/.gemini/config/hooks.json`, entry `ara-tm`). Other hooks are left alone, and when the gateway is off the bridge answers at once, so the agent is never blocked.
+- **Chat memory.** Every finished chat is copied to `~/.ara/gateway/chats/<id>/` with the full log, a readable `chat.md` and a short `summary.md` (asks, changed files, last commands, last answer) — download them from the dashboard. A new chat in the same folder is told what the last two chats there did, so it does not start from zero. No model calls: instant and free.
+- **Token usage per chat, model and day.** Real numbers from the provider when it sends them, estimates (marked ~) when it does not.
+- **Slim history.** Long agent chats re-send every old file read and command log on each turn. ARA keeps the newest 8 tool results whole and shortens older big ones to their first lines plus a note ("run the tool again if you need it") — the method that cut agent costs by about half with no loss in JetBrains' study *The Complexity Trap* (NeurIPS DL4Code 2025), like Anthropic's tool-result clearing. The trimmed zone grows in steps so provider prompt caches keep working. In a live test a 43k-token chat went out as 17k tokens and the model still answered correctly. Switch on the dashboard.
 - **MCP servers, skills and subagents without the guesswork.** Open *MCP · Skills · Agents* in the dashboard (`/dashboard/customize`).
   - **MCP:** paste anything — the JSON from a README (Claude, Cursor, VS Code, Windsurf), `npx -y …`, a URL or `claude mcp add …` — or pick one of 10 ready-made servers. ARA converts it to Antigravity's `mcp_config.json` format, runs `npx`/`uvx` through `cmd /c` on Windows, bridges old SSE servers through `mcp-remote`, sets the working folder for project servers, and can **test** a server for real (starts it, lists its tools). One-click fixes for empty config files, the VS Code `servers` format, the old `~/.gemini/antigravity` location, missing programs and `${input:…}` placeholders. Every server can be edited, turned off or deleted.
   - **Skills:** install a skill folder straight from a GitHub link, or write one in a form. ARA finds skills in the wrong folder, `SKILL.md` one level too deep, missing descriptions, unclosed frontmatter and bad names, and fixes them.
@@ -170,6 +180,9 @@ More detail is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | `~/.gemini/config/mcp_config.json`, `skills/`, `agents/` | Antigravity's global MCP servers, skills and agents (managed on the *MCP · Skills · Agents* page) |
 | `<project>/.agents/` | The same, for one project |
 | `~/.ara/gateway/customize.json`, `trash/` | Remembered project folders; deleted skills and agents |
+| `~/.ara/gateway/chats/<id>/` | Chat backups: `transcript.jsonl`, `chat.md`, `summary.md` |
+| `~/.ara/gateway/phone.json`, `usage.json` | Telegram settings (token encrypted); token counts |
+| `~/.gemini/config/hooks.json` (entry `ara-tm`), `~/.gemini/config/ara/` | Hook bridge for phone control and chat memory |
 
 Environment variables: `ARA_PORT`, `ARA_DATA_DIR`, `ARA_LOG_LEVEL` (`debug`, `info`, `warn`, `error`, `silent`), `ARA_GATEWAY_DISABLED=1` (start Antigravity without the gateway), `ARA_SSH_FIX=0` / `ARA_SHELL_FIX=0` (turn off the Windows command fixes), `AGY_INSTALL_DIR` (custom Antigravity folder), `ARA_NPM_REGISTRY`.
 

@@ -84,7 +84,7 @@ export function renderCustomizePage(version: string): string {
   <div class="top-in">
     <div class="brand">${LOGO_SVG}<div><b>ARA Gateway</b><small>by ARA TM · v${version}</small></div></div>
     <div class="grow"></div>
-    <nav class="nav"><a href="/dashboard" data-i18n="navModels">Models</a><a href="/dashboard/customize" class="on" data-i18n="navCustom">MCP · Skills · Agents</a></nav>
+    <nav class="nav"><a href="/dashboard" data-i18n="navModels">Models</a><a href="/dashboard/customize" class="on" data-i18n="navCustom">MCP · Skills · Agents</a><a href="/dashboard/phone" data-i18n="navPhone">Phone · Memory · Tokens</a></nav>
     <div class="seg" role="group" aria-label="Language"><button data-lang="en">EN</button><button data-lang="fa">فا</button></div>
   </div>
 </header>
@@ -184,7 +184,7 @@ const CLIENT_JS = String.raw`
 
   var T = {
     en: {
-      navModels: 'Models', navCustom: 'MCP · Skills · Agents', heroTitle: 'Tools for <span>your agent</span>',
+      navModels: 'Models', navCustom: 'MCP · Skills · Agents', navPhone: 'Phone · Memory · Tokens', heroTitle: 'Tools for <span>your agent</span>',
       heroSub: 'Add MCP servers, skills and subagents without hunting for folders or fixing JSON by hand. ARA checks everything and fixes common mistakes.',
       projects: 'Project folders', projectsSub: 'Add the folders you open in Antigravity to manage their own MCP servers, skills and agents (.agents folder). Global items work in every project.',
       add: 'Add', tabMcp: 'MCP servers', tabSkills: 'Skills', tabAgents: 'Agents', mcpAdd: 'Add an MCP server',
@@ -210,7 +210,7 @@ const CLIENT_JS = String.raw`
       tkAll: 'Installed: {0}', tkMissing: 'Missing: {0}', tkNone: 'Not installed here yet', tkDone: 'Team kit: created {0}', tkSkipped: 'already there: {0}'
     },
     fa: {
-      navModels: 'مدل‌ها', navCustom: 'MCP · مهارت · ایجنت', heroTitle: 'ابزارهای <span>ایجنت شما</span>',
+      navModels: 'مدل‌ها', navCustom: 'MCP · مهارت · ایجنت', navPhone: 'گوشی · حافظه · توکن', heroTitle: 'ابزارهای <span>ایجنت شما</span>',
       heroSub: 'سرور MCP، مهارت (Skill) و ساب‌ایجنت را بدون گشتن دنبال پوشه و ویرایش دستی JSON اضافه کنید. ARA همه‌چیز را چک می‌کند و اشتباه‌های رایج را خودش درست می‌کند.',
       projects: 'پوشه‌های پروژه', projectsSub: 'پوشه‌هایی که در Antigravity باز می‌کنید را اضافه کنید تا MCP، مهارت و ایجنت مخصوص همان پروژه (پوشه .agents) را مدیریت کنید. موارد «سراسری» در همه پروژه‌ها کار می‌کنند.',
       add: 'افزودن', tabMcp: 'سرورهای MCP', tabSkills: 'مهارت‌ها', tabAgents: 'ایجنت‌ها', mcpAdd: 'افزودن سرور MCP',

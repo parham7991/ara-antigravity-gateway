@@ -343,6 +343,7 @@ export function renderDashboardPage(providers: PageProvider[], version: string):
     <div class="grow"></div>
     <span class="pill hide-sm" id="health"><span class="dot"></span><span id="healthText">…</span></span>
     <a class="btn sm ghost" href="/dashboard/customize" id="custLink">${icon('link')}<span data-i18n="navCustom">MCP · Skills · Agents</span></a>
+    <a class="btn sm ghost" href="/dashboard/phone" id="phoneLink">${icon('bolt')}<span data-i18n="navPhone">Phone · Memory · Tokens</span></a>
     <div class="seg" role="group" aria-label="Language"><button data-lang="en">EN</button><button data-lang="fa">فا</button></div>
     <button id="addBtn" class="btn primary">${icon('plus')}<span data-i18n="addModel">Add model</span></button>
   </div>
@@ -402,6 +403,10 @@ export function renderDashboardPage(providers: PageProvider[], version: string):
         </div>
         <div class="opt">
           <div class="ot"><label class="check"><input type="checkbox" id="noticeToggle"><span data-i18n="notice">Show a short "routed to …" note inside answers</span></label></div>
+        </div>
+        <div class="opt">
+          <div class="ot"><label class="check"><input type="checkbox" id="slimToggle" checked><span data-i18n="slim">Slim history: shorten old tool outputs in long chats</span></label>
+            <p data-i18n="slimSub">Long chats re-send every old file read and command log on each turn. ARA keeps the newest ones whole and shortens older big ones - often half the tokens.</p></div>
         </div>
       </section>
 
@@ -504,6 +509,8 @@ const CLIENT_JS = String.raw`
       router: 'Router', smartRouter: 'Smart router & failover', smartRouterSub: 'Failed requests move to the next good model, and "Auto (Smart Router)" picks the best model for each request.',
       araMode: 'ARA Mode · context compaction', araModeSub: "When a chat outgrows a model's window, a judge model drops old tool output that's no longer needed. What stays is kept word for word.",
       notice: 'Show a short "routed to …" note inside answers',
+      slim: 'Slim history: shorten old tool outputs in long chats', slimSub: 'Long chats re-send every old file read and command log on each turn. ARA keeps the newest ones whole and shortens older big ones - often half the tokens.',
+      slimOn: 'Slim history: ON', slimOff: 'Slim history: OFF', navPhone: 'Phone · Memory · Tokens',
       unified: 'Unified API key', unifiedSub: 'Use all your models from Claude Code or any Anthropic-compatible tool. Claude model names route to your best model automatically.',
       baseUrl: 'Base URL', apiKey: 'API key', setup: 'Setup (new terminal, then run claude)', copySetup: 'Copy setup', regen: 'Regenerate key',
       keyHint: 'Anyone with this key can use your models. Regenerate it if it leaks.', show: 'Show', hide: 'Hide',
@@ -549,6 +556,8 @@ const CLIENT_JS = String.raw`
       router: 'روتر', smartRouter: 'روتر هوشمند و جابه‌جایی خودکار', smartRouterSub: 'درخواست‌های ناموفق به مدل سالم بعدی می‌روند و «Auto (Smart Router)» برای هر درخواست بهترین مدل را انتخاب می‌کند.',
       araMode: 'ARA Mode · فشرده‌سازی کانتکست', araModeSub: 'وقتی گفتگو از ظرفیت مدل بیشتر شود، یک مدل داور خروجی‌های قدیمی و غیرضروری ابزارها را حذف می‌کند. هر چیزی که می‌ماند عیناً حفظ می‌شود.',
       notice: 'نمایش یادداشت کوتاه «مسیریابی به …» داخل پاسخ‌ها',
+      slim: 'تاریخچه سبک: خروجی ابزارهای قدیمی را در چت‌های طولانی کوتاه کن', slimSub: 'چت‌های طولانی در هر نوبت همه فایل‌خوانی‌ها و لاگ‌های قدیمی را دوباره می‌فرستند. ARA جدیدترین‌ها را کامل نگه می‌دارد و قدیمی‌های بزرگ را کوتاه می‌کند - معمولاً نصف توکن.',
+      slimOn: 'تاریخچه سبک: روشن', slimOff: 'تاریخچه سبک: خاموش', navPhone: 'گوشی · حافظه · توکن',
       unified: 'کلید API واحد', unifiedSub: 'از همهٔ مدل‌هایتان در Claude Code یا هر ابزار سازگار با Anthropic استفاده کنید. نام مدل‌های Claude خودکار به بهترین مدل شما هدایت می‌شوند.',
       baseUrl: 'آدرس پایه', apiKey: 'کلید API', setup: 'راه‌اندازی (در ترمینال جدید، بعد claude را اجرا کنید)', copySetup: 'کپی دستورها', regen: 'ساخت کلید جدید',
       keyHint: 'هر کسی این کلید را داشته باشد می‌تواند از مدل‌های شما استفاده کند. اگر لو رفت، کلید جدید بسازید.', show: 'نمایش', hide: 'پنهان',
@@ -827,7 +836,7 @@ const CLIENT_JS = String.raw`
   loadRouting();
 
   // ── router switches ──
-  var autoToggle = $('autoToggle'), autoState = $('autoState'), araToggle = $('araToggle'), araState = $('araState'), araStats = $('araStats'), noticeToggle = $('noticeToggle');
+  var autoToggle = $('autoToggle'), autoState = $('autoState'), araToggle = $('araToggle'), araState = $('araState'), araStats = $('araStats'), noticeToggle = $('noticeToggle'), slimToggle = $('slimToggle');
   function fmtK(n) { return n >= 1000 ? Math.round(n / 1000) + 'k' : String(n); }
   function renderAraStats(s) {
     if (!s) { araStats.style.display = 'none'; return; }
@@ -841,7 +850,7 @@ const CLIENT_JS = String.raw`
   function renderAraState(on) { araToggle.checked = on; araState.textContent = on ? 'ON' : 'OFF'; araState.className = 'state ' + (on ? 'on' : 'off'); }
   function loadAutoState() {
     fetchJSON('/api/router/status', {}, 5).then(function (s) {
-      renderAutoState(!!s.autoRouter); renderAraState(!!s.araMode); renderAraStats(s.ara || null); noticeToggle.checked = !!s.switchNotice;
+      renderAutoState(!!s.autoRouter); renderAraState(!!s.araMode); renderAraStats(s.ara || null); noticeToggle.checked = !!s.switchNotice; slimToggle.checked = s.slimHistory !== false;
     }).catch(function () {
       autoState.className = 'state unknown'; autoState.textContent = '?'; araState.className = 'state unknown'; araState.textContent = '?';
     });
@@ -863,6 +872,7 @@ const CLIENT_JS = String.raw`
   bindToggle(autoToggle, 'enabled', 'routerOn', 'routerOff', renderAutoState);
   bindToggle(araToggle, 'araMode', 'araOn', 'araOff', renderAraState);
   bindToggle(noticeToggle, 'switchNotice', 'noticeOn', 'noticeOff', function (on) { noticeToggle.checked = on; });
+  bindToggle(slimToggle, 'slimHistory', 'slimOn', 'slimOff', function (on) { slimToggle.checked = on; });
   loadAutoState();
 
   // ── team work ──

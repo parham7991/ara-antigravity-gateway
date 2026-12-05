@@ -153,6 +153,14 @@ export function inspectAgent(p: AgentPlace, allNames?: Map<string, number>): Age
   const mainAgent = d.mainAgent !== false;
   const subagent = d.subagent !== false;
   if (!mainAgent && !subagent) issues.push({ level: 'error', code: 'unusable', message: 'Both mainAgent and subagent are false, so the agent can never run.' });
+  // A main agent with a fixed tool list but no way to start helpers cannot
+  // split work between parallel sub-agents.
+  if (mainAgent && tools.length > 0 && !tools.includes('invoke_subagent') && !tools.includes('swarm')) {
+    issues.push({ level: 'info', code: 'no-team-tools', message: 'This agent cannot start sub-agents: add invoke_subagent (and swarm) to its tools to let it split work in parallel.', fix: 'add-team-tools' });
+  }
+  if (subagent && !mainAgent && (tools.includes('invoke_subagent') || tools.includes('swarm'))) {
+    issues.push({ level: 'info', code: 'nested-team', message: 'This subagent can start its own sub-agents. Nested teams multiply requests and rate limits; remove invoke_subagent/swarm unless you need it.' });
+  }
   const skills = asList(d.skills);
   for (const s of skills) {
     const rel = s.replace(/^\.?\/?/, '');
@@ -250,6 +258,20 @@ export function fixAgent(file: string, fix: string): string {
       d.tools = out;
     });
     return changes.length ? `Tools fixed: ${changes.join(', ')}.` : 'Tools cleaned up.';
+  }
+  if (fix === 'add-team-tools') {
+    const added: string[] = [];
+    rewrite(file, (d) => {
+      const list = asList(d.tools);
+      for (const t of ['invoke_subagent', 'send_message', 'manage_subagents']) {
+        if (!list.includes(t)) {
+          list.push(t);
+          added.push(t);
+        }
+      }
+      d.tools = list;
+    });
+    return added.length ? `Added: ${added.join(', ')}.` : 'Team tools were already there.';
   }
   if (fix === 'model-inherit') {
     rewrite(file, (d) => {

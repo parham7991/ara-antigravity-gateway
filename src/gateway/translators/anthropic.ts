@@ -2,6 +2,7 @@
  * Anthropic provider translator.
  * Handles Gemini ↔ Anthropic request/response mapping and streaming SSE events.
  */
+import log from '../../platform/log';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -84,7 +85,7 @@ interface GeminiRequestBody {
   };
 }
 
-interface AnthropicContentBlock {
+export interface AnthropicContentBlock {
   type: 'text' | 'tool_use' | 'tool_result' | 'thinking';
   text?: string;
   thinking?: string;
@@ -95,9 +96,9 @@ interface AnthropicContentBlock {
   content?: string | AnthropicContentBlock[];
 }
 
-type AnthropicMessageRole = 'user' | 'assistant';
+export type AnthropicMessageRole = 'user' | 'assistant';
 
-interface AnthropicMessage {
+export interface AnthropicMessage {
   role: AnthropicMessageRole;
   content: string | AnthropicContentBlock[];
 }
@@ -177,6 +178,61 @@ function mapGeminiToolsToAnthropic(geminiTools: GeminiTool[]): AnthropicTool[] {
   return anthropicTools;
 }
 
+/**
+ * Anthropic rejects a tool_use without a tool_result right after it, and a
+ * tool_result that answers no tool_use. Parallel sub-agent work (cancelled
+ * calls, late results) makes both possible; repair in place.
+ */
+export function repairAnthropicToolPairs(messages: AnthropicMessage[]): void {
+  let fixed = 0;
+  for (let i = 0; i < messages.length; i++) {
+    const m = messages[i];
+    const uses =
+      m.role === 'assistant' && Array.isArray(m.content)
+        ? m.content.filter((b) => b.type === 'tool_use' && b.id).map((b) => b.id as string)
+        : [];
+    const prevUses = (() => {
+      const p = messages[i - 1];
+      return p && p.role === 'assistant' && Array.isArray(p.content)
+        ? p.content.filter((b) => b.type === 'tool_use' && b.id).map((b) => b.id as string)
+        : [];
+    })();
+    // Stray tool_result blocks (no matching tool_use just before) -> text.
+    if (m.role === 'user' && Array.isArray(m.content)) {
+      m.content = m.content.map((b) => {
+        if (b.type === 'tool_result' && !prevUses.includes(b.tool_use_id || '')) {
+          fixed++;
+          const c = typeof b.content === 'string' ? b.content : JSON.stringify(b.content ?? '');
+          return { type: 'text', text: `[Tool result]\n${c}` } as AnthropicContentBlock;
+        }
+        return b;
+      });
+    }
+    if (uses.length === 0) continue;
+    const next = messages[i + 1];
+    const results =
+      next && next.role === 'user' && Array.isArray(next.content)
+        ? next.content.filter((b) => b.type === 'tool_result').map((b) => b.tool_use_id)
+        : [];
+    const missing = uses.filter((id) => !results.includes(id));
+    if (missing.length === 0) continue;
+    const blocks: AnthropicContentBlock[] = missing.map((id) => ({
+      type: 'tool_result',
+      tool_use_id: id,
+      content: '(no result - the call was cancelled or did not finish)',
+    }));
+    fixed += missing.length;
+    if (next && next.role === 'user') {
+      // tool_result blocks must come first in the user message.
+      const rest = typeof next.content === 'string' ? [{ type: 'text', text: next.content } as AnthropicContentBlock] : next.content;
+      next.content = [...blocks, ...rest.filter((b) => !(typeof b.text === 'string' && b.type === 'text' && !b.text))];
+    } else {
+      messages.splice(i + 1, 0, { role: 'user', content: blocks });
+    }
+  }
+  if (fixed > 0) log.info(`[Anthropic] repaired ${fixed} tool_use/tool_result pairing(s) in the history`);
+}
+
 export function mapGeminiToAnthropic(geminiBody: GeminiRequestBody, modelName: string): AnthropicRequestBody {
   const messages: AnthropicMessage[] = [];
   const pendingIds: Record<string, string[]> = {};
@@ -239,6 +295,9 @@ export function mapGeminiToAnthropic(geminiBody: GeminiRequestBody, modelName: s
               });
             }
           }
+          // Text sent with the results (a finished sub-agent's report) stays.
+          const extra = item.parts.filter((p) => p.text && !p.thought && !p.functionResponse).map((p) => p.text).join('\n');
+          if (extra.trim()) contentBlocks.push({ type: 'text', text: extra });
           messages.push({ role: 'user', content: contentBlocks });
         } else {
           const roleStr = item.role === 'model' ? 'assistant' : item.role || 'user';
@@ -276,6 +335,8 @@ export function mapGeminiToAnthropic(geminiBody: GeminiRequestBody, modelName: s
       }
     }
   }
+
+  repairAnthropicToolPairs(messages);
 
   const result: AnthropicRequestBody = {
     model: modelName,
@@ -349,12 +410,18 @@ export function mapAnthropicToGemini(anthRes: AnthropicResponse, modelName: stri
 
 // ─── STREAM CHUNK: Anthropic SSE → Gemini ─────────────────────────────────
 
-export function mapAnthropicChunkToGemini(chunk: AnthropicResponse, modelName: string): GeminiCandidate | null {
+export function mapAnthropicChunkToGemini(
+  chunk: AnthropicResponse,
+  modelName: string,
+  streamKey?: string,
+): GeminiCandidate | null {
   const type = chunk.type;
   // Only message_start carries the message id; later events belong to the
-  // latest message started for this model.
-  if (type === 'message_start' && chunk.message?.id) currentAnthropicStream.set(modelName, chunk.message.id);
-  const streamId = chunk.message?.id || currentAnthropicStream.get(modelName) || 'anthropic_stream:' + modelName;
+  // latest message started for this model. With a per-stream key from the
+  // caller, parallel streams on one model stay apart.
+  if (!streamKey && type === 'message_start' && chunk.message?.id) currentAnthropicStream.set(modelName, chunk.message.id);
+  const streamId =
+    streamKey || chunk.message?.id || currentAnthropicStream.get(modelName) || 'anthropic_stream:' + modelName;
 
   if (!activeStreamContexts.has(streamId)) {
     activeStreamContexts.set(streamId, { accumulatedText: '', accumulatedReasoning: '', toolCalls: {} });
@@ -405,7 +472,7 @@ export function mapAnthropicChunkToGemini(chunk: AnthropicResponse, modelName: s
   if (type === 'message_stop') {
     const pending = Object.values(context.toolCalls).filter((tc) => tc.name);
     activeStreamContexts.delete(streamId);
-    currentAnthropicStream.delete(modelName);
+    if (!streamKey) currentAnthropicStream.delete(modelName);
     if (pending.length > 0) {
       return { content: { parts: emitAnthropicToolCalls(pending, modelName), role: 'model' }, finishReason: 'TOOL_CALL', index: 0 };
     }

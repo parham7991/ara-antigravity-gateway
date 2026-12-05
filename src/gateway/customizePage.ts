@@ -151,6 +151,14 @@ export function renderCustomizePage(version: string): string {
       <p class="psub" data-i18n="agSub">Each agent is a Markdown file in .agents/agents. ARA checks tool names (a wrong name can make a subagent hang), models and folders.</p>
       <div class="row" style="margin-top:0"><button class="btn primary" id="agNew">${icon('plus')}<span data-i18n="newAgent">New agent</span></button></div>
     </section>
+    <section class="panel" id="teamKit" style="margin-bottom:18px">
+      <div class="ph">${icon('route')}<h2 data-i18n="tkTitle">Team kit · parallel sub-agents</h2></div>
+      <p class="psub" data-i18n="tkSub">Installs a team lead, a worker and a reviewer agent plus the parallel-team skill. Then one chat can split a job between sub-agents that run at the same time, and merge and check the result.</p>
+      <div class="frow"><div><label class="l" data-i18n="saveTo">Save to</label><select id="tkTarget"></select></div>
+        <div><label class="l">&nbsp;</label><button class="btn primary" id="tkGo">${icon('plus')}<span data-i18n="tkInstall">Install team kit</span></button></div></div>
+      <div class="sub" id="tkState" style="margin-top:8px"></div>
+      <p class="muted" data-i18n="tkHow" style="margin-top:8px">How to use: pick "team-lead" as the agent in a new chat (or just say "split this between parallel sub-agents") and describe the whole job.</p>
+    </section>
     <div id="agList"></div>
   </div>
 </main>
@@ -196,7 +204,10 @@ const CLIENT_JS = String.raw`
       prompt: 'System prompt (Markdown)', where: 'Location', editAgent: 'Edit agent', nested: 'This file has nested settings (mcpServers…). Edit it in a text editor.',
       paste: 'Paste something first', added: 'Added: {0}', fieldReq: 'Fill in: {0}', invalidJson: 'Settings are not valid JSON', serverName: 'Server name',
       inherit: 'inherit (model picked in chat)', pol_off: 'off (no commands)', pol_auto: 'auto (ask when risky)', pol_eager: 'eager (run without asking)', pol_sandbox: 'sandbox (default)',
-      moveAll: 'Copy to the current folder', open: 'Path copied', copyPath: 'Copy path', disabledChip: 'off', allOk: 'All good'
+      moveAll: 'Copy to the current folder', open: 'Path copied', copyPath: 'Copy path', disabledChip: 'off', allOk: 'All good',
+      tkTitle: 'Team kit · parallel sub-agents', tkSub: 'Installs a team lead, a worker and a reviewer agent plus the parallel-team skill. Then one chat can split a job between sub-agents that run at the same time, and merge and check the result.',
+      tkInstall: 'Install team kit', tkHow: 'How to use: pick "team-lead" as the agent in a new chat (or just say "split this between parallel sub-agents") and describe the whole job.',
+      tkAll: 'Installed: {0}', tkMissing: 'Missing: {0}', tkNone: 'Not installed here yet', tkDone: 'Team kit: created {0}', tkSkipped: 'already there: {0}'
     },
     fa: {
       navModels: 'مدل‌ها', navCustom: 'MCP · مهارت · ایجنت', heroTitle: 'ابزارهای <span>ایجنت شما</span>',
@@ -220,6 +231,11 @@ const CLIENT_JS = String.raw`
       paste: 'اول چیزی بچسبانید', added: 'اضافه شد: {0}', fieldReq: 'این را پر کنید: {0}', invalidJson: 'تنظیمات JSON درست نیست', serverName: 'نام سرور',
       inherit: 'inherit (همان مدلی که در چت انتخاب شده)', pol_off: 'off (بدون اجرای دستور)', pol_auto: 'auto (برای کار خطرناک می‌پرسد)', pol_eager: 'eager (بدون پرسیدن اجرا می‌کند)', pol_sandbox: 'sandbox (پیش‌فرض)',
       moveAll: 'کپی به پوشه جدید', open: 'مسیر کپی شد', copyPath: 'کپی مسیر', disabledChip: 'خاموش', allOk: 'همه‌چیز درست است',
+      tkTitle: 'کیت تیم · ساب‌ایجنت‌های همزمان', tkSub: 'یک ایجنت سرگروه، یک ایجنت کارگر، یک ایجنت بازبین و مهارت parallel-team را نصب می‌کند. بعد یک چت می‌تواند کار را بین چند ساب‌ایجنت همزمان تقسیم کند و نتیجه را جمع و بررسی کند.',
+      tkInstall: 'نصب کیت تیم', tkHow: 'روش استفاده: در چت جدید ایجنت «team-lead» را انتخاب کنید (یا فقط بنویسید «این کار را بین ساب‌ایجنت‌ها تقسیم کن و همزمان اجرا کن») و کل کار را توضیح دهید.',
+      tkAll: 'نصب شده: {0}', tkMissing: 'نصب نشده: {0}', tkNone: 'هنوز اینجا نصب نشده', tkDone: 'کیت تیم: ساخته شد {0}', tkSkipped: 'از قبل بود: {0}',
+      'i:ag:no-team-tools': 'این ایجنت نمی‌تواند ساب‌ایجنت بسازد: invoke_subagent را به ابزارهایش اضافه کنید تا بتواند کار را همزمان تقسیم کند.',
+      'i:ag:nested-team': 'این ساب‌ایجنت خودش هم می‌تواند ساب‌ایجنت بسازد. تیم تو در تو درخواست‌ها و محدودیت سرعت را چند برابر می‌کند؛ اگر لازم نیست invoke_subagent/swarm را حذف کنید.',
       // issue texts by code
       'i:mcp:empty': 'فایل خالی است و Antigravity نمی‌تواند آن را بخواند.',
       'i:mcp:json': 'فایل JSON معتبر نیست.',
@@ -359,6 +375,7 @@ const CLIENT_JS = String.raw`
   function renderAll() {
     if (!S) return;
     renderWs(); renderPresets(); renderMcp(); renderPreview(); renderSkills(); renderAgents();
+    renderTeamKit();
     var all = []; S.mcp.forEach(function (f) { f.servers.forEach(function (s) { all.push(s); }); });
     countBadge('nMcp', all, function (s) { return s.status; });
     countBadge('nSkills', S.skills, function (s) { return s.status; });
@@ -567,6 +584,22 @@ const CLIENT_JS = String.raw`
       var p = agentPayload(); p.target = targetOf($('afT').value);
       api('agents/create', p).then(function () { closeDrawer(); toast(t('saved'), 'ok'); }).catch(err);
     });
+  });
+  // ── team kit ──
+  function renderTeamKit() {
+    var sel = $('tkTarget'), cur = sel.value || (S.workspaces[0] || '');
+    sel.innerHTML = targetOptions(cur);
+    var st = S.teamKit ? (sel.value ? S.teamKit.workspaces[sel.value] : S.teamKit.global) : null;
+    if (!st) { $('tkState').textContent = ''; return; }
+    $('tkState').innerHTML = !st.installed.length ? esc(t('tkNone')) :
+      esc(t('tkAll', st.installed.join(', '))) + (st.missing.length ? ' · ' + esc(t('tkMissing', st.missing.join(', '))) : ' ✓');
+  }
+  $('tkTarget').addEventListener('change', renderTeamKit);
+  $('tkGo').addEventListener('click', function () {
+    api('team/install', { target: targetOf($('tkTarget').value) }).then(function (r) {
+      var res = r.result || { created: [], skipped: [] };
+      toast(t('tkDone', res.created.join(', ') || '—') + (res.skipped.length ? ' · ' + t('tkSkipped', res.skipped.join(', ')) : ''), 'ok');
+    }).catch(err);
   });
   function openAgentEdit(a) {
     api('agents/get', { file: a.file }).then(function (r) {

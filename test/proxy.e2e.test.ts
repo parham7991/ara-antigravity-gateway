@@ -561,3 +561,192 @@ describe('tool calls end-to-end with the real Antigravity tool schema', () => {
     expect(msgs.filter((m) => m.role === 'tool').map((m) => m.tool_call_id)).toEqual(['A1', 'B1']);
   }, 15_000);
 });
+
+// ─── Parallel sub-agents (team work) over real sockets ───────────────────
+
+describe('parallel sub-agents end-to-end', () => {
+  const APP_TOOLS = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'antigravity-app-tools.json'), 'utf-8'));
+  const settingsFile = () => path.join(h.home, '.ara', 'gateway', 'router_settings.json');
+
+  const callsIn = (sseText: string): { name: string; args: Record<string, unknown>; id?: string }[] => {
+    const out: { name: string; args: Record<string, unknown>; id?: string }[] = [];
+    for (const line of sseText.split('\n')) {
+      if (!line.startsWith('data: ')) continue;
+      try {
+        const j = JSON.parse(line.slice(6));
+        for (const c of j.response?.candidates || []) for (const p of c.content?.parts || []) if (p.functionCall) out.push(p.functionCall);
+      } catch {
+        /* ignore */
+      }
+    }
+    return out;
+  };
+
+  /** Upstream that waits for `n` requests, then streams their answers interleaved. */
+  function interleaved(n: number, answer: (body: Record<string, unknown>) => unknown[][]): { seen: Record<string, unknown>[] } {
+    const pending: { body: Record<string, unknown>; res: http.ServerResponse }[] = [];
+    const seen: Record<string, unknown>[] = [];
+    upA.server.removeAllListeners('request');
+    upA.server.on('request', (req: http.IncomingMessage, res: http.ServerResponse) => {
+      let b = '';
+      req.on('data', (c: Buffer) => (b += c.toString('utf-8')));
+      req.on('end', () => {
+        const body = JSON.parse(b);
+        seen.push(body);
+        pending.push({ body, res });
+        if (pending.length < n) return;
+        const batch = pending.splice(0);
+        const plans = batch.map((p) => ({ res: p.res, chunks: answer(p.body).flat() }));
+        for (const p of plans) p.res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+        const max = Math.max(...plans.map((p) => p.chunks.length));
+        // One round every 15 ms, so the gateway really receives the streams
+        // interleaved (chunk 1 of every stream, then chunk 2 of every stream...).
+        let i = 0;
+        const tick = (): void => {
+          if (i >= max) {
+            for (const p of plans) {
+              p.res.write('data: [DONE]\n\n');
+              p.res.end();
+            }
+            return;
+          }
+          for (const p of plans) if (i < p.chunks.length) p.res.write('data: ' + JSON.stringify(p.chunks[i]) + '\n\n');
+          i++;
+          setTimeout(tick, 15);
+        };
+        tick();
+      });
+    });
+    return { seen };
+  }
+
+  const taskOf = (body: Record<string, unknown>): string => {
+    const msgs = body.messages as { role: string; content: string }[];
+    return msgs.find((m) => m.role === 'user')?.content || '';
+  };
+
+  it('three sub-agents streaming at once (same chunk id, worst case) each get only their own tool call', async () => {
+    // Providers that reuse one id for every stream used to share one buffer.
+    interleaved(3, (body) => {
+      const task = taskOf(body);
+      const file = 'E:\\proj\\' + task.split(' ').pop() + '.ts';
+      const args = JSON.stringify({ Path: file, Content: '// ' + task });
+      return [
+        [{ id: 'chatcmpl-shared', model: 'm', choices: [{ index: 0, delta: { tool_calls: [{ index: 0, id: 'call-' + task.length, type: 'function', function: { name: 'write_file', arguments: '' } }] } }] }],
+        [{ id: 'chatcmpl-shared', model: 'm', choices: [{ index: 0, delta: { tool_calls: [{ index: 0, function: { arguments: args.slice(0, 15) } }] } }] }],
+        [{ id: 'chatcmpl-shared', model: 'm', choices: [{ index: 0, delta: { tool_calls: [{ index: 0, function: { arguments: args.slice(15) } }] } }] }],
+        [{ id: 'chatcmpl-shared', model: 'm', choices: [{ index: 0, delta: {}, finish_reason: 'tool_calls' }] }],
+      ];
+    });
+    const sub = (task: string) =>
+      cloudPost('custom-openai-model-a', true, {
+        systemInstruction: { parts: [{ text: 'You are a worker sub-agent.' }] },
+        contents: [{ role: 'user', parts: [{ text: 'build module ' + task }] }],
+        tools: APP_TOOLS,
+      });
+    const [r1, r2, r3] = await Promise.all([sub('alpha'), sub('beta'), sub('gamma')]);
+    for (const [r, name] of [
+      [r1, 'alpha'],
+      [r2, 'beta'],
+      [r3, 'gamma'],
+    ] as const) {
+      expect(r.status).toBe(200);
+      const calls = callsIn(r.text);
+      expect(calls).toHaveLength(1);
+      expect(calls[0].name).toBe('write_file');
+      expect(calls[0].args.Path).toBe('E:\\proj\\' + name + '.ts');
+      expect(calls[0].args.Content).toBe('// build module ' + name);
+    }
+  }, 15_000);
+
+  it('a lead that splits work in one response: parallel invoke_subagent calls reach the IDE with valid arguments', async () => {
+    interleaved(1, () => {
+      const calls = [
+        { agent_type: 'general-purpose', task: 'Build the API routes in src/api', model: 'gpt-5', workspace: 'current' },
+        { subagent_type: 'researcher', prompt: 'Find the best charting library', title: 'Research' },
+        { TypeName: 'self', Role: 'UI', Prompt: 'Build the login page in src/ui', Model: 'pro' },
+      ];
+      return [
+        calls.map((a, i) => ({
+          id: 'lead',
+          model: 'm',
+          choices: [{ index: 0, delta: { tool_calls: [{ index: i, id: 'sub-' + i, type: 'function', function: { name: 'invoke_subagent', arguments: JSON.stringify(a) } }] } }],
+        })),
+        [{ id: 'lead', model: 'm', choices: [{ index: 0, delta: {}, finish_reason: 'tool_calls' }] }],
+      ];
+    });
+    const r = await cloudPost('custom-openai-model-a', true, {
+      contents: [{ role: 'user', parts: [{ text: 'split this between parallel sub-agents' }] }],
+      tools: APP_TOOLS,
+    });
+    expect(r.status).toBe(200);
+    const calls = callsIn(r.text);
+    expect(calls.map((c) => c.name)).toEqual(['invoke_subagent', 'invoke_subagent', 'invoke_subagent']);
+    expect(calls.map((c) => c.id)).toEqual(['sub-0', 'sub-1', 'sub-2']);
+    expect(calls[0].args).toEqual({
+      TypeName: 'self',
+      Prompt: 'Build the API routes in src/api',
+      Role: 'Build the API routes in src/api',
+      Model: 'inherit',
+      Workspace: 'inherit',
+    });
+    expect(calls[1].args).toEqual({ TypeName: 'research', Prompt: 'Find the best charting library', Role: 'Research' });
+    expect(calls[2].args).toEqual({ TypeName: 'self', Role: 'UI', Prompt: 'Build the login page in src/ui', Model: 'inherit' });
+
+    const team = JSON.parse((await get('/api/team')).text);
+    const lead = team.agents.find((a: { label: string }) => a.label === 'split this between parallel sub-agents');
+    expect(lead.delegations).toBe(3);
+  }, 15_000);
+
+  it('a cancelled sub-agent does not break the next request (missing result gets a placeholder)', async () => {
+    const { seen } = interleaved(1, () => [[{ id: 'x', model: 'm', choices: [{ index: 0, delta: { content: 'ok' }, finish_reason: 'stop' }] }]]);
+    const r = await cloudPost('custom-openai-model-a', true, {
+      tools: APP_TOOLS,
+      contents: [
+        { role: 'user', parts: [{ text: 'go' }] },
+        {
+          role: 'model',
+          parts: [
+            { functionCall: { name: 'invoke_subagent', args: { TypeName: 'self', Role: 'a', Prompt: 'a' }, id: 'S1' } },
+            { functionCall: { name: 'invoke_subagent', args: { TypeName: 'self', Role: 'b', Prompt: 'b' }, id: 'S2' } },
+          ],
+        },
+        { role: 'user', parts: [{ functionResponse: { name: 'invoke_subagent', id: 'S1', response: { output: 'started' } } }, { text: 'Subagent a finished: done.' }] },
+      ],
+    });
+    expect(r.status).toBe(200);
+    const msgs = seen[0].messages as { role: string; tool_call_id?: string; content: string }[];
+    const tools = msgs.filter((m) => m.role === 'tool');
+    expect(tools.map((m) => m.tool_call_id)).toEqual(['S1', 'S2']);
+    expect(tools[1].content).toMatch(/no result/);
+    expect(msgs[msgs.length - 1]).toEqual({ role: 'user', content: 'Subagent a finished: done.' });
+  }, 15_000);
+
+  it('parallel limit: requests over the limit wait for a free lane instead of hitting the provider at once', async () => {
+    fs.writeFileSync(settingsFile(), JSON.stringify({ autoRouter: true, araMode: true, switchNotice: false, parallelLimit: 1, teamSameModel: true }));
+    let live = 0;
+    let peak = 0;
+    upA.server.removeAllListeners('request');
+    upA.server.on('request', (req: http.IncomingMessage, res: http.ServerResponse) => {
+      req.resume();
+      req.on('end', () => {
+        live++;
+        peak = Math.max(peak, live);
+        setTimeout(() => {
+          live--;
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ choices: [{ message: { content: 'ok' } }] }));
+        }, 60);
+      });
+    });
+    try {
+      const rs = await Promise.all(
+        ['one', 'two', 'three'].map((t) => cloudPost('custom-openai-model-a', false, { contents: [{ role: 'user', parts: [{ text: t }] }] })),
+      );
+      expect(rs.map((r) => r.status)).toEqual([200, 200, 200]);
+      expect(peak).toBe(1);
+    } finally {
+      fs.rmSync(settingsFile(), { force: true });
+    }
+  }, 15_000);
+});

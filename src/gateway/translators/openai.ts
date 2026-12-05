@@ -25,6 +25,7 @@ import {
   stateTimestamps,
   touchStateTimestamp,
 } from '../shared';
+import { scopedKey } from '../team';
 
 // ─── Types ────────────────────────────────────────────────────────────────
 
@@ -88,7 +89,7 @@ interface GeminiRequestBody {
   };
 }
 
-interface OpenAIMessage {
+export interface OpenAIMessage {
   role: string;
   content: string | null;
   tool_calls?: OpenAIToolCall[];
@@ -203,6 +204,68 @@ function mapGeminiToolsToOpenAI(geminiTools: GeminiTool[]): OpenAITool[] {
   return openaiTools;
 }
 
+const NO_RESULT = '(no result - the call was cancelled or did not finish)';
+
+/**
+ * OpenAI-style APIs reject a history where an assistant tool call has no
+ * matching tool message, or a tool message answers no call ("tool_call_ids
+ * did not have response messages"). Parallel work makes both more likely:
+ * a cancelled sub-agent, a result that arrives in a later turn. Repairs in
+ * place: results pair with their calls in order, missing results get a short
+ * placeholder, and stray results become plain user text.
+ */
+export function repairToolPairs(messages: OpenAIMessage[]): void {
+  const out: OpenAIMessage[] = [];
+  let fixed = 0;
+  for (let i = 0; i < messages.length; i++) {
+    const m = messages[i];
+    if (m.role === 'assistant' && m.tool_calls && m.tool_calls.length > 0) {
+      out.push(m);
+      const tools: OpenAIMessage[] = [];
+      let j = i + 1;
+      while (j < messages.length && messages[j].role === 'tool') tools.push(messages[j++]);
+      const ids = m.tool_calls.map((tc) => tc.id);
+      const answered = new Map<string, OpenAIMessage>();
+      const stray: OpenAIMessage[] = [];
+      for (const t of tools) {
+        if (t.tool_call_id && ids.includes(t.tool_call_id) && !answered.has(t.tool_call_id)) answered.set(t.tool_call_id, t);
+        else stray.push(t);
+      }
+      // Results whose id got lost pair with the calls still unanswered, in order.
+      for (const id of ids) {
+        if (answered.has(id)) continue;
+        const t = stray.shift();
+        if (t) {
+          answered.set(id, { ...t, tool_call_id: id });
+          fixed++;
+        }
+      }
+      for (const id of ids) {
+        const t = answered.get(id);
+        if (t) out.push(t);
+        else {
+          out.push({ role: 'tool', content: NO_RESULT, tool_call_id: id });
+          fixed++;
+        }
+      }
+      for (const t of stray) {
+        out.push({ role: 'user', content: `[Tool result]\n${t.content ?? ''}` });
+        fixed++;
+      }
+      i = j - 1;
+    } else if (m.role === 'tool') {
+      out.push({ role: 'user', content: `[Tool result]\n${m.content ?? ''}` });
+      fixed++;
+    } else {
+      out.push(m);
+    }
+  }
+  if (fixed > 0) {
+    log.info(`[OpenAI] repaired ${fixed} tool call/result pairing(s) in the history`);
+    messages.splice(0, messages.length, ...out);
+  }
+}
+
 export function mapGeminiToOpenAI(geminiBody: GeminiRequestBody, modelName: string): OpenAIRequestBody {
   const messages: OpenAIMessage[] = [];
   // Call ids of the latest assistant turn, by tool name, so responses that
@@ -247,7 +310,10 @@ export function mapGeminiToOpenAI(geminiBody: GeminiRequestBody, modelName: stri
               });
             }
           }
-          messages.push({ role: 'assistant', content: textBefore || null, tool_calls: toolCalls });
+          const ownReasoning = item.parts.filter((p) => p.thought && p.text).map((p) => p.text).join('');
+          const am: OpenAIMessage = { role: 'assistant', content: textBefore || null, tool_calls: toolCalls };
+          if (ownReasoning) am.reasoning_content = ownReasoning;
+          messages.push(am);
         } else if (hasFunctionResponse) {
           for (const p of item.parts) {
             if (p.functionResponse) {
@@ -266,6 +332,10 @@ export function mapGeminiToOpenAI(geminiBody: GeminiRequestBody, modelName: stri
               messages.push({ role: 'tool', content: contentStr, tool_call_id: toolCallId });
             }
           }
+          // Text sent together with tool results (for example a finished
+          // sub-agent's report) must not be lost: it follows the results.
+          const extra = item.parts.filter((p) => p.text && !p.thought && !p.functionResponse).map((p) => p.text).join('\n');
+          if (extra.trim()) messages.push({ role: 'user', content: extra });
         } else {
           const role = item.role === 'model' ? 'assistant' : item.role || 'user';
           let content = '';
@@ -317,6 +387,8 @@ export function mapGeminiToOpenAI(geminiBody: GeminiRequestBody, modelName: stri
     }
   }
 
+  repairToolPairs(messages);
+
   // Inject reasoning_content into assistant messages missing it
   let lastAssistantIdx = -1;
   for (let i = 0; i < messages.length; i++) {
@@ -324,7 +396,9 @@ export function mapGeminiToOpenAI(geminiBody: GeminiRequestBody, modelName: stri
   }
   for (let i = 0; i < messages.length; i++) {
     if (messages[i].role === 'assistant' && !(messages[i] as OpenAIMessage).reasoning_content) {
-      const preservedReasoning = modelReasoningContent.get(modelName) || '';
+      // Scoped to this conversation: parallel agents on one model never
+      // receive each other's reasoning.
+      const preservedReasoning = modelReasoningContent.get(scopedKey(modelName, geminiBody)) || '';
       messages[i].reasoning_content = i === lastAssistantIdx && preservedReasoning ? preservedReasoning : '';
     }
   }
@@ -457,11 +531,18 @@ export function mapOpenAIToGemini(openAiRes: OpenAIResponse, modelName: string):
 
 // ─── STREAM CHUNK: OpenAI → Gemini ────────────────────────────────────────
 
-export function mapOpenAIChunkToGemini(chunk: OpenAIResponse, modelName: string): GeminiCandidate | null {
+export function mapOpenAIChunkToGemini(
+  chunk: OpenAIResponse,
+  modelName: string,
+  streamKey?: string,
+): GeminiCandidate | null {
   const choice = chunk.choices?.[0];
   if (!choice) return null;
   const delta = choice.delta;
-  const streamId = ((chunk as Record<string, unknown>).id as string) || 'default_stream';
+  // The caller's per-stream key wins: chunk ids are optional, sometimes
+  // change per chunk, and some providers reuse one id for every stream -
+  // parallel sub-agents would then share (and corrupt) one tool-call buffer.
+  const streamId = streamKey || ((chunk as Record<string, unknown>).id as string) || 'default_stream';
 
   if (!activeStreamContexts.has(streamId)) {
     activeStreamContexts.set(streamId, { accumulatedText: '', accumulatedReasoning: '', toolCalls: {} });

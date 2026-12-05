@@ -109,6 +109,9 @@ import {
 // Model Dashboard: browser UI + REST API over custom_models.json (served at /dashboard)
 import * as dashboard from './dashboard';
 import { handleCustomizeRoute } from './customize/routes';
+import { listAgents } from './customize/subagents';
+import { teamOptions, setKnownAgentsProvider } from './translators/utils';
+import { acquireLane, newStreamKey, scopedKey, teamBegin, teamNoteToolCalls, teamSnapshot } from './team';
 import { renderCustomizePage } from './customizePage';
 import { smartHealth, shouldSwitch, shouldSwitchBody, isContextOverflow } from './smartHealth';
 
@@ -210,20 +213,53 @@ export interface RouterSettings {
    * answer. Opt in via the dashboard.
    */
   switchNotice: boolean;
+  /**
+   * Team work: most requests one model may run at the same time (0 = no
+   * limit). Parallel sub-agents queue for a free lane instead of flooding a
+   * provider that only allows a few concurrent calls (a 429 storm would push
+   * them onto weaker fallback models).
+   */
+  parallelLimit: number;
+  /**
+   * Team work: keep sub-agents on the model the chat uses. invoke_subagent
+   * "flash"/"pro"/"flash_lite" tiers point at Google's own models, which skip
+   * the gateway; ON rewrites them to "inherit". Default: ON.
+   */
+  teamSameModel: boolean;
 }
 
 /** Reads router_settings.json; notes default OFF, everything else ON. */
 export function loadRouterSettings(): RouterSettings {
   try {
     const raw = JSON.parse(fs.readFileSync(getRouterSettingsPath(), 'utf-8')) as Partial<RouterSettings>;
-    return {
+    const settings: RouterSettings = {
       autoRouter: raw.autoRouter !== false,
       araMode: raw.araMode !== false,
       switchNotice: raw.switchNotice === true,
+      parallelLimit: clampParallel(raw.parallelLimit),
+      teamSameModel: raw.teamSameModel !== false,
     };
+    teamOptions.sameModel = settings.teamSameModel;
+    return settings;
   } catch {
-    return { autoRouter: true, araMode: true, switchNotice: false };
+    teamOptions.sameModel = true;
+    return { autoRouter: true, araMode: true, switchNotice: false, parallelLimit: 0, teamSameModel: true };
   }
+}
+
+/** 0 (no limit) .. 32 simultaneous requests per model. */
+export function clampParallel(v: unknown): number {
+  const n = typeof v === 'number' ? v : typeof v === 'string' ? Number(v) : 0;
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return Math.min(32, Math.floor(n));
+}
+
+/** Tool calls in a mapped chunk, for the team view. */
+function noteToolCalls(body: unknown, mapped: Record<string, unknown>): void {
+  const parts = (mapped as { content?: { parts?: { functionCall?: { name?: string } }[] } }).content?.parts;
+  if (!Array.isArray(parts)) return;
+  const names = parts.map((p) => p?.functionCall?.name).filter((n): n is string => typeof n === 'string');
+  if (names.length > 0) teamNoteToolCalls(body, names);
 }
 
 function saveRouterSettings(s: RouterSettings): boolean {
@@ -978,6 +1014,26 @@ function emptyGeminiResponse(mapped: unknown): boolean {
   });
 }
 
+let agentNamesCache: { at: number; names: string[] } = { at: 0, names: [] };
+/** Custom agent names (global + project folders), cached for 30 s. */
+function knownAgentNames(): string[] {
+  if (Date.now() - agentNamesCache.at < 30_000) return agentNamesCache.names;
+  let names: string[] = [];
+  try {
+    names = listAgents()
+      .filter((a) => a.kind !== 'misplaced')
+      .map((a) => a.name)
+      .filter((n): n is string => typeof n === 'string' && n.length > 0);
+  } catch {
+    names = [];
+  }
+  agentNamesCache = { at: Date.now(), names };
+  return names;
+}
+
+/** Client responses already registered with the team tracker / lanes. */
+const teamTracked = new WeakSet<http.ServerResponse>();
+
 export function handleCustomModelRequest(
   res: http.ServerResponse,
   model: CustomModel,
@@ -988,6 +1044,29 @@ export function handleCustomModelRequest(
   attempts: AttemptRecord[] = [],
   araAttempted = false,
 ): void {
+  // Team work: the first call for a client request registers the agent
+  // conversation (dashboard team view) and, when a parallel limit is set,
+  // waits for a free lane on this model. Retries and fallbacks of the same
+  // request reuse the slot it already holds.
+  if (!teamTracked.has(res)) {
+    teamTracked.add(res);
+    const endTeam = teamBegin(geminiBody, model.displayName);
+    res.once('finish', endTeam);
+    res.once('close', endTeam);
+    const limit = loadRouterSettings().parallelLimit;
+    if (limit > 0) {
+      acquireLane(model.name, limit).then((release) => {
+        res.once('finish', release);
+        res.once('close', release);
+        if (res.writableEnded || res.destroyed) {
+          release(); // client gave up while queued
+          return;
+        }
+        handleCustomModelRequest(res, model, geminiBody, isStream, retryCount, fallbacks, attempts, araAttempted);
+      });
+      return;
+    }
+  }
   // Configurable max retries per model (default 3, min 0, max 5)
   const MAX_RETRIES = Math.min(Math.max(model.maxRetries ?? 3, 0), 5);
   const REQUEST_TIMEOUT_MS = model.timeout || 120_000;
@@ -1303,7 +1382,9 @@ export function handleCustomModelRequest(
       // side report it in each chunk) and how long the first token took.
       let upstreamModel: string | undefined;
       let firstContentAt = 0;
-      let lastChunkId: string | undefined;
+      // One key per upstream stream: parallel sub-agents on the same model
+      // must never share a tool-call buffer (chunk ids are not reliable).
+      const streamKey = newStreamKey();
       const beginStream = (): boolean => {
         if (beganStream) return true;
         if (res.headersSent) return false;
@@ -1319,6 +1400,7 @@ export function handleCustomModelRequest(
       let noticeSent = false;
       const emitChunk = (mapped: Record<string, unknown>): void => {
         if (!beginStream()) return;
+        noteToolCalls(geminiBody, mapped);
         if (!firstContentAt) firstContentAt = Date.now();
         // Gateway mode: the framer turns mapped Gemini chunks into Anthropic
         // SSE frames (message_start / content_block_* / message_delta).
@@ -1369,7 +1451,6 @@ export function handleCustomModelRequest(
             if (dataStr === '[DONE]') continue;
             try {
               const parsed = JSON.parse(dataStr);
-              if (parsed && typeof parsed.id === 'string' && parsed.id) lastChunkId = parsed.id;
               if (
                 !upstreamModel &&
                 parsed &&
@@ -1381,7 +1462,7 @@ export function handleCustomModelRequest(
               ) {
                 upstreamModel = parsed.model;
               }
-              const mapped = registry.translateStreamChunk(provider, parsed, model.name);
+              const mapped = registry.translateStreamChunk(provider, parsed, model.name, streamKey);
 
               if (mapped) {
                 emitChunk(mapped as Record<string, unknown>);
@@ -1400,7 +1481,7 @@ export function handleCustomModelRequest(
           if (dataStr !== '[DONE]') {
             try {
               const parsed = JSON.parse(dataStr);
-              const mapped = registry.translateStreamChunk(provider, parsed, model.name);
+              const mapped = registry.translateStreamChunk(provider, parsed, model.name, streamKey);
               if (mapped) {
                 emitChunk(mapped as Record<string, unknown>);
               }
@@ -1411,7 +1492,7 @@ export function handleCustomModelRequest(
         }
 
         // Tool calls still buffered (stream closed without finish_reason).
-        const flushed = registry.flushStream(provider, lastChunkId, model.name);
+        const flushed = registry.flushStream(provider, streamKey, model.name);
         if (flushed) emitChunk(flushed as Record<string, unknown>);
 
         // Part 26: a 200 stream that closed without producing content is a
@@ -1545,8 +1626,11 @@ export function handleCustomModelRequest(
             (parsed as { choices?: { message?: { reasoning_content?: string; reasoning?: string } }[] }).choices?.[0]
               ?.message?.reasoning;
           if (reasoning) {
-            modelReasoningContent.set(model.name, reasoning);
-            touchStateTimestamp(stateTimestamps.reasoning, model.name);
+            // Per conversation, not per model: parallel sub-agents on one
+            // model must never get each other's reasoning.
+            const rk = scopedKey(model.externalModelName, geminiBody);
+            modelReasoningContent.set(rk, reasoning);
+            touchStateTimestamp(stateTimestamps.reasoning, rk);
           }
 
           const providerForResponse =
@@ -1554,6 +1638,8 @@ export function handleCustomModelRequest(
               ? 'openai'
               : model.provider;
           const mapped = registry.translateResponse(providerForResponse, parsed, model.name);
+          const firstCand = (mapped as { candidates?: Record<string, unknown>[] } | null)?.candidates?.[0];
+          if (firstCand) noteToolCalls(geminiBody, firstCand);
 
           // A 200 that maps to no content is a dead completion ("Worked for 1s"
           // then "Agent execution terminated" in the IDE). Rotate while nothing
@@ -2040,7 +2126,8 @@ function handleDashboardRoute(
     url !== '/api/models/toggle' &&
     url !== '/api/router/status' &&
     url !== '/api/router/toggle' &&
-    url !== '/api/routing/recent'
+    url !== '/api/routing/recent' &&
+    url !== '/api/team'
   ) {
     return false;
   }
@@ -2079,7 +2166,14 @@ function handleDashboardRoute(
     // Dashboard toggles: Auto Rotation / Smart Router + ARA Mode.
     if (req.method === 'GET' && url === '/api/router/status') {
       const s = loadRouterSettings();
-      json(200, { autoRouter: s.autoRouter, araMode: s.araMode, switchNotice: s.switchNotice, ara: lastAraStats() });
+      json(200, {
+        autoRouter: s.autoRouter,
+        araMode: s.araMode,
+        switchNotice: s.switchNotice,
+        parallelLimit: s.parallelLimit,
+        teamSameModel: s.teamSameModel,
+        ara: lastAraStats(),
+      });
       return true;
     }
     if (req.method === 'POST' && url === '/api/router/toggle') {
@@ -2089,12 +2183,24 @@ function handleDashboardRoute(
       const enabled = parsed.enabled === undefined ? cur.autoRouter : parsed.enabled !== false;
       const araMode = parsed.araMode === undefined ? cur.araMode : parsed.araMode !== false;
       const switchNotice = parsed.switchNotice === undefined ? cur.switchNotice : parsed.switchNotice !== false;
-      if (!saveRouterSettings({ autoRouter: enabled, araMode, switchNotice })) {
+      const parallelLimit = parsed.parallelLimit === undefined ? cur.parallelLimit : clampParallel(parsed.parallelLimit);
+      const teamSameModel = parsed.teamSameModel === undefined ? cur.teamSameModel : parsed.teamSameModel !== false;
+      if (!saveRouterSettings({ autoRouter: enabled, araMode, switchNotice, parallelLimit, teamSameModel })) {
         json(500, { error: 'Could not write router_settings.json (see proxy log).' });
         return true;
       }
-      log.info(`[Router] Auto Rotation turned ${enabled ? 'ON' : 'OFF'}, ARA Mode turned ${araMode ? 'ON' : 'OFF'}, switch notice ${switchNotice ? 'ON' : 'OFF'} via dashboard`);
-      json(200, { autoRouter: enabled, araMode, switchNotice });
+      teamOptions.sameModel = teamSameModel;
+      log.info(
+        `[Router] Auto Rotation ${enabled ? 'ON' : 'OFF'}, ARA Mode ${araMode ? 'ON' : 'OFF'}, switch notice ${switchNotice ? 'ON' : 'OFF'}, ` +
+          `parallel limit ${parallelLimit || 'none'}, sub-agents on same model ${teamSameModel ? 'ON' : 'OFF'} via dashboard`,
+      );
+      json(200, { autoRouter: enabled, araMode, switchNotice, parallelLimit, teamSameModel });
+      return true;
+    }
+
+    // Team work: agent conversations working now + per-model lanes.
+    if (req.method === 'GET' && url === '/api/team') {
+      json(200, { ...teamSnapshot(), parallelLimit: loadRouterSettings().parallelLimit });
       return true;
     }
 
@@ -2974,6 +3080,8 @@ export function startProxy(): Promise<number> {
 
     // Start managed cleanup interval
     startCleanupInterval();
+    // invoke_subagent TypeName fixing needs the agents installed on disk.
+    setKnownAgentsProvider(knownAgentNames);
 
     // ARA_PORT pins the port: the patched Antigravity points its language
     // server at one fixed URL, so silently moving to another port would break it.

@@ -28,6 +28,7 @@
  * cross-site request without a CORS preflight, which the gateway never grants.
  */
 
+import { installTeamKit, teamKitStatus } from './teamKit';
 import type * as http from 'http';
 import * as path from 'path';
 import { parseTarget, listWorkspaces, addWorkspace, removeWorkspace, globalRoot } from './common';
@@ -69,6 +70,10 @@ export function customizeState(): unknown {
     toolGroups: agents.TOOL_GROUPS,
     models: agents.MODEL_TIERS,
     policies: agents.EXEC_POLICIES,
+    teamKit: {
+      global: teamKitStatus({ scope: 'global' }),
+      workspaces: Object.fromEntries(listWorkspaces().map((w) => [w, teamKitStatus({ scope: 'workspace', workspace: w })])),
+    },
   };
 }
 
@@ -241,6 +246,8 @@ export function handleCustomizeRoute(req: http.IncomingMessage, res: http.Server
         return ok({ message: agents.fixAgent(str(p.file), str(p.fix)) }), true;
       case 'agents/delete':
         return ok({ trash: agents.deleteAgent(str(p.file)) }), true;
+      case 'team/install':
+        return ok({ result: installTeamKit(parseTarget(p.target)) }), true;
     }
     json(404, { error: 'Unknown route' });
     return true;

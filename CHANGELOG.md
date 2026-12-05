@@ -3,6 +3,27 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [3.4.0] - 2026-12-05
+
+### Added
+- **Team work** for parallel sub-agents (`invoke_subagent`, `swarm`, `run_workflow`):
+  - Team tool calls from non-Google models are fitted to Antigravity's schema: argument aliases (`agent_type`, `subagent_type`, `task`, `instructions`, `to`, `content`, `ids`…), a short `Role` from the prompt when missing, `TypeName` matched to installed agents (case, separators, unique prefix) or to `self`/`research`/`browser`, workspace words mapped to `inherit`/`branch`/`share`, swarm tasks given as objects or a JSON string turned into a list of strings, empty tasks removed, a mismatched `n` dropped, missing `action` inferred, `kill_all`/`stop all` and similar actions normalised.
+  - Sub-agents stay on the chat's model: `Model` "flash"/"pro"/"flash_lite" (Google's own tiers, which skip the gateway) becomes `inherit`. Switchable on the dashboard.
+  - Any optional tool argument outside its declared enum is dropped instead of failing the call.
+  - Optional per-model parallel limit: requests over the limit wait in a queue (never longer than 3 minutes); retries and fallbacks of a request reuse its slot.
+  - Dashboard **Team work** panel (`/api/team`): agents working now, requests, tool calls and handed-out work per agent, queued requests.
+  - **Team kit** on *MCP · Skills · Agents*: `team-lead`, `worker` and `reviewer` agents plus the `parallel-team` skill, installed globally or per project without overwriting anything. Agents pin no tool list, so no tool name can make them hang.
+  - Agent checks: a main agent with a fixed tool list but no `invoke_subagent` (with a one-click fix), and sub-agents that can start nested teams.
+
+### Fixed
+- Parallel streams on one model could mix their tool calls when a provider sent no chunk id or reused one id for every stream (Anthropic-format streams always shared one buffer per model). Every upstream stream now has its own key.
+- Reasoning carried into the next turn was stored per model, so a parallel agent on the same model could receive another agent's reasoning. It is now stored per conversation; an assistant tool-call turn also keeps its own thought text.
+- Text sent together with tool results (for example a finished sub-agent's report) was dropped for OpenAI- and Anthropic-format providers.
+- A tool call without a result (a cancelled sub-agent) or a result without a call made OpenAI- and Anthropic-format providers reject the whole request. Missing results get a placeholder and stray results become plain text.
+
+### Tests
+- 32 new tests (655 in total), including three sub-agents streaming interleaved over real sockets with one shared chunk id, a lead launching three parallel `invoke_subagent` calls, a cancelled sub-agent and the parallel limit.
+
 ## [3.3.0] - 2026-12-05
 
 ### Added
@@ -161,6 +182,7 @@ of the project it grew out of (see NOTICE).
 ### Removed
 - The Electron tray app, auto-updater, and the full replacement of Antigravity's `dist` folder. That replacement caused the black screen (`a.getState is not a function`) on Antigravity 2.36.
 
+[3.4.0]: https://github.com/parham7991/ara-antigravity-gateway/releases/tag/v3.4.0
 [3.3.0]: https://github.com/parham7991/ara-antigravity-gateway/releases/tag/v3.3.0
 [3.2.0]: https://github.com/parham7991/ara-antigravity-gateway/releases/tag/v3.2.0
 [3.1.0]: https://github.com/parham7991/ara-antigravity-gateway/releases/tag/v3.1.0

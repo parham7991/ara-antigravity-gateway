@@ -352,6 +352,20 @@ describe('agents', () => {
     expect(list.every((a) => a.kind === 'workspace' && a.status === 'ok')).toBe(true);
   });
 
+  it('flags a main agent that cannot start sub-agents and adds the team tools', () => {
+    const ws = path.join(tmp, 'proj2');
+    addWorkspace((fs.mkdirSync(ws, { recursive: true }), ws));
+    const f = write(path.join(ws, '.agents', 'agents', 'lead.md'), '---\nname: lead\ndescription: Leads the work and splits it between helpers.\ntools: [read_file, run_command]\n---\nLead.\n');
+    const w = write(path.join(ws, '.agents', 'agents', 'helper.md'), '---\nname: helper\ndescription: Does one assignment and reports back to the lead.\nmainAgent: false\ntools: [read_file, invoke_subagent]\n---\nHelp.\n');
+    let list = listAgents();
+    expect(list.find((a) => a.file === f)!.issues.map((i) => i.code)).toContain('no-team-tools');
+    expect(list.find((a) => a.file === w)!.issues.map((i) => i.code)).toContain('nested-team');
+    expect(fixAgent(f, 'add-team-tools')).toMatch(/invoke_subagent/);
+    expect(parseFrontmatter(fs.readFileSync(f, 'utf8')).data.tools).toEqual(['read_file', 'run_command', 'invoke_subagent', 'send_message', 'manage_subagents']);
+    list = listAgents();
+    expect(list.find((a) => a.file === f)!.issues.map((i) => i.code)).not.toContain('no-team-tools');
+  });
+
   it('creates and updates agents from the form, keeping unknown keys', () => {
     const file = createAgent({ scope: 'global' }, { name: 'Researcher', description: 'Finds sources on the web and summarises them.', tools: ['search_web', 'read_file'], model: 'flash', prompt: 'Research.' });
     expect(path.basename(file)).toBe('researcher.md');

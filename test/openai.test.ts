@@ -68,6 +68,7 @@ describe('mapGeminiToOpenAI', () => {
   it('should handle functionResponse parts as tool messages', () => {
     const body = {
       contents: [
+        { role: 'model', parts: [{ functionCall: { name: 'search', args: { q: 'x' }, id: 'c1' } }] },
         {
           parts: [
             {
@@ -78,8 +79,16 @@ describe('mapGeminiToOpenAI', () => {
       ],
     };
     const result = mapGeminiToOpenAI(body, 'gpt-4o');
-    expect(result.messages[0].role).toBe('tool');
-    expect(result.messages[0].content).toBe('result data');
+    expect(result.messages[1].role).toBe('tool');
+    expect(result.messages[1].content).toBe('result data');
+    expect(result.messages[1].tool_call_id).toBe('c1');
+  });
+
+  it('turns a tool result without any call into user text (APIs reject a lone tool message)', () => {
+    const body = { contents: [{ parts: [{ functionResponse: { name: 'search', response: 'result data' } }] }] };
+    const result = mapGeminiToOpenAI(body, 'gpt-4o');
+    expect(result.messages[0].role).toBe('user');
+    expect(result.messages[0].content).toContain('result data');
   });
 
   it('should include temperature and max_tokens from generationConfig', () => {

@@ -189,6 +189,23 @@ body[dir=rtl] .switch input:checked~.knob{transform:translateX(-18px)}
 .check{display:flex;align-items:center;gap:8px;color:var(--dim);font-size:12.5px;cursor:pointer;margin-top:4px}
 .check input{accent-color:var(--teal2);width:15px;height:15px}
 
+/* ── team ── */
+.team-sum{display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 10px}
+.team-sum .pill{font:12px var(--mono);color:var(--text);background:var(--panel3);padding:3px 9px;border-radius:7px}
+.team-sum .pill b{color:var(--ink)}
+.team-sum .pill.live b{color:var(--ok)}
+.agent{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 12px;border-radius:10px;background:var(--panel);border:1px solid var(--line);margin-bottom:6px}
+.agent .dot{width:9px;height:9px;border-radius:50%;background:var(--faint)}
+.agent.busy .dot{background:var(--ok);box-shadow:0 0 0 0 rgba(52,211,153,.6);animation:pulse 1.4s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(52,211,153,.55)}70%{box-shadow:0 0 0 7px rgba(52,211,153,0)}100%{box-shadow:0 0 0 0 rgba(52,211,153,0)}}
+.agent .lb{color:var(--text);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.agent .sub{color:var(--faint);font:11px var(--mono);margin-top:2px}
+.agent .sub .lead{color:var(--teal)}
+.agent .n{color:var(--faint);font:11px var(--mono);white-space:nowrap}
+.lanes{display:flex;align-items:center;gap:10px;margin-top:10px;color:var(--dim);font-size:12.5px}
+.lanes .hint{margin-top:0}
+.lanes input{width:64px;background:var(--panel2);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:5px 8px;font:13px var(--mono)}
+
 /* ── activity ── */
 .feed{display:flex;flex-direction:column;gap:6px;max-height:420px;overflow:auto;padding-inline-end:2px}
 .ev{display:grid;grid-template-columns:3px minmax(0,1fr) auto;gap:12px;align-items:center;padding:9px 12px 9px 0;border-radius:10px;background:var(--panel);border:1px solid var(--line);animation:rise .3s var(--ease) both}
@@ -295,6 +312,7 @@ export const ICON: Record<string, string> = {
   link: '<path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>',
   sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
   pulse: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
+  team: '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20a6 6 0 0 1 12 0M14.5 20a4.5 4.5 0 0 1 7-3.7"/>',
 };
 const icon = (n: string): string => `<svg class="i" viewBox="0 0 24 24">${ICON[n]}</svg>`;
 
@@ -385,6 +403,18 @@ export function renderDashboardPage(providers: PageProvider[], version: string):
         <div class="opt">
           <div class="ot"><label class="check"><input type="checkbox" id="noticeToggle"><span data-i18n="notice">Show a short "routed to …" note inside answers</span></label></div>
         </div>
+      </section>
+
+      <section class="panel" id="teamPanel">
+        <div class="ph">${icon('team')}<h2 data-i18n="team">Team work</h2><span class="tag" data-i18n="live">live</span></div>
+        <p class="psub" data-i18n="teamSub">One chat can split a job between sub-agents that run at the same time. Each agent working right now shows up here.</p>
+        <div class="team-sum" id="teamSum"></div>
+        <div id="teamList"><div class="empty">${icon('team')}<span data-i18n="teamNone">No agents yet</span><p data-i18n="teamNoneSub">Ask a chat to split the work between sub-agents and run them in parallel.</p></div></div>
+        <div class="opt">
+          <div class="ot"><label class="check"><input type="checkbox" id="sameModelToggle" checked><span data-i18n="sameModel">Sub-agents use the chat's model</span></label>
+            <p data-i18n="sameModelSub">Keeps every sub-agent on your gateway model, even when the chat asks for a "flash" or "pro" helper.</p></div>
+        </div>
+        <div class="lanes"><span data-i18n="laneLbl">Max parallel requests per model</span><input type="number" id="laneInput" min="0" max="32" step="1" value="0" dir="ltr"><span class="hint" data-i18n="laneHint">0 = no limit</span></div>
       </section>
 
       <section class="panel" id="gatewayPanel">
@@ -500,7 +530,13 @@ const CLIENT_JS = String.raw`
       unreachable: '(gateway unreachable)', noKey: 'No key needed',
       loadModels: 'Load model list', findLocal: 'Find local models', catCount: '{0} models, {1} free. Type in Model ID to search, or pick one:',
       catNone: 'No models returned', localNone: 'No model server found on this PC (Ollama, LM Studio, llama.cpp, vLLM, Jan, KoboldCpp, LiteLLM).',
-      localFound: 'Found on this PC — click a model:', picked: 'Model filled in — test it, then save'
+      localFound: 'Found on this PC — click a model:', picked: 'Model filled in — test it, then save',
+      team: 'Team work', teamSub: 'One chat can split a job between sub-agents that run at the same time. Each agent working right now shows up here.',
+      teamNone: 'No agents yet', teamNoneSub: 'Ask a chat to split the work between sub-agents and run them in parallel.',
+      sameModel: "Sub-agents use the chat's model", sameModelSub: 'Keeps every sub-agent on your gateway model, even when the chat asks for a "flash" or "pro" helper.',
+      laneLbl: 'Max parallel requests per model', laneHint: '0 = no limit', workingNow: 'working now', agentsN: 'agents', waitingN: 'waiting',
+      lead: 'lead', reqs: 'req', tools: 'tools', handed: 'handed out', ago: 'ago', laneSaved: 'Parallel limit: {0}', noLimit: 'no limit',
+      sameOn: 'Sub-agents stay on the chat model', sameOff: 'Sub-agents may use other tiers'
     },
     fa: {
       navCustom: 'MCP · مهارت · ایجنت', addModel: 'افزودن مدل', heroTitle: 'مدل‌های خودتان، <span>داخل Antigravity</span>',
@@ -539,7 +575,13 @@ const CLIENT_JS = String.raw`
       unreachable: '(گیت‌وی در دسترس نیست)', noKey: 'کلید لازم نیست',
       loadModels: 'دریافت لیست مدل‌ها', findLocal: 'پیدا کردن مدل‌های محلی', catCount: '{0} مدل، {1} رایگان. در «شناسهٔ مدل» تایپ کنید یا یکی را انتخاب کنید:',
       catNone: 'مدلی برنگشت', localNone: 'سرور مدلی روی این کامپیوتر پیدا نشد (Ollama، LM Studio، llama.cpp، vLLM، Jan، KoboldCpp، LiteLLM).',
-      localFound: 'روی این کامپیوتر پیدا شد — روی یک مدل بزنید:', picked: 'مدل پر شد؛ تست کنید و ذخیره کنید'
+      localFound: 'روی این کامپیوتر پیدا شد — روی یک مدل بزنید:', picked: 'مدل پر شد؛ تست کنید و ذخیره کنید',
+      team: 'کار تیمی', teamSub: 'یک چت می‌تواند کار را بین چند ساب‌ایجنت تقسیم کند تا همزمان کار کنند. هر ایجنتی که الان کار می‌کند اینجا دیده می‌شود.',
+      teamNone: 'هنوز ایجنتی نیست', teamNoneSub: 'از چت بخواهید کار را بین ساب‌ایجنت‌ها تقسیم کند و همزمان اجرا کند.',
+      sameModel: 'ساب‌ایجنت‌ها از مدل همان چت استفاده کنند', sameModelSub: 'حتی اگر چت کمک‌کار «flash» یا «pro» بخواهد، همهٔ ساب‌ایجنت‌ها روی مدل گیت‌وی شما می‌مانند.',
+      laneLbl: 'حداکثر درخواست همزمان برای هر مدل', laneHint: '۰ = بدون محدودیت', workingNow: 'در حال کار', agentsN: 'ایجنت', waitingN: 'در صف',
+      lead: 'سرگروه', reqs: 'درخواست', tools: 'ابزار', handed: 'کار سپرده', ago: 'پیش', laneSaved: 'محدودیت همزمانی: {0}', noLimit: 'بدون محدودیت',
+      sameOn: 'ساب‌ایجنت‌ها روی مدل چت می‌مانند', sameOff: 'ساب‌ایجنت‌ها می‌توانند مدل دیگری بگیرند'
     }
   };
   var lang = 'en';
@@ -822,6 +864,54 @@ const CLIENT_JS = String.raw`
   bindToggle(araToggle, 'araMode', 'araOn', 'araOff', renderAraState);
   bindToggle(noticeToggle, 'switchNotice', 'noticeOn', 'noticeOff', function (on) { noticeToggle.checked = on; });
   loadAutoState();
+
+  // ── team work ──
+  var teamList = $('teamList'), teamSum = $('teamSum'), sameModelToggle = $('sameModelToggle'), laneInput = $('laneInput');
+  var teamEmpty = teamList.innerHTML;
+  function ago(ts) { var s = Math.max(0, Math.round((Date.now() - ts) / 1000)); return s < 60 ? s + 's' : Math.round(s / 60) + 'm'; }
+  function renderTeam(d) {
+    var agents = (d && d.agents) || [];
+    var waiting = 0; ((d && d.lanes) || []).forEach(function (l) { waiting += l.waiting || 0; });
+    teamSum.innerHTML = '<span class="pill live"><b>' + (d ? d.workingNow : 0) + '</b> ' + esc(t('workingNow')) + '</span>' +
+      '<span class="pill"><b>' + agents.length + '</b> ' + esc(t('agentsN')) + '</span>' +
+      (waiting ? '<span class="pill"><b>' + waiting + '</b> ' + esc(t('waitingN')) + '</span>' : '');
+    if (!agents.length) {
+      teamList.innerHTML = teamEmpty;
+      [].forEach.call(teamList.querySelectorAll('[data-i18n]'), function (el) { el.textContent = t(el.getAttribute('data-i18n')); });
+      return;
+    }
+    teamList.innerHTML = agents.slice(0, 12).map(function (a) {
+      var lead = a.delegations > 0 ? '<span class="lead">' + esc(t('lead')) + ' · ' + a.delegations + ' ' + esc(t('handed')) + '</span> · ' : '';
+      return '<div class="agent' + (a.inFlight > 0 ? ' busy' : '') + '"><span class="dot"></span><div style="min-width:0">' +
+        '<div class="lb" title="' + esc(a.label).replace(/"/g, '&quot;') + '">' + esc(a.label) + '</div>' +
+        '<div class="sub">' + lead + esc(a.model) + '</div></div>' +
+        '<div class="n">' + a.requests + ' ' + esc(t('reqs')) + ' · ' + a.toolCalls + ' ' + esc(t('tools')) + ' · ' + ago(a.lastSeen) + '</div></div>';
+    }).join('');
+  }
+  function loadTeam() { fetchJSON('/api/team', {}, 2).then(renderTeam).catch(function () {}); }
+  setInterval(loadTeam, 3000);
+  loadTeam();
+  fetchJSON('/api/router/status', {}, 5).then(function (s) {
+    sameModelToggle.checked = s.teamSameModel !== false;
+    laneInput.value = String(s.parallelLimit || 0);
+  }).catch(function () {});
+  sameModelToggle.addEventListener('change', function () {
+    var want = sameModelToggle.checked;
+    post('/api/router/toggle', { teamSameModel: want }).then(function (s) {
+      if (s.error) { toast(s.error, 'bad'); return; }
+      sameModelToggle.checked = s.teamSameModel !== false;
+      toast(s.teamSameModel !== false ? t('sameOn') : t('sameOff'), 'ok');
+    }).catch(function () { toast(t('netErr'), 'bad'); });
+  });
+  laneInput.addEventListener('change', function () {
+    var n = Math.max(0, Math.min(32, parseInt(laneInput.value, 10) || 0));
+    laneInput.value = String(n);
+    post('/api/router/toggle', { parallelLimit: n }).then(function (s) {
+      if (s.error) { toast(s.error, 'bad'); return; }
+      laneInput.value = String(s.parallelLimit || 0);
+      toast(t('laneSaved', s.parallelLimit ? s.parallelLimit : t('noLimit')), 'ok');
+    }).catch(function () { toast(t('netErr'), 'bad'); });
+  });
 
   // ── bulk actions ──
   var testAllBtn = $('testAllBtn'), disableFailedBtn = $('disableFailedBtn'), testDisabledBtn = $('testDisabledBtn');

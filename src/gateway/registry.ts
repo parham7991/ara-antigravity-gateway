@@ -21,10 +21,10 @@ import { getOllamaApiUrl } from './translators/ollama';
 export interface TranslatorModule {
   mapGeminiToOpenAI?: (body: unknown, modelName: string) => unknown;
   mapOpenAIToGemini?: (res: unknown, modelName: string) => unknown;
-  mapOpenAIChunkToGemini?: (chunk: unknown, modelName: string) => unknown | null;
+  mapOpenAIChunkToGemini?: (chunk: unknown, modelName: string, streamKey?: string) => unknown | null;
   mapGeminiToAnthropic?: (body: unknown, modelName: string) => unknown;
   mapAnthropicToGemini?: (res: unknown, modelName: string) => unknown;
-  mapAnthropicChunkToGemini?: (chunk: unknown, modelName: string) => unknown | null;
+  mapAnthropicChunkToGemini?: (chunk: unknown, modelName: string, streamKey?: string) => unknown | null;
   mapGoogleChunkToGemini?: (chunk: unknown, modelName: string) => unknown | null;
 }
 
@@ -130,14 +130,21 @@ export function translateResponse(provider: string, providerRes: unknown, modelN
   return providerRes;
 }
 
-export function translateStreamChunk(provider: string, chunk: unknown, modelName: string): unknown {
+/**
+ * `streamKey` identifies one upstream stream. Pass it whenever several
+ * streams can run at once (parallel sub-agents): chunk ids are optional or
+ * reused by many providers, and without a per-stream key two agents' tool
+ * calls could be mixed together.
+ */
+export function translateStreamChunk(provider: string, chunk: unknown, modelName: string, streamKey?: string): unknown {
   const t = getTranslator(provider);
   const family = providerFamily(provider);
 
   if (family === 'google') return t?.mapGoogleChunkToGemini ? t.mapGoogleChunkToGemini(chunk, modelName) : null;
-  if (family === 'openai') return t?.mapOpenAIChunkToGemini ? t.mapOpenAIChunkToGemini(chunk, modelName) : null;
+  if (family === 'openai')
+    return t?.mapOpenAIChunkToGemini ? t.mapOpenAIChunkToGemini(chunk, modelName, streamKey) : null;
   if (family === 'anthropic')
-    return t?.mapAnthropicChunkToGemini ? t.mapAnthropicChunkToGemini(chunk, modelName) : null;
+    return t?.mapAnthropicChunkToGemini ? t.mapAnthropicChunkToGemini(chunk, modelName, streamKey) : null;
 
   return null;
 }

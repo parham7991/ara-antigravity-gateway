@@ -72,6 +72,7 @@ describe('mapGeminiToAnthropic', () => {
   it('should convert functionResponse to tool_result content blocks', () => {
     const body = {
       contents: [
+        { role: 'model', parts: [{ functionCall: { name: 'search', args: {}, id: 'call_1' } }] },
         {
           parts: [
             {
@@ -82,10 +83,10 @@ describe('mapGeminiToAnthropic', () => {
       ],
     };
     const result = mapGeminiToAnthropic(body, 'claude-3-5-sonnet-latest');
-    expect(result.messages[0].role).toBe('user');
-    expect(Array.isArray(result.messages[0].content)).toBe(true);
-    const blocks = result.messages[0].content as Array<Record<string, unknown>>;
-    expect(blocks.some((b) => b.type === 'tool_result')).toBe(true);
+    expect(result.messages[1].role).toBe('user');
+    expect(Array.isArray(result.messages[1].content)).toBe(true);
+    const blocks = result.messages[1].content as Array<Record<string, unknown>>;
+    expect(blocks.some((b) => b.type === 'tool_result' && b.tool_use_id === 'call_1')).toBe(true);
   });
 
   it('should set max_tokens from generationConfig', () => {

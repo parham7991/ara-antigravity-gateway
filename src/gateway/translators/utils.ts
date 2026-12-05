@@ -6,6 +6,8 @@
 import * as path from 'path';
 import { AsyncLocalStorage } from 'async_hooks';
 import log from '../../platform/log';
+import { TEAM_TOOLS, teamPreFit, teamPostFit } from './teamTools';
+export { teamOptions, setKnownAgentsProvider } from './teamTools';
 import { modelToolCallIds, translatedToolCalls, rewrittenCommands, stateTimestamps, touchStateTimestamp } from '../shared';
 import { fixCommandForPowerShell, unwrapSshCommand, unwrapEncodedParts, sshFixEnabled } from './shellFix';
 import { fixWindowsCommand, unwrapWindowsCommand, shellFixEnabled } from './winShell';
@@ -592,7 +594,9 @@ function defaultFor(name: string, key: string, out: Record<string, unknown>, pro
   return undefined;
 }
 
-function fitToSchema(name: string, args: Record<string, unknown>, schema: DeclaredTool): Record<string, unknown> {
+function fitToSchema(name: string, rawArgs: Record<string, unknown>, schema: DeclaredTool): Record<string, unknown> {
+  const team = TEAM_TOOLS.has(name);
+  const args = team ? teamPreFit(name, rawArgs, schema.props) : rawArgs;
   const props = new Set(schema.props);
   const out: Record<string, unknown> = {};
   const leftovers: [string, unknown][] = [];
@@ -652,6 +656,8 @@ function fitToSchema(name: string, args: Record<string, unknown>, schema: Declar
     out[k] = coerce(out[k], schema.types[k]);
   }
 
+  if (team) teamPostFit(name, out);
+
   for (const req of schema.required) {
     if (req in out) continue;
     const d = defaultFor(name, req, out, schema.types[req]);
@@ -670,6 +676,15 @@ function fitToSchema(name: string, args: Record<string, unknown>, schema: Declar
   }
   // "Append cannot be combined with Overwrite=true."
   if (out.Append === true && out.Overwrite === true) delete out.Overwrite;
+  // A value outside a declared enum is rejected by the IDE. Optional ones are
+  // dropped so the tool's default applies instead of failing the call.
+  for (const [k, v] of Object.entries(out)) {
+    const e = schema.types[k]?.enum;
+    if (e && e.length > 0 && typeof v === 'string' && !e.includes(v) && !schema.required.includes(k)) {
+      log.warn(`[Utils] "${name}": dropped "${k}"="${v.slice(0, 40)}" (not one of ${e.join('|')})`);
+      delete out[k];
+    }
+  }
   return out;
 }
 

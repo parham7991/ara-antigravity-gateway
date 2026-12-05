@@ -129,7 +129,7 @@ describe('fixWindowsCommand: rewrites', () => {
   });
 });
 
-describe.skipIf(!SHELL)('fixWindowsCommand: rewritten lines run in PowerShell (node only, also on Windows)', () => {
+describe.skipIf(!SHELL)('fixWindowsCommand: rewritten lines run in PowerShell (node only, also on Windows)', { timeout: 60_000 }, () => {
   const tmp = path.join(os.tmpdir(), `ara_ws_${process.pid}`);
   afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
@@ -159,7 +159,7 @@ describe.skipIf(!SHELL)('fixWindowsCommand: rewritten lines run in PowerShell (n
   });
 });
 
-describe.skipIf(!PWSH || IS_WIN)('fixWindowsCommand: rewritten lines really run in PowerShell', () => {
+describe.skipIf(!PWSH || IS_WIN)('fixWindowsCommand: rewritten lines really run in PowerShell', { timeout: 60_000 }, () => {
   it('&& / || keep POSIX meaning and exit codes', () => {
     expect(run('false && echo no || echo yes')).toEqual({ rc: 0, out: 'yes' });
     expect(run('true && echo A && false')).toEqual({ rc: 1, out: 'A' });

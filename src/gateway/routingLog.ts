@@ -34,6 +34,8 @@ export interface RoutingEvent {
   durationMs: number;
   /** ARA compaction that ran for this request, when it did. */
   ara?: RoutingAraInfo | null;
+  /** Short notes from the guards: "route: think → X", "budget → free", "language retry", "brake". */
+  notes?: string[];
 }
 
 const CAP = 50;

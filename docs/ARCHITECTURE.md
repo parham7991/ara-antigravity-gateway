@@ -90,6 +90,17 @@ Every request is checked before routing. `Host` must be `127.0.0.1`, `localhost`
 and `Origin`, if present, must be local too. Anything else gets `403`. This stops a web page from using DNS
 rebinding to reach your API keys through the gateway.
 
+## Guards (3.7)
+
+Order inside `handleCustomModelRequest` for a custom model (Google models never enter it):
+
+1. `routeOnEntry`: `taskRouter.pickTaskRoute` (pin `@ara:` → `<ARA-MODEL>` → image → long context → sub-agent → think → background), then `budget.checkBudget` (alert once per day, hand over to a free model, or 429 with hard stop).
+2. Sub-agent access, `slimPrompt.slimPromptBody` (never mutates the input), slim history, loop guard, language nudge on a retry.
+3. `registry.translateRequest`, then `promptCache.applyCacheHints` per provider family.
+4. On the way back: the language guard holds the start of a stream (`langGuard.judgeAnswer`) and retries once, the brake (`commandGuard.brakeCandidate`) replaces risky `functionCall` parts unless the user approved or the hook layer is live (`hookSeenRecently`), then tool-call repair and Windows command fixes.
+
+The hook layer of the brake lives in `phone/hub.ts` (`onPreToolUse`), so it also covers Google models. Settings: `guardSettings.ts` (`guards.json`, cleaned and clamped on every read, cached for 1 s).
+
 ## Data
 
 `~/.ara/gateway/` (override with `ARA_DATA_DIR`):

@@ -112,10 +112,19 @@ import { handleCustomizeRoute } from './customize/routes';
 import { slimBody } from './slim';
 import { checkSubagentAccess } from './subagentAccess';
 import { guardLoops } from './loopGuard';
+import { loadGuardSettings, updateGuardSettings } from './guardSettings';
+import { activeRules, brakeApproved, brakeCandidate, noteBrake, recentBrakes, BUILTIN_RULES, hookSeenRecently } from './commandGuard';
+import { expectedScript, judgeAnswer, withLanguageNudge, candidateText, candidateHasCall, languageName, type LangVerdict, type Script } from './langGuard';
+import { slimPromptBody } from './slimPrompt';
+import { applyCacheHints } from './promptCache';
+import { pickTaskRoute, findModelByName, TASK_LABELS } from './taskRouter';
+import { checkBudget, budgetFallback, budgetMessage, firstAlert, looksFree, noteBudget, recentBudget } from './budget';
+import { notifyOwner } from './phone/hub';
+import { isSubagentRequest, activeWorkspaces, systemText } from './subagentAccess';
 import { handlePhoneRoute, syncPhoneHooks } from './phone/routes';
 import { restartPhone, stopPhone } from './phone/hub';
 import { renderPhonePage } from './phonePage';
-import { recordUsage, usageIn, estimateTokens as estimateTokensFromChars, usageSnapshot, resetUsage, chatTitle, flushUsage, type SeenUsage } from './usage';
+import { recordUsage, usageIn, estimateTokens as estimateTokensFromChars, usageSnapshot, resetUsage, chatTitle, flushUsage, tokensToday, type SeenUsage } from './usage';
 import { listAgents } from './customize/subagents';
 import { teamOptions, setKnownAgentsProvider } from './translators/utils';
 import { acquireLane, conversationKey, firstUserText, newStreamKey, scopedKey, teamBegin, teamNoteToolCalls, teamSnapshot } from './team';
@@ -366,8 +375,19 @@ interface RoutingContext {
    * answer reads as "the disable didn't work".
    */
   offModelPick?: boolean;
+  /** Guard notes for the dashboard (routes, budget, language retry, brake). */
+  notes?: string[];
 }
 const routingContexts = new WeakMap<http.ServerResponse, RoutingContext>();
+
+function noteRouting(res: http.ServerResponse, note: string): void {
+  let ctx = routingContexts.get(res);
+  if (!ctx) {
+    ctx = { requested: '' };
+    routingContexts.set(res, ctx);
+  }
+  (ctx.notes ||= []).push(note);
+}
 
 function startRouting(res: http.ServerResponse, requested: string): void {
   routingContexts.set(res, { requested });
@@ -1080,6 +1100,95 @@ function withSubagentAccess(body: GeminiRequestBody): GeminiRequestBody {
 
 /** Client responses already registered with the team tracker / lanes. */
 const teamTracked = new WeakSet<http.ServerResponse>();
+/** Client responses whose task route and budget were already decided. */
+const entryRouted = new WeakSet<http.ServerResponse>();
+/** Language guard: one retry per client request, with this reminder. */
+const langRetried = new WeakSet<http.ServerResponse>();
+const langNudges = new WeakMap<http.ServerResponse, LangVerdict>();
+
+function enabledRealModels(): CustomModel[] {
+  return loadCustomModels().filter((m) => !m.disabled && !isAutoModel(m));
+}
+
+/**
+ * Task routes and daily budget, decided once per client request (retries and
+ * fallbacks keep the decision). Returns the model and chain to use, or null
+ * when the request was refused (hard budget stop; the response is ended).
+ */
+function routeOnEntry(
+  res: http.ServerResponse,
+  model: CustomModel,
+  body: GeminiRequestBody,
+  fallbacks: CustomModel[],
+): { model: CustomModel; fallbacks: CustomModel[] } | null {
+  const g = loadGuardSettings();
+  let all: CustomModel[] | null = null;
+  const models = (): CustomModel[] => (all ||= enabledRealModels());
+
+  // 1. task routes
+  try {
+    const route = pickTaskRoute({
+      body,
+      routes: g.routes,
+      tokens: estimateTokens(body as unknown as AutoGeminiBody),
+      isSubagent: isSubagentRequest(body),
+    });
+    if (route) {
+      const target = findModelByName(models(), route.target);
+      if (!target) {
+        log.warn(`[Route] ${TASK_LABELS[route.kind]}: no enabled model called "${route.target}" - keeping ${model.displayName}`);
+        noteRouting(res, `${TASK_LABELS[route.kind]}: no model "${route.target}"`);
+      } else if (target.name !== model.name) {
+        log.info(`[Route] ${TASK_LABELS[route.kind]}: ${model.displayName} -> ${target.displayName}`);
+        noteRouting(res, `${TASK_LABELS[route.kind]} → ${target.displayName}`);
+        fallbacks = [model, ...fallbacks.filter((f) => f.name !== target.name && f.name !== model.name)];
+        model = target;
+      }
+    }
+  } catch (e) {
+    log.debug('[Route] skipped:', (e as Error).message);
+  }
+
+  // 2. daily budget
+  try {
+    const c = checkBudget(g.budget, model.displayName);
+    if (c && !(c.over && c.scope === 'all' && looksFree(model))) {
+      const fb = c.over ? budgetFallback(g.budget, models(), model) : null;
+      if (c.warn && firstAlert(c, model.displayName)) {
+        const msg = budgetMessage(c, model.displayName, fb ? fb.displayName : null);
+        log.warn(`[Budget] ${msg}`);
+        noteBudget(msg);
+        if (g.budget.telegram) notifyOwner(msg).catch(() => undefined);
+      }
+      if (c.over) {
+        if (fb) {
+          log.warn(`[Budget] ${model.displayName} is over today's limit - using ${fb.displayName}`);
+          noteRouting(res, `budget → ${fb.displayName}`);
+          fallbacks = fallbacks.filter((f) => f.name !== fb.name && f.name !== model.name && looksFree(f));
+          model = fb;
+        } else if (g.budget.hardStop) {
+          const message = `ARA daily budget reached (${c.used} / ${c.limit} tokens) and no free model is set up. Raise the limit in the ARA dashboard or try again after midnight.`;
+          log.warn(`[Budget] refused: ${message}`);
+          if (!res.headersSent) {
+            res.writeHead(429, { 'Content-Type': 'application/json' });
+            const gw = routingContexts.get(res)?.responseMode === 'anthropic';
+            res.end(
+              JSON.stringify(
+                gw
+                  ? { type: 'error', error: { type: 'rate_limit_error', message } }
+                  : { error: { code: 429, status: 'RESOURCE_EXHAUSTED', message } },
+              ),
+            );
+          }
+          return null;
+        }
+      }
+    }
+  } catch (e) {
+    log.debug('[Budget] skipped:', (e as Error).message);
+  }
+  return { model, fallbacks };
+}
 
 export function handleCustomModelRequest(
   res: http.ServerResponse,
@@ -1091,6 +1200,14 @@ export function handleCustomModelRequest(
   attempts: AttemptRecord[] = [],
   araAttempted = false,
 ): void {
+  // Task routes + daily budget: decided once, before lanes are taken.
+  if (!entryRouted.has(res)) {
+    entryRouted.add(res);
+    const picked = routeOnEntry(res, model, geminiBody, fallbacks);
+    if (!picked) return;
+    model = picked.model;
+    fallbacks = picked.fallbacks;
+  }
   // Team work: the first call for a client request registers the agent
   // conversation (dashboard team view) and, when a parallel limit is set,
   // waits for a free lane on this model. Retries and fallbacks of the same
@@ -1129,6 +1246,7 @@ export function handleCustomModelRequest(
     if (!u) return;
     seenUsage.input = Math.max(seenUsage.input, u.input);
     seenUsage.output = Math.max(seenUsage.output, u.output);
+    if (u.cached) seenUsage.cached = Math.max(seenUsage.cached || 0, u.cached);
   };
   const countOut = (cand: unknown): void => {
     const parts = (cand as { content?: { parts?: { text?: unknown; functionCall?: unknown }[] } } | null)?.content?.parts;
@@ -1147,6 +1265,7 @@ export function handleCustomModelRequest(
         input: seenUsage.input || estimateTokensFromChars(sentChars),
         output: seenUsage.output || estimateTokensFromChars(outChars),
         saved: slimSaved,
+        cached: seenUsage.cached || 0,
         estimated: !seenUsage.input,
       });
     } catch (e) {
@@ -1172,6 +1291,7 @@ export function handleCustomModelRequest(
       isStream,
       durationMs: Date.now() - startMs,
       ara: ctx?.ara ?? null,
+      notes: ctx?.notes && ctx.notes.length ? [...ctx.notes] : undefined,
     });
   };
 
@@ -1363,11 +1483,27 @@ export function handleCustomModelRequest(
   // Sub-agent access: learn tool names / project folders, fix agent files
   // and brief a sub-agent that started without command or file tools.
   let sendBody = withSubagentAccess(geminiBody);
+  const guards = loadGuardSettings();
+  // Slim prompt: shorter skill / plugin / sub-agent lists (same result every
+  // turn, so prompt caches keep hitting).
+  if (guards.slimPrompt) {
+    const sp = slimPromptBody(sendBody);
+    if (sp.stats) {
+      sendBody = sp.body;
+      slimSaved += sp.stats.savedTokens;
+      if (retryCount === 0 && attempts.length === 0) {
+        log.info(`[SlimPrompt] ${model.displayName}: ${sp.stats.blocks.join(', ')} shortened, ~${sp.stats.savedTokens} tokens saved`);
+      }
+    }
+  }
+  // Language guard retry: remind the model which language the user writes in.
+  const nudge = langNudges.get(res);
+  if (nudge) sendBody = withLanguageNudge(sendBody, nudge);
   if (loadRouterSettings().slimHistory) {
     const slim = slimBody(sendBody);
     if (slim.stats) {
       sendBody = slim.body;
-      slimSaved = slim.stats.savedTokens;
+      slimSaved += slim.stats.savedTokens;
       log.info(
         `[Slim] ${model.displayName}: shortened ${slim.stats.trimmed} old tool outputs, ` +
           `~${slim.stats.tokensBefore} -> ~${slim.stats.tokensAfter} tokens`,
@@ -1376,6 +1512,52 @@ export function handleCustomModelRequest(
   }
   const payload = registry.translateRequest(provider, sendBody, model.externalModelName);
   const headers = registry.getProviderHeaders(provider, model.apiKey);
+  // Prompt cache hints (Anthropic breakpoints, OpenRouter, OpenAI cache key).
+  if (guards.promptCache) {
+    try {
+      const label = applyCacheHints(payload, {
+        family: registry.providerFamily(provider),
+        apiUrl: model.apiUrl,
+        model: model.externalModelName,
+        conv: conversationKey(geminiBody),
+      });
+      if (label) log.debug(`[Cache] ${model.displayName}: ${label}`);
+    } catch (e) {
+      log.debug('[Cache] skipped:', (e as Error).message);
+    }
+  }
+  // Command brake, gateway layer: only when the Antigravity hook is not
+  // checking tool calls already (no double ask).
+  const brakeRules = guards.commandBrake && !hookSeenRecently() ? activeRules(guards.brakeRules, activeWorkspaces(systemText(geminiBody))) : null;
+  const brakeOk = brakeRules ? brakeApproved(geminiBody) : false;
+  const applyBrake = (cand: unknown): void => {
+    if (!brakeRules || !cand) return;
+    const hits = brakeCandidate(cand, brakeRules, brakeOk);
+    for (const h of hits) {
+      noteBrake(h, 'gateway', model.displayName);
+      log.warn(`[Brake] ${model.displayName} wanted ${h.tool}: ${h.target.slice(0, 160)} (${h.why}) - ${h.action === 'deny' ? 'blocked' : 'asked the user'}`);
+    }
+    if (hits.length) noteRouting(res, `brake: ${hits[0].why}`);
+  };
+  // Language guard: the user's language, judged once per request.
+  let expectedLang: Script | null | undefined;
+  const langExpected = (): Script | null => {
+    if (expectedLang === undefined) expectedLang = guards.languageGuard && !langRetried.has(res) ? expectedScript(geminiBody) : null;
+    return expectedLang;
+  };
+  /** Wrong language: retry once on the next model (or the same one) with a reminder. */
+  const retryForLanguage = (v: LangVerdict): boolean => {
+    if (langRetried.has(res) || res.headersSent) return false;
+    langRetried.add(res);
+    langNudges.set(res, v);
+    const why = `answered in ${languageName(v.got)} instead of ${languageName(v.expected)}`;
+    log.warn(`[Language] ${model.displayName} ${why} - asking again`);
+    noteRouting(res, `language retry (${languageName(v.got)})`);
+    if (fallbackToNext('Wrong language', why)) return true;
+    handleCustomModelRequest(res, model, geminiBody, isStream, retryCount, fallbacks, [...attempts, { model: model.displayName, reason: why }], araAttempted);
+    return true;
+  };
+  let abandoned = false;
 
   // Google picks streaming by endpoint (:streamGenerateContent); a body
   // "stream" field is an unknown-field 400 there.
@@ -1415,6 +1597,7 @@ export function handleCustomModelRequest(
 
   const request = client.request(url, options, (apiRes) => {
     apiRes.on('error', (err) => {
+      if (abandoned) return;
       log.error(`[Proxy] Upstream stream error for ${model.name}:`, err.message);
       smartHealth.reportFailure(healthKey(model));
       // Nothing written yet -> this request can still rotate to the next model.
@@ -1498,6 +1681,7 @@ export function handleCustomModelRequest(
       };
       let noticeSent = false;
       const emitChunk = (mapped: Record<string, unknown>): void => {
+        applyBrake(mapped);
         if (!beginStream()) return;
         noteToolCalls(geminiBody, mapped);
         countOut(mapped);
@@ -1537,6 +1721,51 @@ export function handleCustomModelRequest(
         res.write(`data: ${JSON.stringify(cloudCodeResponse)}\n\n`);
       };
 
+      // Language guard: hold the first part of the answer until its language
+      // is clear (about 120 letters, a tool call, the end, or 8 s), so a
+      // wrong-language answer can still be replaced before the IDE sees it.
+      const expected = langExpected();
+      let holding = !!expected;
+      const held: Record<string, unknown>[] = [];
+      let heldText = '';
+      let holdStart = 0;
+      const releaseHeld = (): void => {
+        holding = false;
+        for (const m of held.splice(0)) emitChunk(m);
+      };
+      const abandonForLanguage = (v: LangVerdict): void => {
+        abandoned = true;
+        holding = false;
+        held.length = 0;
+        apiRes.removeAllListeners('data');
+        apiRes.removeAllListeners('end');
+        apiRes.on('error', () => undefined);
+        request.on('error', () => undefined);
+        request.destroy();
+        registry.flushStream(provider, streamKey, model.name); // drop buffered tool-call pieces
+        if (!retryForLanguage(v)) {
+          // could not retry (already retried): should not happen, end cleanly
+          if (!res.headersSent) endError(502, 'api_error', 'Answer was in the wrong language');
+        }
+      };
+      const push = (mapped: Record<string, unknown>): void => {
+        if (abandoned) return;
+        if (!holding) {
+          emitChunk(mapped);
+          return;
+        }
+        held.push(mapped);
+        if (!holdStart) holdStart = Date.now();
+        heldText += candidateText(mapped);
+        const call = candidateHasCall(mapped);
+        const v = judgeAnswer(heldText, expected, call || Date.now() - holdStart > 8000 ? 24 : 120);
+        if (v && v.wrong) {
+          abandonForLanguage(v);
+          return;
+        }
+        if (v || call || Date.now() - holdStart > 8000) releaseHeld();
+      };
+
       let buffer = '';
       apiRes.on('data', (chunk: Buffer) => {
         buffer += chunk.toString('utf-8');
@@ -1566,7 +1795,7 @@ export function handleCustomModelRequest(
               const mapped = registry.translateStreamChunk(provider, parsed, model.name, streamKey);
 
               if (mapped) {
-                emitChunk(mapped as Record<string, unknown>);
+                push(mapped as Record<string, unknown>);
               }
             } catch (err) {
               // Partial/invalid JSON chunks are normal during streaming; debug-level only
@@ -1577,6 +1806,7 @@ export function handleCustomModelRequest(
       });
 
       apiRes.on('end', () => {
+        if (abandoned) return;
         if (buffer.trim().startsWith('data: ')) {
           const dataStr = buffer.trim().substring(6).trim();
           if (dataStr !== '[DONE]') {
@@ -1584,7 +1814,7 @@ export function handleCustomModelRequest(
               const parsed = JSON.parse(dataStr);
               const mapped = registry.translateStreamChunk(provider, parsed, model.name, streamKey);
               if (mapped) {
-                emitChunk(mapped as Record<string, unknown>);
+                push(mapped as Record<string, unknown>);
               }
             } catch (e) {
               log.debug(`[Proxy] Stream buffer drain parse warning for ${model.name}:`, (e as Error).message);
@@ -1594,7 +1824,17 @@ export function handleCustomModelRequest(
 
         // Tool calls still buffered (stream closed without finish_reason).
         const flushed = registry.flushStream(provider, streamKey, model.name);
-        if (flushed) emitChunk(flushed as Record<string, unknown>);
+        if (flushed) push(flushed as Record<string, unknown>);
+        if (abandoned) return;
+        // Short answers end while still held: judge what there is, then send.
+        if (holding) {
+          const v = judgeAnswer(heldText, expected, 24);
+          if (v && v.wrong) {
+            abandonForLanguage(v);
+            return;
+          }
+          releaseHeld();
+        }
 
         // Part 26: a 200 stream that closed without producing content is a
         // switchable failure - try the next model while nothing was committed.
@@ -1740,6 +1980,7 @@ export function handleCustomModelRequest(
               : model.provider;
           const mapped = registry.translateResponse(providerForResponse, parsed, model.name);
           const firstCand = (mapped as { candidates?: Record<string, unknown>[] } | null)?.candidates?.[0];
+          if (firstCand) applyBrake(firstCand);
           if (firstCand) noteToolCalls(geminiBody, firstCand);
           noteUsage(usageIn(parsed));
           countOut(firstCand);
@@ -1761,6 +2002,13 @@ export function handleCustomModelRequest(
               return;
             }
             // Nothing left: ship the valid-shaped empty response as before.
+          }
+
+          // Language guard: a whole answer in the wrong language gets one retry.
+          const want = langExpected();
+          if (want && firstCand) {
+            const v = judgeAnswer(candidateText(firstCand), want, 24);
+            if (v && v.wrong && retryForLanguage(v)) return;
           }
 
           // In-IDE switch notice: first line of the answer text.
@@ -1823,6 +2071,7 @@ export function handleCustomModelRequest(
   });
 
   request.setTimeout(REQUEST_TIMEOUT_MS, () => {
+    if (abandoned) return;
     log.error(`[Proxy] Request timeout (${REQUEST_TIMEOUT_MS}ms) for ${model.name}`);
     request.destroy();
     smartHealth.reportFailure(healthKey(model));
@@ -1854,6 +2103,7 @@ export function handleCustomModelRequest(
   });
 
   request.on('error', (err) => {
+    if (abandoned) return;
     // A pooled keep-alive socket the provider already closed: not the
     // provider's fault, just dial again right away.
     const code = (err as NodeJS.ErrnoException).code;
@@ -2213,6 +2463,23 @@ function saveCustomModels(models: CustomModel[]): boolean {
  *   GET  /api/local/discover - find model servers running on this PC
  * Returns true when the request was a dashboard route (fully handled).
  */
+/** Everything the dashboard's guard panels show. */
+function guardsState(): Record<string, unknown> {
+  const g = loadGuardSettings();
+  const models = enabledRealModels();
+  const perModel = models
+    .map((m) => ({ model: m.displayName, used: tokensToday(m.displayName), limit: g.budget.perModel[m.displayName] || 0, free: looksFree(m) }))
+    .filter((r) => r.used > 0 || r.limit > 0);
+  return {
+    settings: g,
+    models: models.map((m) => ({ name: m.displayName, free: looksFree(m) })),
+    builtins: BUILTIN_RULES.map((r) => ({ id: r.id, kind: r.kind, why: r.why })),
+    brakes: recentBrakes(),
+    hookLive: hookSeenRecently(),
+    budget: { today: tokensToday(), limit: g.budget.dailyTokens, perModel, events: recentBudget() },
+  };
+}
+
 function handleDashboardRoute(
   req: http.IncomingMessage,
   res: http.ServerResponse,
@@ -2234,7 +2501,8 @@ function handleDashboardRoute(
     url !== '/api/routing/recent' &&
     url !== '/api/team' &&
     url !== '/api/usage' &&
-    url !== '/api/usage/reset'
+    url !== '/api/usage/reset' &&
+    url !== '/api/guards'
   ) {
     return false;
   }
@@ -2268,6 +2536,27 @@ function handleDashboardRoute(
     let parsed: Record<string, unknown> = {};
     if (req.method === 'POST' && body) {
       parsed = JSON.parse(body) as Record<string, unknown>;
+    }
+
+    // v3.7 guards: command brake, language guard, slim prompt, prompt cache,
+    // task routes and daily budget.
+    if (url === '/api/guards' && (req.method === 'GET' || req.method === 'POST')) {
+      if (req.method === 'POST') {
+        try {
+          updateGuardSettings(parsed);
+        } catch (e) {
+          json(500, { error: 'Could not write guards.json: ' + (e as Error).message });
+          return true;
+        }
+        try {
+          syncPhoneHooks(getProxyPort()); // brake on/off changes the hook entry
+        } catch {
+          /* hooks not installed */
+        }
+        log.info('[Guards] settings changed via dashboard');
+      }
+      json(200, guardsState());
+      return true;
     }
 
     // Dashboard toggles: Auto Rotation / Smart Router + ARA Mode.

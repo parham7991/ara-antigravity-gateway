@@ -23,6 +23,8 @@ import {
 import { digestTranscript, startNote } from '../src/gateway/phone/transcript';
 import { openTunnel } from '../src/gateway/phone/telegram';
 import { bridgeScript, hookEntry, hookCommand } from '../src/gateway/phone/install';
+import { setGuardSettingsFile, updateGuardSettings } from '../src/gateway/guardSettings';
+import { resetBrakes, resetHookSeen, recentBrakes } from '../src/gateway/commandGuard';
 
 const tmp = (): string => fs.mkdtempSync(path.join(os.tmpdir(), 'ara-phone-'));
 
@@ -50,6 +52,9 @@ describe('phone + chat memory', () => {
   beforeEach(() => {
     dir = tmp();
     setPhoneSettingsFile(path.join(dir, 'phone.json'));
+    setGuardSettingsFile(path.join(dir, 'guards.json'));
+    resetBrakes();
+    resetHookSeen();
     setChatsDir(path.join(dir, 'chats'));
     sent = [];
     nextId = 100;
@@ -64,6 +69,7 @@ describe('phone + chat memory', () => {
     releaseAll();
     setTelegramTransport(null);
     setPhoneSettingsFile(null);
+    setGuardSettingsFile(null);
     setChatsDir(null);
   });
 
@@ -144,7 +150,11 @@ describe('phone + chat memory', () => {
   it('PreToolUse: allow when not away; phone approval when away', async () => {
     savePhoneSettings({ ...PHONE_DEFAULTS, token: 't:1', chatId: '42', approveCommands: true });
     const call = { conversationId: 'c4', toolCall: { name: 'run_command', args: { CommandLine: 'git push --force' } } };
-    expect(await handleHookEvent('PreToolUse', call)).toEqual({ decision: 'allow' });
+    // not away: the command brake makes Antigravity ask (force push is risky)
+    const asked = await handleHookEvent('PreToolUse', call);
+    expect(asked.decision).toBe('ask');
+    expect(String(asked.reason)).toContain('force push');
+    expect(await handleHookEvent('PreToolUse', { ...call, toolCall: { name: 'run_command', args: { CommandLine: 'git status' } } })).toEqual({ decision: 'allow' });
     savePhoneSettings({ ...loadPhoneSettings(), away: true });
     expect(await handleHookEvent('PreToolUse', { ...call, toolCall: { name: 'view_file', args: {} } })).toEqual({ decision: 'allow' });
     const p = handleHookEvent('PreToolUse', call);
@@ -195,6 +205,48 @@ describe('phone + chat memory', () => {
     startPairing();
     await handleUpdate({ update_id: 8, message: { message_id: 2, chat: { id: 77, type: 'private' }, text: '/start' } });
     expect(loadPhoneSettings().chatId).toBe('77');
+  });
+});
+
+describe('command brake through the hook', () => {
+  let dir: string;
+  beforeEach(() => {
+    dir = tmp();
+    setPhoneSettingsFile(path.join(dir, 'phone.json'));
+    setGuardSettingsFile(path.join(dir, 'guards.json'));
+    resetBrakes();
+    resetHookSeen();
+  });
+  afterEach(() => {
+    setPhoneSettingsFile(null);
+    setGuardSettingsFile(null);
+  });
+
+  it('asks for risky commands and edits, blocks deny rules, lets the rest run', async () => {
+    updateGuardSettings({ brakeRules: 'deny: npm install => no installs on my PC\ndeny path: Modules/Billing => billing is off limits' });
+    const pre = (name: string, args: Record<string, unknown>) => handleHookEvent('PreToolUse', { conversationId: 'b1', workspacePaths: [dir], toolCall: { name, args } });
+    expect((await pre('run_command', { CommandLine: 'kubectl delete ns prod' })).decision).toBe('ask');
+    expect((await pre('write_to_file', { TargetFile: '/home/me/.ssh/config' })).decision).toBe('ask');
+    const d = await pre('run_command', { CommandLine: 'npm install left-pad' });
+    expect(d.decision).toBe('deny');
+    expect(String(d.reason)).toContain('no installs on my PC');
+    expect((await pre('replace_file_content', { TargetFile: 'src/Modules/Billing/a.php' })).decision).toBe('deny');
+    expect(await pre('run_command', { CommandLine: 'npm test' })).toEqual({ decision: 'allow' });
+    expect(await pre('view_file', { AbsolutePath: '/home/me/.ssh/config' })).toEqual({ decision: 'allow' });
+    expect(recentBrakes().map((b) => b.layer)).toEqual(['hook', 'hook', 'hook', 'hook']);
+  });
+
+  it('brake off: everything is allowed (phone approval still works as before)', async () => {
+    updateGuardSettings({ commandBrake: false });
+    expect(await handleHookEvent('PreToolUse', { toolCall: { name: 'run_command', args: { CommandLine: 'git push --force' } } })).toEqual({ decision: 'allow' });
+  });
+
+  it('hooks.json gets PreToolUse for commands and file edits when the brake is on', () => {
+    const e = hookEntry({ port: 50999, waitMinutes: 30, approveCommands: false, brake: true, platform: 'linux' }) as Record<string, { matcher?: string; hooks?: { timeout?: number }[] }[]>;
+    expect(e.PreToolUse.map((x) => x.matcher)).toEqual(['run_command', 'write_to_file', 'replace_file_content', 'multi_replace_file_content']);
+    expect(e.PreToolUse[0].hooks![0].timeout).toBe(20);
+    const e2 = hookEntry({ port: 50999, waitMinutes: 30, approveCommands: true, brake: true, platform: 'linux' }) as typeof e;
+    expect(e2.PreToolUse[0].hooks![0].timeout).toBe(30 * 60 + 60);
   });
 });
 

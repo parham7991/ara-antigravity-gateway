@@ -5,35 +5,155 @@
 <h1 align="center">ARA Antigravity Gateway</h1>
 
 <p align="center">
-  Use any model in Google Antigravity: OpenAI, Claude, DeepSeek, OpenRouter, Ollama, or anything OpenAI-compatible.<br/>
-  A small local gateway with a smart router, automatic failover, and a web dashboard.
+  <b>Any model inside Google Antigravity, with a seatbelt.</b><br/>
+  OpenAI, Claude, DeepSeek, Kimi, GLM, OpenRouter, Groq, Ollama or anything OpenAI-compatible, in Antigravity's own model picker.<br/>
+  Smart routing, failover, a command brake, a language guard, prompt caching and a daily budget. All local, all on <code>127.0.0.1</code>.
 </p>
 
 <p align="center">
   <a href="https://github.com/parham7991/ara-antigravity-gateway/actions/workflows/ci.yml"><img src="https://github.com/parham7991/ara-antigravity-gateway/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/Antigravity-2.36%20%7C%202.37%20%7C%202.38-14b8a6" alt="Antigravity 2.36 | 2.37 | 2.38">
   <a href="https://github.com/parham7991/ara-antigravity-gateway/releases/latest"><img src="https://img.shields.io/github/v/release/parham7991/ara-antigravity-gateway?color=0e7490" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/Antigravity-2.36%20%7C%202.37%20%7C%202.38-14b8a6" alt="Antigravity 2.36 | 2.37 | 2.38">
+  <img src="https://img.shields.io/badge/tests-800%2B%20passing-16a34a" alt="800+ tests">
   <img src="https://img.shields.io/badge/node-%3E%3D18-0e7490" alt="Node 18+">
   <img src="https://img.shields.io/badge/license-Apache--2.0-555" alt="License">
 </p>
 
 <p align="center">
-  <b>English</b> · <a href="README.fa.md">فارسی</a>
+  <b>English</b> · <a href="README.fa.md">فارسی</a> ·
+  <a href="#install">Install</a> ·
+  <a href="#guards">Guards</a> ·
+  <a href="#steering">Steering</a> ·
+  <a href="#troubleshooting">Troubleshooting</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
 </p>
 
 ---
 
+> [!WARNING]
+> **Please read before you install: Antigravity terms, December 1, 2026.**
+> Google changed the Antigravity terms on December 1, 2026. According to the new terms and community reports, these are **allowed**: other models through ACP, the Antigravity CLI, MCP servers, hooks, skills and custom agents. These are **not allowed**: modifying or bypassing the Antigravity runtime, raw model proxying, extracting OAuth tokens and pooling accounts. The reported penalty is a suspension of Antigravity access (with an appeal), not of your Google account.
+>
+> ARA changes two small spots in the desktop app so it talks to the local gateway, so it counts as **modifying the runtime**. Use it knowing that. ARA never reads or exports your Google sign-in, never pools accounts, and sends Gemini traffic only to Google, untouched. `uninstall.bat` puts the original files back in seconds. The guards that run as Antigravity hooks (command brake, phone, chat memory) use the official hook system.
+
 ## Why
 
-Antigravity only talks to Google's models. ARA puts a gateway on `127.0.0.1` between Antigravity and the internet. Your own models show up in the model picker next to Gemini. Google traffic still goes to Google, untouched.
+Antigravity only talks to Google's models. ARA puts a small gateway on `127.0.0.1` between Antigravity and the internet, and your own models appear in the model picker next to Gemini.
 
-Unlike older mods, ARA **does not replace Antigravity's code**. It changes two small spots inside `app.asar` and one URL in `language_server.exe`, and keeps the original files for a clean uninstall. That's why it keeps working when the Antigravity UI changes, and why there's no black screen.
+Getting a model to *answer* is the easy part. What breaks in real use is everything around it: tool calls with the wrong arguments, Linux commands on Windows, a free model that answers in Arabic, loops on `command status`, a 65K-character system prompt resent on every turn, a "cleanup" that runs `kubectl delete`. ARA was built from those failures, one real chat log at a time.
 
 <p align="center">
   <img src="assets/dashboard.png" alt="ARA Gateway dashboard" width="900" />
 </p>
 
-## Features
+## At a glance
+
+| What goes wrong with non-Google models | What ARA does |
+|---|---|
+| Tool calls fail with "invalid arguments" | Fits every call to Antigravity's real tool schema (names, types, defaults) |
+| A risky command runs on its own: force push, `rm -rf`, `kubectl delete`, `curl \| sh` | **Command brake** asks first, through Antigravity's own Accept box |
+| The answer comes back in Arabic, or half in another script | **Language guard** throws it away before you see it and asks again |
+| Every turn resends ~65K characters of instructions | **Slim prompt** halves it; **prompt cache** makes the rest cheap |
+| One model for everything | **Task routes** and `@ara:model` send each kind of work to the right model |
+| A long night burns your credit | **Daily budget**: one Telegram alert at 80%, then a free model |
+| Rate limits, 402, 413, timeouts | Failover to the next good model, no frozen agent |
+| `ssh`, `python -c`, `&&` break in PowerShell | Commands are rewritten so they run on Windows |
+| Sub-agents can't run commands, or loop | Full tool access and a loop guard |
+| You're away from the PC | Telegram: a message when a chat ends, reply to give the next task |
+
+<a id="guards"></a>
+
+## Guards (new in 3.7)
+
+<img src="assets/guards.png" alt="Guards panel" width="330" align="right" />
+
+Six switches in the **Guards** panel of the dashboard. All are on by default, all apply only to models you added (Google's own models go to Google untouched), and each can be turned off on its own.
+
+### Command brake
+
+Weaker models make confident, irreversible mistakes. In real logs: a force push to the wrong branch, Docker and a CI runner installed on a production server, `git push --delete production`, a module edited that the user had said never to touch.
+
+ARA checks every `run_command` and file edit against 25 built-in rules and your own:
+
+- **Antigravity hook (preferred).** When the hook bridge is installed (one click on *Phone · Memory · Tokens*), a risky step gets `ask`, so **Antigravity's own Accept / Reject box appears even in auto-run mode**. Your `deny` rules block the step with your reason. This works for every model, Google's included, because hooks are an official extension point.
+- **Gateway layer (fallback).** Without the hook, a risky tool call from a custom model is replaced by a short question in the chat. Answer "yes", "ok", «تایید» or «بزن» and that turn may run it.
+
+Built-in rules cover git (force push, push --delete, reset --hard, clean -f, filter-branch), deletes (`rm -rf`, `Remove-Item -Recurse -Force`, `rd /s`, with build and cache folders allowed), disks, shutdown, stopping services, `kubectl delete`, `helm uninstall`, `docker prune`, `DROP` / `TRUNCATE` / `DELETE` without `WHERE`, `FLUSHALL`, `terraform destroy`, system package installs, `curl | sh`, `chmod -R 777 /`, `npm publish`, and edits inside `.ssh`, `.aws`, `.kube`, `.git` and system folders. Replayed against 1,476 commands from real agent sessions it stopped the runner installs, `curl … | sudo bash`, `kubectl delete` and `git push --delete`, and let logs, `grep` and status checks through.
+
+Your own rules go in the dashboard or, per project, in `.agents/ara-guard.txt`:
+
+```text
+# ask = Antigravity asks you first, deny = blocked with your reason
+ask git push origin production
+deny: npm install => no installs on this PC
+deny: docker => use the server, not this laptop
+path: migrations/                 # ask before editing a matching file
+deny path: billing/ => billing code is off limits
+deny: /terraform\s+apply/i        # /regex/flags works too
+```
+
+### Language guard
+
+Free and open models often switch to Arabic or Chinese mid-task when the user writes Persian. ARA reads the language from **your own words** (inside `<USER_REQUEST>`, never from summaries or system text), watches the first letters of each answer and, if it's the wrong script, drops it before Antigravity shows it and asks again with a short reminder, or hands the turn to the next model. Streams are held back only for the first ~120 letters. Code-heavy English answers to Persian questions are fine. Tested on 262 real question/answer pairs: it caught the two real Arabic answers and nothing else.
+
+### Slim prompt
+
+Antigravity 2.38 sends about **65,500 characters** of instructions on every turn; more than half is skill and sub-agent descriptions written as essays. ARA keeps every name and exact `SKILL.md` path, cuts each description to its first sentence and replaces the plugin marketplace ad with one line. Result on a real prompt: **65,567 → 34,339 characters (−48%)**. Your rules, user information, identity and tool definitions are never changed. Agents still open the full `SKILL.md` when they need it, which is how Antigravity loads skills anyway.
+
+### Prompt cache
+
+The fixed part of the prompt (system, tools, early history) is marked for the provider's cache: `cache_control` breakpoints for Anthropic and Claude/Gemini on OpenRouter, a stable `prompt_cache_key` per conversation for OpenAI-style APIs. DeepSeek and others cache automatically when the prefix stays the same, which slim history and slim prompt are designed to keep. Cached tokens show up in the usage page. Cached input is billed at up to 90% less and starts faster.
+
+### Task routes
+
+Like Claude Code Router, but inside Antigravity. Pick a model per kind of work; empty means "the model you picked":
+
+| Route | Used when |
+|---|---|
+| Hard thinking | your message says "think hard", "ultrathink", «عمیق فکر کن»… |
+| Long chats | the request is over N tokens (default 60,000) |
+| Sub-agents | the request comes from a sub-agent |
+| Small talk | titles, commit messages, summaries with no tools |
+| Images | the request carries an image |
+
+The model you picked stays as the first fallback, so a route never makes things worse.
+
+### Daily budget
+
+A token limit per day, in total and per model. At the alert level (80% by default) you get **one** Telegram message. Over the limit, work moves to the free model you chose (or any model that looks free), or stops with a clear 429 if you turn on hard stop. Free models are never blocked by the total.
+
+<a id="steering"></a>
+
+## Steering models from the chat
+
+| Write this | Effect |
+|---|---|
+| `@ara:kimi-k2` anywhere in your message | This turn goes to that model (name, id or slug; case, spaces and brackets ignored) |
+| `<ARA-MODEL>deepseek-chat</ARA-MODEL>` in a custom agent's prompt | That agent always runs on that model |
+| `#model:deepseek-chat` | Same as `@ara:` for the Auto router |
+| `#:code`, `#:vision` | Prefer coding or vision models in Auto |
+
+Pick **Auto (Smart Router)** in the model picker and ARA chooses per request based on images, code, stack traces, tool calls and length.
+
+## How a request flows
+
+```mermaid
+flowchart LR
+  A[Antigravity] -->|Gemini model| G[Google, untouched]
+  A -->|your model| R{Routes and budget}
+  R --> P[Slim prompt + slim history<br/>sub-agent access, loop guard]
+  P --> C[Translate + cache hints]
+  C --> U[(Provider)]
+  U --> L{Language OK?}
+  L -->|no| R
+  L -->|yes| B{Brake rules}
+  B -->|risky| Q[Ask the user]
+  B -->|safe| T[Tool-call repair<br/>Windows command fixes]
+  T --> A
+  U -.->|429 / 5xx / timeout| F[Next model] -.-> C
+```
+
+## Everything else ARA does
 
 - **Bring your own models.** One-click presets for OpenAI, Anthropic, Google AI Studio, OpenRouter, Groq, NVIDIA NIM, Cerebras, DeepSeek, Mistral, xAI, Together, Fireworks, Ollama and LM Studio, plus any OpenAI-compatible endpoint (Kimi, Z.ai, llama.cpp, vLLM, self-hosted routers...).
 - **No more typing model IDs.** *Load model list* asks the provider which models your key can use and marks the free ones; type to search, click to fill. *Find local models* finds Ollama, LM Studio, llama.cpp, vLLM, Jan, KoboldCpp, text-generation-webui and LiteLLM running on your PC and lists their models.
@@ -85,6 +205,8 @@ See [CHANGELOG.md](CHANGELOG.md) for what changed in each release.
 - Windows 10 or 11
 - [Antigravity](https://antigravity.google) desktop app (tested with **2.38.0**, **2.37.0** and **2.36.0**). The Antigravity IDE 2.5+ is supported in beta.
 - [Node.js](https://nodejs.org) 18 or newer (20 LTS recommended)
+
+<a id="install"></a>
 
 ## Install
 
@@ -144,16 +266,6 @@ Double-click **`uninstall.bat`**. The original files are put back. Add `--purge`
 | `dashboard` | Open the dashboard |
 | `logs [-n 100]` | Show the gateway log |
 
-## Using the router
-
-Pick **Auto (Smart Router)** in the model picker and ARA chooses per request. To force a choice for a single prompt:
-
-```
-#model:deepseek-chat      use this model
-#:code                    prefer coding models
-#:vision                  prefer vision models
-```
-
 ## How it works
 
 ```
@@ -184,9 +296,13 @@ More detail is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | `~/.ara/gateway/customize.json`, `trash/` | Remembered project folders; deleted skills and agents |
 | `~/.ara/gateway/chats/<id>/` | Chat backups: `transcript.jsonl`, `chat.md`, `summary.md` |
 | `~/.ara/gateway/phone.json`, `usage.json` | Telegram settings (token encrypted); token counts |
-| `~/.gemini/config/hooks.json` (entry `ara-tm`), `~/.gemini/config/ara/` | Hook bridge for phone control and chat memory |
+| `~/.gemini/config/hooks.json` (entry `ara-tm`), `~/.gemini/config/ara/` | Hook bridge for phone control, chat memory and the command brake |
+| `~/.ara/gateway/guards.json` | Guard settings: brake rules, routes, budget |
+| `<project>/.agents/ara-guard.txt` | Brake rules for one project |
 
 Environment variables: `ARA_PORT`, `ARA_DATA_DIR`, `ARA_LOG_LEVEL` (`debug`, `info`, `warn`, `error`, `silent`), `ARA_GATEWAY_DISABLED=1` (start Antigravity without the gateway), `ARA_SSH_FIX=0` / `ARA_SHELL_FIX=0` (turn off the Windows command fixes), `AGY_INSTALL_DIR` (custom Antigravity folder), `ARA_NPM_REGISTRY`.
+
+<a id="troubleshooting"></a>
 
 ## Troubleshooting
 
@@ -204,6 +320,9 @@ Run **`doctor.bat`** first. It catches almost everything.
 | `Port 50999 is used by …` | Close that program or use `install.bat --port 51000` |
 | `npm install` hangs | Use the release zip, or set `ARA_NPM_REGISTRY` to a registry that works for you |
 | Antigravity sign-in or Gemini fails | That's Google connectivity, not ARA. `doctor` shows whether Google is reachable |
+| Antigravity asks "Accept?" for a command you consider safe | A brake rule matched. The reason is in the dialog and on the dashboard; turn the rule off or the brake off in *Guards* |
+| A model's answer seems to take a moment to start | The language guard holds the first ~120 letters of a stream. Turn it off in *Guards* if you only write English |
+| `@ara:name` did nothing | The routing feed shows `@ara pin: no model "name"`. Use a name from the model list |
 | Want to compare with stock Antigravity | `set ARA_GATEWAY_DISABLED=1` before starting it, or run `uninstall.bat` |
 
 ## Development
@@ -211,7 +330,7 @@ Run **`doctor.bat`** first. It catches almost everything.
 ```bash
 npm install
 npm run typecheck
-npm test          # ~590 tests: installer end-to-end with real asar archives, proxy end-to-end over real sockets, every Antigravity 2.37 tool schema, and rewritten Windows commands executed in PowerShell when `pwsh` is installed
+npm test          # 800+ tests: installer end-to-end with real asar archives, proxy and guards end-to-end over real sockets, every Antigravity tool schema, and rewritten Windows commands executed in PowerShell when `pwsh` is installed
 npm run build
 node bin/ara.js start     # run the gateway in the foreground
 ```

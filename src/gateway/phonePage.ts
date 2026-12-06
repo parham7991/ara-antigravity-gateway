@@ -80,7 +80,7 @@ export function renderPhonePage(version: string): string {
       <label class="l" data-i18n="token">Bot token</label>
       <input id="tok" dir="ltr" autocomplete="off" placeholder="123456789:AA...">
       <div class="frow">
-        <div><label class="l" data-i18n="chatId">Your chat id</label><input id="cid" dir="ltr" placeholder="735901239"></div>
+        <div><label class="l" data-i18n="chatId">Your chat id</label><input id="cid" dir="ltr" placeholder="123456789"></div>
         <div><label class="l" data-i18n="wait">Wait for my answer (minutes)</label><input id="wait" type="number" min="1" max="240" dir="ltr"></div>
       </div>
       <div class="frow">

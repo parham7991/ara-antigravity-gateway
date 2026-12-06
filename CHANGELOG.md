@@ -3,6 +3,29 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [3.7.0] - 2026-12-06
+
+### Added
+- **Guards panel** on the dashboard (`/api/guards`, `~/.ara/gateway/guards.json`). Every guard is on by default, can be switched off on its own, and applies only to models you added; requests to Google's own models are passed through untouched.
+- **Command brake.** `run_command` and file edits are checked against 25 built-in rules (force push, `push --delete`, `reset --hard`, `clean -f`, `rm -rf` / `Remove-Item -Recurse -Force` / `rd /s` outside build and cache folders, disk tools, shutdown, stopping services, `kubectl delete`, `helm uninstall`, `docker prune`, `DROP` / `TRUNCATE` / `DELETE` without `WHERE`, `FLUSHALL`, cloud `destroy` / `delete`, system package installs, `curl | sh`, `chmod -R 777 /`, package publishing, edits in `.ssh` / `.aws` / `.kube` / `.git` / system folders), your own rules from the dashboard and per-project rules from `.agents/ara-guard.txt` (`ask …`, `deny: … => reason`, `path: …`, `/regex/flags`).
+  - Hook layer: with the hook bridge installed, PreToolUse answers `ask` (Antigravity's own Accept box, even in auto-run) or `deny` with your reason, for every model. `hooks.json` gets PreToolUse entries for `run_command`, `write_to_file`, `replace_file_content` and `multi_replace_file_content` while the brake is on.
+  - Gateway layer (only when no hook was seen in the last 30 minutes): a risky tool call from a custom model is replaced, in streams and normal replies, by a short question; a "yes" in the next message («تایید», «بزن», "ok"…) lets that turn run it.
+  - Replayed on 1,476 commands from real sessions: runner installs, `curl … | sudo bash`, `kubectl delete` and `git push --delete` stopped; `grep`, logs and status checks with words like "shutdown" in them left alone.
+- **Language guard.** The expected language is read from the user's own words (`<USER_REQUEST>`; Antigravity's own summaries and system messages in the user role are skipped; Persian mixed with English tech words counts as Persian). An answer in the wrong script (Arabic for Persian or English, CJK, Cyrillic…) is dropped before the IDE sees it and asked again once with a language reminder, or handed to the next model. Streams hold only the first ~120 letters (24 with a tool call, at most 8 s). On 262 real question/answer pairs it flagged exactly the two real Arabic answers.
+- **Slim prompt.** Skill, sub-agent and slash-command lists in Antigravity's system prompt keep every name and exact path but only the first sentence of each description; the featured-plugins block becomes one line. Real 2.38 prompt: 65,567 → 34,339 characters. User rules, user information, identity and tools are never changed; skipped when it would save under 2,000 characters.
+- **Prompt cache hints.** Anthropic-format requests get `cache_control` breakpoints on system, tools and the stable history; OpenRouter only for Claude and Gemini models; OpenAI-style requests get a per-conversation `prompt_cache_key`. Cached input tokens (`cached_tokens`, `cache_read_input_tokens`, `cachedContentTokenCount`) are counted in usage.
+- **Task routes** (Claude Code Router style): hard thinking (incl. «عمیق فکر کن»), long context over N tokens, sub-agents, small talk without tools, images. `@ara:model` in a message pins that turn; `<ARA-MODEL>name</ARA-MODEL>` in a custom agent's prompt pins that agent. Model names match by display name, id, upstream name or slug, ignoring case, spaces and punctuation. The picked model stays as the first fallback.
+- **Daily budget**: total and per-model daily token limits, one alert per day at a chosen level (default 80%) on the dashboard and Telegram, then a chosen or any free-looking model, or a 429 with hard stop. Free models are never blocked by the total.
+- Routing activity shows short notes per request (`think → …`, `@ara pin → …`, `language retry (Arabic)`, `brake: …`).
+- README: Antigravity terms notice (December 1, 2026), feature overview, guards guide, request flow diagram.
+
+### Fixed
+- `findModelByName` could not match names with brackets, e.g. `@ara:gpt-oss-120b-free` for "gpt-oss-120b (free)".
+- Cached tokens reported by providers were parsed but not saved with each request.
+
+### Tests
+- 120+ new tests (820 in total), including guards end-to-end over real sockets: an Arabic answer replaced in streams and normal replies, a force push turned into a question and allowed after "yes", the slim prompt reaching the upstream, `@ara:` and sub-agent routes, the budget hand-over, cached tokens in usage and the `/api/guards` API.
+
 ## [3.6.0] - 2026-12-06
 
 ### Added

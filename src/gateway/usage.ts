@@ -23,6 +23,8 @@ export interface UsageRow {
   saved: number;
   /** Requests whose numbers are estimates. */
   estimated: number;
+  /** Input tokens the provider served from its prompt cache (when it says). */
+  cached?: number;
   first: number;
   last: number;
 }
@@ -39,6 +41,8 @@ interface Store {
   models: Record<string, UsageRow>;
   chats: Record<string, ChatRow>;
   days: Record<string, UsageRow>;
+  /** Per day and model (input + output), for daily budgets. Last 3 days. */
+  dayModels?: Record<string, Record<string, number>>;
 }
 
 export interface UsageRecord {
@@ -49,6 +53,7 @@ export interface UsageRecord {
   output: number;
   saved?: number;
   estimated?: boolean;
+  cached?: number;
   ts?: number;
 }
 
@@ -110,6 +115,7 @@ function add(row: UsageRow, r: UsageRecord, ts: number): void {
   row.output += Math.max(0, Math.round(r.output || 0));
   row.saved += Math.max(0, Math.round(r.saved || 0));
   if (r.estimated) row.estimated++;
+  if (r.cached) row.cached = (row.cached || 0) + Math.max(0, Math.round(r.cached));
   row.last = ts;
 }
 
@@ -126,6 +132,10 @@ export function recordUsage(r: UsageRecord): void {
   add((s.models[model] ||= emptyRow(ts)), r, ts);
   const day = dayKey(ts);
   add((s.days[day] ||= emptyRow(ts)), r, ts);
+  const dm = (s.dayModels ||= {});
+  const today = (dm[day] ||= {});
+  today[model] = (today[model] || 0) + Math.max(0, Math.round(r.input || 0)) + Math.max(0, Math.round(r.output || 0));
+  for (const d of Object.keys(dm).sort().slice(0, -3)) delete dm[d];
   if (r.conv) {
     const c = (s.chats[r.conv] ||= { ...emptyRow(ts), id: r.conv, title: '', model });
     add(c, r, ts);
@@ -162,6 +172,7 @@ export function usageSnapshot(chatLimit = 30): UsageSnapshot {
     total.output += r.output;
     total.saved += r.saved;
     total.estimated += r.estimated;
+    total.cached = (total.cached || 0) + (r.cached || 0);
     total.last = Math.max(total.last, r.last);
     return { model, ...r };
   });
@@ -176,6 +187,17 @@ export function usageSnapshot(chatLimit = 30): UsageSnapshot {
   return { since: s.since, total, today: s.days[dayKey(now)] || emptyRow(now), models, chats, days };
 }
 
+/** Tokens (input + output) used today: all models, or one model by display name. */
+export function tokensToday(model?: string, now = Date.now()): number {
+  const s = load();
+  const day = dayKey(now);
+  if (!model) {
+    const r = s.days[day];
+    return r ? r.input + r.output : 0;
+  }
+  return (s.dayModels && s.dayModels[day] && s.dayModels[day][model]) || 0;
+}
+
 export function resetUsage(): void {
   store = fresh();
   scheduleSave();
@@ -186,6 +208,8 @@ export function resetUsage(): void {
 export interface SeenUsage {
   input: number;
   output: number;
+  /** Part of input served from the provider's prompt cache. */
+  cached?: number;
 }
 
 const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
@@ -209,6 +233,14 @@ export function usageIn(parsed: unknown): SeenUsage | null {
       num(x.promptTokenCount),
     );
     out.output = Math.max(out.output, num(x.completion_tokens), num(x.output_tokens), num(x.candidatesTokenCount));
+    const details = x.prompt_tokens_details as Record<string, unknown> | undefined;
+    const cached = Math.max(
+      num(x.cache_read_input_tokens),
+      num(x.cachedContentTokenCount),
+      num(x.prompt_cache_hit_tokens),
+      details && typeof details === 'object' ? num(details.cached_tokens) : 0,
+    );
+    if (cached) out.cached = Math.max(out.cached || 0, cached);
   };
   take(o.usage);
   take(o.usageMetadata);

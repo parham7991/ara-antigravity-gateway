@@ -29,6 +29,8 @@ import log from '../../platform/log';
 import { tgCall as realTgCall, clip, DEFAULT_API_BASE, TgError, type TgConfig, type TgUpdate, type TgMessage } from './telegram';
 import { digestTranscript, summaryMarkdown, chatMarkdown, startNote, oneLine, type ChatDigest } from './transcript';
 import { usageSnapshot } from '../usage';
+import { loadGuardSettings } from '../guardSettings';
+import { activeRules, checkToolCall, markHookSeen, noteBrake } from '../commandGuard';
 
 // ─── settings ─────────────────────────────────────────────────────────────
 
@@ -342,6 +344,19 @@ export async function sendText(s: PhoneSettings, text: string, extra: Record<str
   return tgCall<TgMessage>(tgConfig(s), 'sendMessage', { chat_id: s.chatId, text: clip(text), disable_web_page_preview: true, ...extra });
 }
 
+/** Sends a plain note to the owner when the phone bridge is set up. False when it is not. */
+export async function notifyOwner(text: string): Promise<boolean> {
+  const s = loadPhoneSettings();
+  if (!ready(s)) return false;
+  try {
+    await sendText(s, text);
+    return true;
+  } catch (e) {
+    status.lastError = (e as Error).message;
+    return false;
+  }
+}
+
 function waitForAnswer(messageId: number, kind: Pending['kind'], title: string, minutes: number): Promise<Answer> {
   return new Promise((resolve) => {
     let done = false;
@@ -641,6 +656,23 @@ export async function onPreToolUse(p: HookPayload): Promise<Record<string, unkno
   const allow = { decision: 'allow' };
   const s = loadPhoneSettings();
   const tc = p.toolCall;
+  markHookSeen();
+  // Command brake (hook layer): risky commands and edits wait for the user,
+  // for every model. "ask" makes Antigravity show its own Accept / Reject box.
+  const g = loadGuardSettings();
+  if (g.commandBrake && tc && typeof tc.name === 'string') {
+    const ws = Array.isArray(p.workspacePaths) ? p.workspacePaths.filter((w): w is string => typeof w === 'string') : [];
+    const hit = checkToolCall(tc.name, tc.args, activeRules(g.brakeRules, ws));
+    if (hit) {
+      noteBrake(hit, 'hook', typeof p.modelName === 'string' ? p.modelName : undefined);
+      log.warn(`[Brake] ${tc.name}: ${hit.target.slice(0, 160)} (${hit.why}) - ${hit.action === 'deny' ? 'blocked' : 'asking the user'}`);
+      if (hit.action === 'deny') {
+        return { decision: 'deny', reason: `ARA brake: ${hit.why}. A block rule stops this; do not retry it or work around it - tell the user what you wanted to do.` };
+      }
+      const phoneAsks = tc.name === 'run_command' && s.away && s.approveCommands && ready(s);
+      if (!phoneAsks) return { decision: 'ask', reason: `ARA brake: ${hit.why}` };
+    }
+  }
   if (!tc || tc.name !== 'run_command' || !s.away || !s.approveCommands || !ready(s)) return allow;
   const cmd = String(tc.args?.CommandLine ?? '').trim();
   const cwd = String(tc.args?.Cwd ?? '');

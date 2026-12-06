@@ -71,7 +71,7 @@ describe('slim history', () => {
 describe('usage', () => {
   it('reads usage from OpenAI, Anthropic and Google shapes', () => {
     expect(usageIn({ usage: { prompt_tokens: 100, completion_tokens: 20 } })).toEqual({ input: 100, output: 20 });
-    expect(usageIn({ type: 'message_start', message: { usage: { input_tokens: 50, cache_read_input_tokens: 10, output_tokens: 1 } } })).toEqual({ input: 60, output: 1 });
+    expect(usageIn({ type: 'message_start', message: { usage: { input_tokens: 50, cache_read_input_tokens: 10, output_tokens: 1 } } })).toEqual({ input: 60, output: 1, cached: 10 });
     expect(usageIn({ type: 'message_delta', usage: { output_tokens: 33 } })).toEqual({ input: 0, output: 33 });
     expect(usageIn({ usageMetadata: { promptTokenCount: 7, candidatesTokenCount: 3 } })).toEqual({ input: 7, output: 3 });
     expect(usageIn({ choices: [] })).toBeNull();

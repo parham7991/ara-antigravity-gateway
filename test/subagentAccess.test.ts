@@ -71,7 +71,7 @@ afterEach(() => {
 
 describe('reading requests', () => {
   it('finds the open project folders and the agent title', () => {
-    expect(activeWorkspaces(mainSys('e:\\AI\\ANTI\\MyApp'))).toEqual(['e:\\AI\\ANTI\\MyApp']);
+    expect(activeWorkspaces(mainSys('d:\\work\\MyApp'))).toEqual(['d:\\work\\MyApp']);
     expect(activeWorkspaces('Active Workspaces:\n- /a\n- /b c\nCommand Working Directory: /a')).toEqual(['/a', '/b c']);
     expect(activeWorkspaces('no list here')).toEqual([]);
     expect(agentTitle(subSys)).toMatch(/^تو ساب‌ایجنت تخصصی کلاستر/);

@@ -56,7 +56,7 @@ describe('fixWindowsCommand: rewrites', () => {
   });
 
   it('ls -la, rm -rf, mkdir -p and cp -r get PowerShell forms', () => {
-    expect(body('ls -la e:/AI/ANTI/OFFL/')).toBe('Get-ChildItem -Force e:/AI/ANTI/OFFL/');
+    expect(body('ls -la d:/work/shop/')).toBe('Get-ChildItem -Force d:/work/shop/');
     expect(body('ls -laR src')).toBe('Get-ChildItem -Force -Recurse src');
     expect(body('mkdir -p dist/assets')).toBe('New-Item -ItemType Directory -Force -Path dist/assets | Out-Null');
     expect(body('cp -r a b')).toBe('Copy-Item -Recurse -Force a b');

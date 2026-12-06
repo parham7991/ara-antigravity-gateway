@@ -2,8 +2,8 @@
  * Dashboard page (single self-contained HTML document, no external assets).
  *
  * The page talks to the same-origin REST API in server.ts:
- *   GET  /api/models, /api/router/status, /api/routing/recent, /api/gateway/key, /ara/health
- *   POST /api/models, /api/models/{test,toggle,delete,key}, /api/router/toggle, /api/gateway/regenerate
+ *   GET  /api/models, /api/router/status, /api/routing/recent, /api/guards, /api/gateway/key, /ara/health
+ *   POST /api/models, /api/models/{test,toggle,delete,key}, /api/router/toggle, /api/guards, /api/gateway/regenerate
  *
  * UI language: English or Persian (RTL), remembered in localStorage.
  */
@@ -223,6 +223,25 @@ body[dir=rtl] .ev .path svg{transform:scaleX(-1)}
 .ev .meta .lat{color:var(--text);background:var(--panel3);padding:1px 7px;border-radius:6px}
 .ev .det{grid-column:2/4;color:var(--faint);font-size:12px;margin-top:-2px}
 .ev .det .x{color:var(--bad)}
+.gd{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}
+.gd>b{display:flex;align-items:center;gap:8px;color:var(--ink);font-weight:650;font-size:13px}
+.gd>p{color:var(--dim);font-size:12px;margin-top:3px}
+.gd textarea{margin-top:8px;min-height:84px}
+.gf{display:grid;grid-template-columns:110px minmax(0,1fr);gap:6px 10px;align-items:center;margin-top:8px;font-size:12.5px;color:var(--dim)}
+.gf select,.gf input{height:32px;font-size:12.5px;padding:0 8px}
+.gl{margin-top:8px;display:flex;flex-direction:column;gap:5px;max-height:180px;overflow:auto}
+.gl div{font:11.5px var(--mono);color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:5px 8px;overflow-wrap:anywhere}
+.gl div i{font-style:normal;color:var(--faint)}
+.gl div.deny{border-color:rgba(248,113,113,.35)}
+.gl div.ask{border-color:rgba(251,191,36,.3)}
+.meter{height:8px;border-radius:99px;background:var(--panel3);overflow:hidden;margin-top:8px}
+.meter i{display:block;height:100%;background:var(--teal);border-radius:99px;transition:width .3s}
+.meter i.warn{background:#fbbf24}.meter i.over{background:var(--bad)}
+.gsum{display:flex;justify-content:space-between;font:12px var(--mono);color:var(--dim);margin-top:6px}
+.gstate{font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:6px;background:var(--panel3);color:var(--faint)}
+.gstate.on{color:var(--ok);background:rgba(52,211,153,.12)}
+details.gb summary{cursor:pointer;color:var(--faint);font-size:12px;margin-top:8px}
+.badge.n{color:#fbbf24;background:rgba(251,191,36,.12)}
 .badge{font-size:10.5px;font-weight:700;color:var(--teal);background:var(--teal-dim);padding:1px 7px;border-radius:6px}
 
 /* ── forms ── */
@@ -312,6 +331,7 @@ export const ICON: Record<string, string> = {
   link: '<path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>',
   sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
   pulse: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
+  shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
   team: '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20a6 6 0 0 1 12 0M14.5 20a4.5 4.5 0 0 1 7-3.7"/>',
 };
 const icon = (n: string): string => `<svg class="i" viewBox="0 0 24 24">${ICON[n]}</svg>`;
@@ -418,6 +438,67 @@ export function renderDashboardPage(providers: PageProvider[], version: string):
         </div>
       </section>
 
+      <section class="panel" id="guardsPanel">
+        <div class="ph">${icon('shield')}<h2 data-i18n="guards">Guards</h2><span class="tag">v3.7</span></div>
+        <p class="psub" data-i18n="guardsSub">Safety and savings for custom models. Requests to Google's own models are never touched.</p>
+        <div class="opt">
+          <div class="ot"><label class="check"><input type="checkbox" id="gBrake" checked><span data-i18n="gBrake">Command brake: ask before risky commands</span></label>
+            <p data-i18n="gBrakeSub">Force push, rm -rf, kubectl delete, DROP TABLE, curl | sh, edits in .ssh, .aws, .kube or .git… Antigravity shows its own Accept box first. Safe commands run as before.</p></div>
+          <span class="gstate" id="gHook" title="hook = Antigravity asks you · gateway layer = ARA asks in the chat">…</span>
+        </div>
+        <div class="opt">
+          <div class="ot"><label class="check"><input type="checkbox" id="gLang" checked><span data-i18n="gLang">Language guard: no Arabic answers to Persian</span></label>
+            <p data-i18n="gLangSub">If a model answers in the wrong language, the answer is thrown away before you see it and asked again (or sent to the next model).</p></div>
+        </div>
+        <div class="opt">
+          <div class="ot"><label class="check"><input type="checkbox" id="gSlim" checked><span data-i18n="gSlimP">Slim prompt: shorter skill and agent lists</span></label>
+            <p data-i18n="gSlimPSub">Antigravity sends ~65K characters of instructions every turn; half is long skill descriptions. Names and paths stay, descriptions get one line. Your rules are never touched.</p></div>
+        </div>
+        <div class="opt">
+          <div class="ot"><label class="check"><input type="checkbox" id="gCache" checked><span data-i18n="gCache">Prompt cache hints</span></label>
+            <p data-i18n="gCacheSub">Marks the fixed part of the prompt so Anthropic, OpenAI, DeepSeek and OpenRouter bill it as cached (up to 90% cheaper, faster first token).</p></div>
+        </div>
+
+        <div class="gd">
+          <b data-i18n="gRules">Your brake rules</b>
+          <p data-i18n-html="gRulesSub">One per line. <code>ask git push</code> · <code>deny: npm install =&gt; not on my PC</code> · <code>deny path: Modules/Billing</code>. A project can add its own in <code>.agents/ara-guard.txt</code>.</p>
+          <textarea id="gRulesTa" rows="4" spellcheck="false" dir="ltr" placeholder="deny: npm install => no installs on my PC&#10;ask: docker compose down&#10;deny path: Modules/Billing"></textarea>
+          <details class="gb"><summary id="gBuiltSum">Built-in rules</summary><div class="gl" id="gBuilt"></div></details>
+          <div class="gl" id="gBrakes"></div>
+        </div>
+
+        <div class="gd">
+          <b data-i18n="gRoutes">Task routes</b>
+          <p data-i18n-html="gRoutesSub">Send each kind of work to the right model. Empty = the model you picked. In a chat, <code>@ara:model-name</code> picks the model for that turn.</p>
+          <div class="gf">
+            <span data-i18n="rThink">Hard thinking</span><select id="rThink"></select>
+            <span data-i18n="rLong">Long chats</span><select id="rLong"></select>
+            <span data-i18n="rLongT">…over tokens</span><input type="number" id="rLongT" min="4000" step="1000" dir="ltr">
+            <span data-i18n="rSub">Sub-agents</span><select id="rSub"></select>
+            <span data-i18n="rBg">Small talk</span><select id="rBg"></select>
+            <span data-i18n="rImg">Images</span><select id="rImg"></select>
+          </div>
+        </div>
+
+        <div class="gd">
+          <b data-i18n="gBudget">Daily budget</b>
+          <p data-i18n="gBudgetSub">A token limit per day. At the alert level you get one Telegram message; over the limit, work moves to a free model.</p>
+          <div class="meter"><i id="bMeter" style="width:0"></i></div>
+          <div class="gsum"><span id="bToday">0</span><span id="bLimit"></span></div>
+          <div class="gf">
+            <span data-i18n="bDaily">Tokens / day</span><input type="number" id="bDaily" min="0" step="10000" dir="ltr" placeholder="0 = off">
+            <span data-i18n="bAlert">Alert at %</span><input type="number" id="bAlert" min="10" max="99" step="5" dir="ltr">
+            <span data-i18n="bFall">Then use</span><select id="bFall"></select>
+          </div>
+          <label class="check"><input type="checkbox" id="bTg"><span data-i18n="bTg">Telegram alert (phone link)</span></label>
+          <label class="check"><input type="checkbox" id="bHard"><span data-i18n="bHard">Hard stop when no free model is left</span></label>
+          <p class="hint" data-i18n-html="bPerSub">Per-model limits, one per line: <code>model name = 200000</code></p>
+          <textarea id="bPer" rows="2" spellcheck="false" dir="ltr"></textarea>
+          <div class="gl" id="bEvents"></div>
+        </div>
+        <div class="row" style="margin-top:12px"><div class="grow"></div><button class="btn sm primary" id="gSave" data-i18n="gSave">Save guards</button></div>
+      </section>
+
       <section class="panel" id="teamPanel">
         <div class="ph">${icon('team')}<h2 data-i18n="team">Team work</h2><span class="tag" data-i18n="live">live</span></div>
         <p class="psub" data-i18n="teamSub">One chat can split a job between sub-agents that run at the same time. Each agent working right now shows up here.</p>
@@ -522,6 +603,18 @@ const CLIENT_JS = String.raw`
       access: 'Sub-agents get full access (commands and file edits)', accessSub: 'A custom sub-agent without a "tools" list can only read and search. ARA gives it the main agent\'s working tools for its next start (backup kept) and tells a running one to hand its commands to the main agent instead of looping.',
       accessOn: 'Sub-agent access: ON', accessOff: 'Sub-agent access: OFF',
       loop: 'Loop guard: stop repeated tool calls', loopSub: 'When an agent repeats the same call and gets the same answer (status polling, the same failing command), ARA tells it to stop and change approach.',
+      gSave: 'Save guards', gSaved: 'Guards saved', guards: 'Guards', guardsSub: "Safety and savings for custom models. Requests to Google's own models are never touched.",
+      gBrake: 'Command brake: ask before risky commands', gBrakeSub: 'Force push, rm -rf, kubectl delete, DROP TABLE, curl | sh, edits in .ssh, .aws, .kube or .git… Antigravity shows its own Accept box first. Safe commands run as before.',
+      gLang: 'Language guard: no Arabic answers to Persian', gLangSub: 'If a model answers in the wrong language, the answer is thrown away before you see it and asked again (or sent to the next model).',
+      gSlimP: 'Slim prompt: shorter skill and agent lists', gSlimPSub: "Antigravity sends ~65K characters of instructions every turn; half is long skill descriptions. Names and paths stay, descriptions get one line. Your rules are never touched.",
+      gCache: 'Prompt cache hints', gCacheSub: 'Marks the fixed part of the prompt so Anthropic, OpenAI, DeepSeek and OpenRouter bill it as cached (up to 90% cheaper, faster first token).',
+      gRules: 'Your brake rules', gRulesSub: 'One per line. <code>ask git push</code> · <code>deny: npm install =&gt; not on my PC</code> · <code>deny path: Modules/Billing</code>. A project can add its own in <code>.agents/ara-guard.txt</code>.',
+      gBuilt: 'Built-in rules ({0})', gNoBrakes: 'No brakes yet. Risky steps show up here.', hookOn: 'hook live', hookOff: 'gateway layer',
+      gRoutes: 'Task routes', gRoutesSub: 'Send each kind of work to the right model. Empty = the model you picked. In a chat, <code>@ara:model-name</code> picks the model for that turn.',
+      rThink: 'Hard thinking', rLong: 'Long chats', rLongT: '…over tokens', rSub: 'Sub-agents', rBg: 'Small talk', rImg: 'Images', rNone: '— the picked model —', free: 'free',
+      gBudget: 'Daily budget', gBudgetSub: 'A token limit per day. At the alert level you get one Telegram message; over the limit, work moves to a free model.',
+      bDaily: 'Tokens / day', bAlert: 'Alert at %', bFall: 'Then use', bAuto: '— any free model —', bTg: 'Telegram alert (phone link)', bHard: 'Hard stop when no free model is left',
+      bPerSub: 'Per-model limits, one per line: <code>model name = 200000</code>', bToday: 'today {0}', bOff: 'no limit', bOf: 'of {0}',
       loopOn: 'Loop guard: ON', loopOff: 'Loop guard: OFF', navPhone: 'Phone · Memory · Tokens',
       unified: 'Unified API key', unifiedSub: 'Use all your models from Claude Code or any Anthropic-compatible tool. Claude model names route to your best model automatically.',
       baseUrl: 'Base URL', apiKey: 'API key', setup: 'Setup (new terminal, then run claude)', copySetup: 'Copy setup', regen: 'Regenerate key',
@@ -573,6 +666,18 @@ const CLIENT_JS = String.raw`
       access: 'دسترسی کامل ساب‌ایجنت‌ها (دستور و ویرایش فایل)', accessSub: 'ساب‌ایجنتی که فهرست tools ندارد فقط می‌تواند بخواند و جستجو کند. ARA برای اجرای بعدی همان ابزارهای ایجنت اصلی را به آن می‌دهد (با بکاپ) و به ساب‌ایجنتِ در حال کار می‌گوید به‌جای چرخیدن دور خودش، دستورها را به ایجنت اصلی بدهد.',
       accessOn: 'دسترسی ساب‌ایجنت: روشن', accessOff: 'دسترسی ساب‌ایجنت: خاموش',
       loop: 'محافظ لوپ: جلوی تکرار بی‌فایده ابزار را بگیر', loopSub: 'وقتی ایجنت یک کار را با همان ورودی تکرار می‌کند و همان جواب را می‌گیرد (مثلاً مدام وضعیت را چک می‌کند یا همان دستور خراب را می‌زند)، ARA به آن می‌گوید دست نگه دارد و راه دیگری برود.',
+      gSave: 'ذخیره محافظ‌ها', gSaved: 'محافظ‌ها ذخیره شد', guards: 'محافظ‌ها', guardsSub: 'امنیت و صرفه‌جویی برای مدل‌های خودت. درخواست‌های مدل‌های خود گوگل دست نمی‌خورند.',
+      gBrake: 'ترمز دستور: قبل از کار خطرناک بپرس', gBrakeSub: 'فورس‌پوش، rm -rf، kubectl delete، DROP TABLE، curl | sh، ویرایش داخل .ssh، .aws، .kube یا .git و… اول همان پنجره Accept خود Antigravity می‌آید. دستورهای بی‌خطر مثل قبل اجرا می‌شوند.',
+      gLang: 'محافظ زبان: جواب عربی به سؤال فارسی نه', gLangSub: 'اگر مدل به زبان اشتباه جواب بدهد، جواب قبل از اینکه ببینی دور ریخته می‌شود و دوباره پرسیده می‌شود (یا به مدل بعدی می‌رود).',
+      gSlimP: 'پرامپت سبک: لیست کوتاه‌تر مهارت‌ها و ایجنت‌ها', gSlimPSub: 'Antigravity هر بار حدود ۶۵ هزار کاراکتر دستورالعمل می‌فرستد که نصفش توضیح طولانی مهارت‌هاست. اسم و مسیرها می‌مانند، توضیح‌ها یک‌خطی می‌شوند. قوانین خودت دست نمی‌خورند.',
+      gCache: 'کش پرامپت', gCacheSub: 'بخش ثابت پرامپت علامت می‌خورد تا Anthropic، OpenAI، DeepSeek و OpenRouter آن را کش‌شده حساب کنند (تا ۹۰٪ ارزان‌تر و شروع سریع‌تر).',
+      gRules: 'قانون‌های ترمز خودت', gRulesSub: 'هر خط یک قانون. <code>ask git push</code> · <code>deny: npm install =&gt; روی کامپیوترم نه</code> · <code>deny path: Modules/Billing</code>. هر پروژه هم می‌تواند در <code>.agents/ara-guard.txt</code> قانون خودش را بگذارد.',
+      gBuilt: 'قانون‌های آماده ({0})', gNoBrakes: 'هنوز ترمزی نخورده. کارهای خطرناک اینجا نشان داده می‌شوند.', hookOn: 'هوک فعال', hookOff: 'لایه گیت‌وی',
+      gRoutes: 'مسیر کارها', gRoutesSub: 'هر نوع کار را به مدل مناسبش بفرست. خالی = همان مدلی که انتخاب کردی. در چت، <code>@ara:اسم-مدل</code> مدل همان پیام را عوض می‌کند.',
+      rThink: 'فکر سنگین', rLong: 'چت طولانی', rLongT: '…بیشتر از توکن', rSub: 'زیرایجنت‌ها', rBg: 'گپ کوتاه', rImg: 'تصویر', rNone: '— همان مدل انتخابی —', free: 'رایگان',
+      gBudget: 'بودجه روزانه', gBudgetSub: 'سقف توکن در روز. سر حد هشدار یک پیام تلگرام می‌گیری؛ بعد از سقف، کار به مدل رایگان می‌رود.',
+      bDaily: 'توکن در روز', bAlert: 'هشدار در ٪', bFall: 'بعدش برو روی', bAuto: '— هر مدل رایگان —', bTg: 'هشدار تلگرام (اتصال گوشی)', bHard: 'اگر مدل رایگان نماند، کامل متوقف کن',
+      bPerSub: 'سقف هر مدل، هر خط یکی: <code>model name = 200000</code>', bToday: 'امروز {0}', bOff: 'بدون سقف', bOf: 'از {0}',
       loopOn: 'محافظ لوپ: روشن', loopOff: 'محافظ لوپ: خاموش', navPhone: 'گوشی · حافظه · توکن',
       unified: 'کلید API واحد', unifiedSub: 'از همهٔ مدل‌هایتان در Claude Code یا هر ابزار سازگار با Anthropic استفاده کنید. نام مدل‌های Claude خودکار به بهترین مدل شما هدایت می‌شوند.',
       baseUrl: 'آدرس پایه', apiKey: 'کلید API', setup: 'راه‌اندازی (در ترمینال جدید، بعد claude را اجرا کنید)', copySetup: 'کپی دستورها', regen: 'ساخت کلید جدید',
@@ -629,7 +734,7 @@ const CLIENT_JS = String.raw`
     b.addEventListener('click', function () {
       lang = b.getAttribute('data-lang');
       try { localStorage.setItem('ara.lang', lang); } catch (e) {}
-      applyLang(); render(); renderRouting(lastEvents); renderAutoState(autoToggle.checked); renderAraState(araToggle.checked); renderHealth(); applyProvider(); renderStats();
+      applyLang(); render(); renderRouting(lastEvents); renderAutoState(autoToggle.checked); renderAraState(araToggle.checked); renderHealth(); applyProvider(); renderStats(); if (G) renderGuards(G);
     });
   });
 
@@ -840,7 +945,8 @@ const CLIENT_JS = String.raw`
       var det = n ? '<div class="det">' + e.attempts.map(function (a) { return '<span class="x">' + esc(a.model) + '</span>: ' + esc(a.reason); }).join(' → ') + '</div>' : '';
       return '<div class="ev ' + cls + '" style="animation-delay:' + Math.min(i * 20, 200) + 'ms"><span class="bar"></span>' +
         '<div class="path"><span class="ask">' + esc(e.requested) + '</span>' + ic('arrow') + '<span class="fin">' + esc(e.final) + '</span>' +
-        (e.ara ? '<span class="badge">ARA −' + pct + '%</span>' : '') + '</div>' +
+        (e.ara ? '<span class="badge">ARA −' + pct + '%</span>' : '') +
+        (e.notes || []).slice(0, 3).map(function (x) { return ' <span class="badge n" dir="ltr" title="' + attr(x) + '">' + esc(x.length > 28 ? x.slice(0, 27) + '…' : x) + '</span>'; }).join('') + '</div>' +
         '<div class="meta"><span>' + (n ? n + ' ' + esc(n > 1 ? t('switches') : t('sw1')) : esc(t('direct'))) + (e.isStream ? ' · stream' : '') + '</span>' +
         '<span class="lat">' + ((e.durationMs || 0) / 1000).toFixed(1) + 's</span><span>' + fmtTime(e.ts) + '</span></div>' + det + '</div>';
     }).join('');
@@ -892,6 +998,80 @@ const CLIENT_JS = String.raw`
   bindToggle(accessToggle, 'subagentAccess', 'accessOn', 'accessOff', function (on) { accessToggle.checked = on; });
   bindToggle(loopToggle, 'loopGuard', 'loopOn', 'loopOff', function (on) { loopToggle.checked = on; });
   loadAutoState();
+
+  // ── guards ──
+  var G = null;
+  function fmtN(n) { n = n || 0; return n >= 1e6 ? (n / 1e6).toFixed(1).replace('.0', '') + 'M' : n >= 1000 ? Math.round(n / 1000) + 'k' : String(n); }
+  function fillSelect(el, models, first, val) {
+    el.innerHTML = '<option value="">' + esc(first) + '</option>' + models.map(function (m) {
+      return '<option value="' + attr(m.name) + '">' + esc(m.name) + (m.free ? ' · ' + esc(t('free')) : '') + '</option>';
+    }).join('');
+    if (val && !models.some(function (m) { return m.name === val; })) el.innerHTML += '<option value="' + attr(val) + '">' + esc(val) + '</option>';
+    el.value = val || '';
+  }
+  function perText(per) { return Object.keys(per || {}).map(function (k) { return k + ' = ' + per[k]; }).join('\n'); }
+  function perParse(txt) {
+    var out = {};
+    String(txt || '').split('\n').forEach(function (line) {
+      var i = line.lastIndexOf('=');
+      if (i < 1) return;
+      var k = line.slice(0, i).trim(), v = parseInt(line.slice(i + 1).trim(), 10);
+      if (k && v > 0) out[k] = v;
+    });
+    return out;
+  }
+  function renderGuards(d) {
+    if (!d || !d.settings) return;
+    G = d;
+    var g = d.settings;
+    $('gBrake').checked = g.commandBrake; $('gLang').checked = g.languageGuard; $('gSlim').checked = g.slimPrompt; $('gCache').checked = g.promptCache;
+    var hk = $('gHook'); hk.textContent = d.hookLive ? t('hookOn') : t('hookOff'); hk.className = 'gstate' + (d.hookLive ? ' on' : '');
+    if (document.activeElement !== $('gRulesTa')) $('gRulesTa').value = g.brakeRules || '';
+    $('gBuiltSum').textContent = t('gBuilt', (d.builtins || []).length);
+    $('gBuilt').innerHTML = (d.builtins || []).map(function (r) { return '<div class="' + r.kind + '"><b>' + esc(r.kind) + '</b> ' + esc(r.id) + ' <i>' + esc(r.why) + '</i></div>'; }).join('');
+    var br = d.brakes || [];
+    $('gBrakes').innerHTML = br.length ? br.slice(0, 8).map(function (b) {
+      return '<div class="' + b.action + '"><b>' + esc(b.action) + '</b> ' + esc(b.target.length > 120 ? b.target.slice(0, 119) + '…' : b.target) + ' <i>· ' + esc(b.why) + ' · ' + esc(b.layer) + ' · ' + fmtTime(b.ts) + '</i></div>';
+    }).join('') : '<div><i>' + esc(t('gNoBrakes')) + '</i></div>';
+    var ms = d.models || [], r = g.routes || {};
+    fillSelect($('rThink'), ms, t('rNone'), r.think); fillSelect($('rLong'), ms, t('rNone'), r.longContext);
+    fillSelect($('rSub'), ms, t('rNone'), r.subagent); fillSelect($('rBg'), ms, t('rNone'), r.background); fillSelect($('rImg'), ms, t('rNone'), r.image);
+    $('rLongT').value = String(r.longContextTokens || 60000);
+    var b = g.budget || {}, bu = d.budget || {};
+    fillSelect($('bFall'), ms.filter(function (m) { return m.free; }), t('bAuto'), b.fallback);
+    $('bDaily').value = b.dailyTokens ? String(b.dailyTokens) : '';
+    $('bAlert').value = String(Math.round((b.alertAt || 0.8) * 100));
+    $('bTg').checked = b.telegram !== false; $('bHard').checked = !!b.hardStop;
+    if (document.activeElement !== $('bPer')) $('bPer').value = perText(b.perModel);
+    var pct = bu.limit ? Math.min(100, Math.round((bu.today / bu.limit) * 100)) : 0;
+    var mt = $('bMeter'); mt.style.width = (bu.limit ? pct : 0) + '%'; mt.className = pct >= 100 ? 'over' : pct >= (b.alertAt || 0.8) * 100 ? 'warn' : '';
+    $('bToday').textContent = t('bToday', fmtN(bu.today));
+    $('bLimit').textContent = bu.limit ? t('bOf', fmtN(bu.limit)) + ' · ' + pct + '%' : t('bOff');
+    var ev = (bu.events || []).slice(0, 5).map(function (e) { return '<div><i>' + fmtTime(e.ts) + '</i> ' + esc(e.text) + '</div>'; });
+    (bu.perModel || []).forEach(function (p) { if (p.limit) ev.push('<div>' + esc(p.model) + ' <i>' + fmtN(p.used) + ' / ' + fmtN(p.limit) + '</i></div>'); });
+    $('bEvents').innerHTML = ev.join('');
+  }
+  function loadGuards() { fetchJSON('/api/guards', {}, 3).then(renderGuards).catch(function () {}); }
+  function saveGuards(patch, quiet) {
+    return post('/api/guards', patch).then(function (d) {
+      if (d.error) { toast(d.error, 'bad'); return; }
+      renderGuards(d);
+      if (!quiet) toast(t('gSaved'), 'ok');
+    }).catch(function () { toast(t('netErr'), 'bad'); });
+  }
+  [['gBrake', 'commandBrake'], ['gLang', 'languageGuard'], ['gSlim', 'slimPrompt'], ['gCache', 'promptCache']].forEach(function (x) {
+    $(x[0]).addEventListener('change', function () { var p = {}; p[x[1]] = $(x[0]).checked; saveGuards(p); });
+  });
+  $('gSave').addEventListener('click', function () {
+    var alertPct = Math.max(10, Math.min(99, parseInt($('bAlert').value, 10) || 80));
+    saveGuards({
+      brakeRules: $('gRulesTa').value,
+      routes: { think: $('rThink').value, longContext: $('rLong').value, longContextTokens: parseInt($('rLongT').value, 10) || 60000, subagent: $('rSub').value, background: $('rBg').value, image: $('rImg').value },
+      budget: { dailyTokens: parseInt($('bDaily').value, 10) || 0, alertAt: alertPct / 100, fallback: $('bFall').value, telegram: $('bTg').checked, hardStop: $('bHard').checked, perModel: perParse($('bPer').value) },
+    });
+  });
+  loadGuards();
+  setInterval(loadGuards, 15000);
 
   // ── team work ──
   var teamList = $('teamList'), teamSum = $('teamSum'), sameModelToggle = $('sameModelToggle'), laneInput = $('laneInput');

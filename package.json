@@ -1,6 +1,6 @@
 {
   "name": "ara-antigravity-gateway",
-  "version": "3.6.0",
+  "version": "3.7.0",
   "description": "Bring your own models to Google Antigravity: a local gateway with smart routing, failover and a model dashboard. By ARA TM.",
   "author": "ARA TM",
   "license": "Apache-2.0",

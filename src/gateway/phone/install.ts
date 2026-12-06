@@ -15,10 +15,15 @@ import { globalRoot, writeFileSafe } from '../customize/common';
 
 export const HOOK_KEY = 'ara-tm';
 
+/** File tools the command brake checks through the hook (besides run_command). */
+export const BRAKE_EDIT_TOOLS = ['write_to_file', 'replace_file_content', 'multi_replace_file_content'];
+
 export interface HookInstallOptions {
   port: number;
   waitMinutes: number;
   approveCommands: boolean;
+  /** Command brake: check risky commands and file edits before they run. */
+  brake?: boolean;
   /** Node binary to run the bridge with (default: the gateway's own). */
   nodePath?: string;
   platform?: NodeJS.Platform;
@@ -95,8 +100,11 @@ export function hookEntry(o: HookInstallOptions): Record<string, unknown> {
     SessionStart: [{ type: 'command', command: hookCommand('SessionStart', plat), timeout: 20 }],
     Stop: [{ type: 'command', command: hookCommand('Stop', plat), timeout: wait }],
   };
-  if (o.approveCommands) {
-    entry.PreToolUse = [{ matcher: 'run_command', hooks: [{ type: 'command', command: hookCommand('PreToolUse', plat), timeout: wait }] }];
+  if (o.approveCommands || o.brake) {
+    const pre = (matcher: string, timeout: number): Record<string, unknown> => ({ matcher, hooks: [{ type: 'command', command: hookCommand('PreToolUse', plat), timeout }] });
+    const list = [pre('run_command', o.approveCommands ? wait : 20)];
+    if (o.brake) for (const t of BRAKE_EDIT_TOOLS) list.push(pre(t, 20));
+    entry.PreToolUse = list;
   }
   return entry;
 }

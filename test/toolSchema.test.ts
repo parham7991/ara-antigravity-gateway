@@ -66,7 +66,7 @@ describe('tool calls are fitted to the schema the IDE declared (real app schema)
   // Every failure seen in the call logs on 2026-12-01/02.
   it.each([
     ['write_file', { Path: 'E:\\AI\\scratch\\eoeo_agent.conf', Content: CONF }],
-    ['read_file', { Path: 'E:\\AI\\ANTI\\OFFL\\main.py' }],
+    ['read_file', { Path: 'D:\\work\\shop\\main.py' }],
     ['manage_task', { Action: 'status', TaskId: 'task-1.2' }],
     ['update_focus', { focus: 'Fix nginx config in /etc/nginx/sites-available/agent.conf' }],
   ])('real failure case %s now validates', (name, args) => {

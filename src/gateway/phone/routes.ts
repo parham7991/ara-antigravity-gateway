@@ -36,12 +36,13 @@ import {
   type HookPayload,
 } from './hub';
 import { installHooks, uninstallHooks, hookStatus, syncHooks, hooksFile } from './install';
+import { loadGuardSettings } from '../guardSettings';
 
 const PREFIX = '/api/phone/';
 
-function hookOpts(port: number): { port: number; waitMinutes: number; approveCommands: boolean } {
+function hookOpts(port: number): { port: number; waitMinutes: number; approveCommands: boolean; brake: boolean } {
   const s = loadPhoneSettings();
-  return { port, waitMinutes: s.waitMinutes, approveCommands: s.approveCommands };
+  return { port, waitMinutes: s.waitMinutes, approveCommands: s.approveCommands, brake: loadGuardSettings().commandBrake };
 }
 
 /** Keeps an installed bridge in step with the port and settings (call at start-up). */

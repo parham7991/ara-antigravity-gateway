@@ -3,6 +3,17 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [3.6.0] - 2026-12-06
+
+### Added
+- **Sub-agent access** (default ON, dashboard switch): sub-agents get the same working tools as the main agent.
+  - Antigravity gives a custom sub-agent without a `tools` list only read/search tools under the `sandbox` command policy, so it cannot run commands or write files - seen live: a `backend-k8s` agent read files and then sent the parent "please run these commands" or tried `call_mcp_tool`.
+  - ARA learns the main agent's real tool names from its requests, finds sub-agent requests that lack `run_command`/`write_file`/`edit_file`, and fixes every agent file in the chat's project folders (from "Active Workspaces") and `~/.gemini/config/agents`: adds the main agent's working tools and `commandExecutionPolicy: auto` (risky commands still ask). Existing skills, body and other fields are kept, a `.ara-bak` backup is written, and agents with their own list are only completed, never cut down. Applies from the agent's next start.
+  - A sub-agent that is already running gets a short note: hand complete commands to the main agent with `send_message` instead of trying tools it does not have.
+  - *MCP · Skills · Agents*: a new "no working tools" check with a one-click **Give them full access**, and the project folders found are remembered (a folder you remove is never re-added).
+  - Team kit: `worker` gets the main agent's working tools, `reviewer` the same without write tools, `team-lead` keeps the default set.
+- **Loop guard** (default ON, dashboard switch): when the newest tool calls are the same tool with the same arguments and the same result three times in a row (timestamps ignored), the result gets a note telling the model to stop and change approach. For status polling (`manage_task`, `command_status`…) the polled tool is also hidden for that one turn. Live replay of a real chat that polled `manage_task status` every 5 s: with only a note the model kept polling (4/4); with the tool paused it moved on to real work (5/5). Normal work, progress that changes and two repeats are left alone.
+
 ## [3.5.0] - 2026-12-05
 
 ### Added
@@ -204,6 +215,8 @@ of the project it grew out of (see NOTICE).
 ### Removed
 - The Electron tray app, auto-updater, and the full replacement of Antigravity's `dist` folder. That replacement caused the black screen (`a.getState is not a function`) on Antigravity 2.36.
 
+[3.6.0]: https://github.com/parham7991/ara-antigravity-gateway/releases/tag/v3.6.0
+[3.5.0]: https://github.com/parham7991/ara-antigravity-gateway/releases/tag/v3.5.0
 [3.4.1]: https://github.com/parham7991/ara-antigravity-gateway/releases/tag/v3.4.1
 [3.4.0]: https://github.com/parham7991/ara-antigravity-gateway/releases/tag/v3.4.0
 [3.3.0]: https://github.com/parham7991/ara-antigravity-gateway/releases/tag/v3.3.0

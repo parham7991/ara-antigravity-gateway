@@ -408,6 +408,14 @@ export function renderDashboardPage(providers: PageProvider[], version: string):
           <div class="ot"><label class="check"><input type="checkbox" id="slimToggle" checked><span data-i18n="slim">Slim history: shorten old tool outputs in long chats</span></label>
             <p data-i18n="slimSub">Long chats re-send every old file read and command log on each turn. ARA keeps the newest ones whole and shortens older big ones - often half the tokens.</p></div>
         </div>
+        <div class="opt">
+          <div class="ot"><label class="check"><input type="checkbox" id="accessToggle" checked><span data-i18n="access">Sub-agents get full access (commands and file edits)</span></label>
+            <p data-i18n="accessSub">A custom sub-agent without a "tools" list can only read and search. ARA gives it the main agent's working tools for its next start (backup kept) and tells a running one to hand its commands to the main agent instead of looping.</p></div>
+        </div>
+        <div class="opt">
+          <div class="ot"><label class="check"><input type="checkbox" id="loopToggle" checked><span data-i18n="loop">Loop guard: stop repeated tool calls</span></label>
+            <p data-i18n="loopSub">When an agent repeats the same call and gets the same answer (status polling, the same failing command), ARA tells it to stop and change approach.</p></div>
+        </div>
       </section>
 
       <section class="panel" id="teamPanel">
@@ -510,7 +518,11 @@ const CLIENT_JS = String.raw`
       araMode: 'ARA Mode · context compaction', araModeSub: "When a chat outgrows a model's window, a judge model drops old tool output that's no longer needed. What stays is kept word for word.",
       notice: 'Show a short "routed to …" note inside answers',
       slim: 'Slim history: shorten old tool outputs in long chats', slimSub: 'Long chats re-send every old file read and command log on each turn. ARA keeps the newest ones whole and shortens older big ones - often half the tokens.',
-      slimOn: 'Slim history: ON', slimOff: 'Slim history: OFF', navPhone: 'Phone · Memory · Tokens',
+      slimOn: 'Slim history: ON', slimOff: 'Slim history: OFF',
+      access: 'Sub-agents get full access (commands and file edits)', accessSub: 'A custom sub-agent without a "tools" list can only read and search. ARA gives it the main agent\'s working tools for its next start (backup kept) and tells a running one to hand its commands to the main agent instead of looping.',
+      accessOn: 'Sub-agent access: ON', accessOff: 'Sub-agent access: OFF',
+      loop: 'Loop guard: stop repeated tool calls', loopSub: 'When an agent repeats the same call and gets the same answer (status polling, the same failing command), ARA tells it to stop and change approach.',
+      loopOn: 'Loop guard: ON', loopOff: 'Loop guard: OFF', navPhone: 'Phone · Memory · Tokens',
       unified: 'Unified API key', unifiedSub: 'Use all your models from Claude Code or any Anthropic-compatible tool. Claude model names route to your best model automatically.',
       baseUrl: 'Base URL', apiKey: 'API key', setup: 'Setup (new terminal, then run claude)', copySetup: 'Copy setup', regen: 'Regenerate key',
       keyHint: 'Anyone with this key can use your models. Regenerate it if it leaks.', show: 'Show', hide: 'Hide',
@@ -557,7 +569,11 @@ const CLIENT_JS = String.raw`
       araMode: 'ARA Mode · فشرده‌سازی کانتکست', araModeSub: 'وقتی گفتگو از ظرفیت مدل بیشتر شود، یک مدل داور خروجی‌های قدیمی و غیرضروری ابزارها را حذف می‌کند. هر چیزی که می‌ماند عیناً حفظ می‌شود.',
       notice: 'نمایش یادداشت کوتاه «مسیریابی به …» داخل پاسخ‌ها',
       slim: 'تاریخچه سبک: خروجی ابزارهای قدیمی را در چت‌های طولانی کوتاه کن', slimSub: 'چت‌های طولانی در هر نوبت همه فایل‌خوانی‌ها و لاگ‌های قدیمی را دوباره می‌فرستند. ARA جدیدترین‌ها را کامل نگه می‌دارد و قدیمی‌های بزرگ را کوتاه می‌کند - معمولاً نصف توکن.',
-      slimOn: 'تاریخچه سبک: روشن', slimOff: 'تاریخچه سبک: خاموش', navPhone: 'گوشی · حافظه · توکن',
+      slimOn: 'تاریخچه سبک: روشن', slimOff: 'تاریخچه سبک: خاموش',
+      access: 'دسترسی کامل ساب‌ایجنت‌ها (دستور و ویرایش فایل)', accessSub: 'ساب‌ایجنتی که فهرست tools ندارد فقط می‌تواند بخواند و جستجو کند. ARA برای اجرای بعدی همان ابزارهای ایجنت اصلی را به آن می‌دهد (با بکاپ) و به ساب‌ایجنتِ در حال کار می‌گوید به‌جای چرخیدن دور خودش، دستورها را به ایجنت اصلی بدهد.',
+      accessOn: 'دسترسی ساب‌ایجنت: روشن', accessOff: 'دسترسی ساب‌ایجنت: خاموش',
+      loop: 'محافظ لوپ: جلوی تکرار بی‌فایده ابزار را بگیر', loopSub: 'وقتی ایجنت یک کار را با همان ورودی تکرار می‌کند و همان جواب را می‌گیرد (مثلاً مدام وضعیت را چک می‌کند یا همان دستور خراب را می‌زند)، ARA به آن می‌گوید دست نگه دارد و راه دیگری برود.',
+      loopOn: 'محافظ لوپ: روشن', loopOff: 'محافظ لوپ: خاموش', navPhone: 'گوشی · حافظه · توکن',
       unified: 'کلید API واحد', unifiedSub: 'از همهٔ مدل‌هایتان در Claude Code یا هر ابزار سازگار با Anthropic استفاده کنید. نام مدل‌های Claude خودکار به بهترین مدل شما هدایت می‌شوند.',
       baseUrl: 'آدرس پایه', apiKey: 'کلید API', setup: 'راه‌اندازی (در ترمینال جدید، بعد claude را اجرا کنید)', copySetup: 'کپی دستورها', regen: 'ساخت کلید جدید',
       keyHint: 'هر کسی این کلید را داشته باشد می‌تواند از مدل‌های شما استفاده کند. اگر لو رفت، کلید جدید بسازید.', show: 'نمایش', hide: 'پنهان',
@@ -836,7 +852,7 @@ const CLIENT_JS = String.raw`
   loadRouting();
 
   // ── router switches ──
-  var autoToggle = $('autoToggle'), autoState = $('autoState'), araToggle = $('araToggle'), araState = $('araState'), araStats = $('araStats'), noticeToggle = $('noticeToggle'), slimToggle = $('slimToggle');
+  var autoToggle = $('autoToggle'), autoState = $('autoState'), araToggle = $('araToggle'), araState = $('araState'), araStats = $('araStats'), noticeToggle = $('noticeToggle'), slimToggle = $('slimToggle'), accessToggle = $('accessToggle'), loopToggle = $('loopToggle');
   function fmtK(n) { return n >= 1000 ? Math.round(n / 1000) + 'k' : String(n); }
   function renderAraStats(s) {
     if (!s) { araStats.style.display = 'none'; return; }
@@ -850,7 +866,7 @@ const CLIENT_JS = String.raw`
   function renderAraState(on) { araToggle.checked = on; araState.textContent = on ? 'ON' : 'OFF'; araState.className = 'state ' + (on ? 'on' : 'off'); }
   function loadAutoState() {
     fetchJSON('/api/router/status', {}, 5).then(function (s) {
-      renderAutoState(!!s.autoRouter); renderAraState(!!s.araMode); renderAraStats(s.ara || null); noticeToggle.checked = !!s.switchNotice; slimToggle.checked = s.slimHistory !== false;
+      renderAutoState(!!s.autoRouter); renderAraState(!!s.araMode); renderAraStats(s.ara || null); noticeToggle.checked = !!s.switchNotice; slimToggle.checked = s.slimHistory !== false; accessToggle.checked = s.subagentAccess !== false; loopToggle.checked = s.loopGuard !== false;
     }).catch(function () {
       autoState.className = 'state unknown'; autoState.textContent = '?'; araState.className = 'state unknown'; araState.textContent = '?';
     });
@@ -873,6 +889,8 @@ const CLIENT_JS = String.raw`
   bindToggle(araToggle, 'araMode', 'araOn', 'araOff', renderAraState);
   bindToggle(noticeToggle, 'switchNotice', 'noticeOn', 'noticeOff', function (on) { noticeToggle.checked = on; });
   bindToggle(slimToggle, 'slimHistory', 'slimOn', 'slimOff', function (on) { slimToggle.checked = on; });
+  bindToggle(accessToggle, 'subagentAccess', 'accessOn', 'accessOff', function (on) { accessToggle.checked = on; });
+  bindToggle(loopToggle, 'loopGuard', 'loopOn', 'loopOff', function (on) { loopToggle.checked = on; });
   loadAutoState();
 
   // ── team work ──

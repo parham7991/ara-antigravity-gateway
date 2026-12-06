@@ -22,6 +22,7 @@
  *   POST /api/customize/agents/update    {file, ...agent}
  *   POST /api/customize/agents/fix       {file, fix}
  *   POST /api/customize/agents/delete    {file}
+ *   POST /api/customize/agents/fix-all   {}  sub-agents without tools get the working tools
  *
  * These routes write files that make Antigravity start programs, so every
  * POST must carry "X-ARA-Control: 1". Browsers cannot add that header to a
@@ -35,6 +36,7 @@ import { parseTarget, listWorkspaces, addWorkspace, removeWorkspace, globalRoot 
 import * as mcp from './mcp';
 import * as skills from './skills';
 import * as agents from './subagents';
+import { fixAllAgents, subagentAccessState } from '../subagentAccess';
 
 const PREFIX = '/api/customize/';
 
@@ -68,6 +70,7 @@ export function customizeState(): unknown {
     skills: skills.listSkills(),
     agents: agents.listAgents(),
     toolGroups: agents.TOOL_GROUPS,
+    access: subagentAccessState(),
     models: agents.MODEL_TIERS,
     policies: agents.EXEC_POLICIES,
     teamKit: {
@@ -244,6 +247,10 @@ export function handleCustomizeRoute(req: http.IncomingMessage, res: http.Server
         return ok({ file: agents.updateAgent(str(p.file), agentInput(p)) }), true;
       case 'agents/fix':
         return ok({ message: agents.fixAgent(str(p.file), str(p.fix)) }), true;
+      case 'agents/fix-all': {
+        const r = fixAllAgents(false);
+        return ok({ fixed: r.fixed, skipped: r.skipped }), true;
+      }
       case 'agents/delete':
         return ok({ trash: agents.deleteAgent(str(p.file)) }), true;
       case 'team/install':

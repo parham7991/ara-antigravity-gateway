@@ -62,30 +62,76 @@ export function parseTarget(v: unknown): Target {
 
 const SETTINGS = 'customize.json';
 
-export function listWorkspaces(): string[] {
+interface WorkspaceSettings {
+  workspaces: string[];
+  /** Folders the user removed: never added back automatically. */
+  ignored: string[];
+}
+
+function readWorkspaceSettings(): WorkspaceSettings {
   try {
-    const raw = JSON.parse(fs.readFileSync(dataFile(SETTINGS), 'utf8')) as { workspaces?: unknown };
-    return Array.isArray(raw.workspaces) ? raw.workspaces.filter((w): w is string => typeof w === 'string') : [];
+    const raw = JSON.parse(fs.readFileSync(dataFile(SETTINGS), 'utf8')) as { workspaces?: unknown; ignored?: unknown };
+    const strs = (v: unknown): string[] => (Array.isArray(v) ? v.filter((w): w is string => typeof w === 'string') : []);
+    return { workspaces: strs(raw.workspaces), ignored: strs(raw.ignored) };
   } catch {
-    return [];
+    return { workspaces: [], ignored: [] };
   }
 }
 
+function writeWorkspaceSettings(s: WorkspaceSettings): void {
+  const uniq = (l: string[], max: number): string[] => [...new Set(l.map((w) => path.resolve(w)))].slice(0, max);
+  writeFileSafe(dataFile(SETTINGS), JSON.stringify({ workspaces: uniq(s.workspaces, 30), ignored: uniq(s.ignored, 100) }, null, 2) + '\n', false);
+}
+
+const samePath = (a: string, b: string): boolean =>
+  process.platform === 'win32' ? path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase() : path.resolve(a) === path.resolve(b);
+
+export function listWorkspaces(): string[] {
+  return readWorkspaceSettings().workspaces;
+}
+
 export function saveWorkspaces(list: string[]): void {
-  const uniq = [...new Set(list.map((w) => path.resolve(w)))].slice(0, 30);
-  writeFileSafe(dataFile(SETTINGS), JSON.stringify({ workspaces: uniq }, null, 2) + '\n', false);
+  writeWorkspaceSettings({ ...readWorkspaceSettings(), workspaces: list });
 }
 
 export function addWorkspace(dir: string): string {
   const abs = path.resolve(dir.trim().replace(/^"|"$/g, ''));
   if (!fs.existsSync(abs) || !fs.statSync(abs).isDirectory()) throw new Error(`Folder not found: ${abs}`);
-  saveWorkspaces([abs, ...listWorkspaces().filter((w) => w !== abs)]);
+  const cur = readWorkspaceSettings();
+  writeWorkspaceSettings({
+    workspaces: [abs, ...cur.workspaces.filter((w) => !samePath(w, abs))],
+    ignored: cur.ignored.filter((w) => !samePath(w, abs)),
+  });
   return abs;
 }
 
 export function removeWorkspace(dir: string): void {
   const abs = path.resolve(dir);
-  saveWorkspaces(listWorkspaces().filter((w) => w !== abs));
+  const cur = readWorkspaceSettings();
+  writeWorkspaceSettings({ workspaces: cur.workspaces.filter((w) => !samePath(w, abs)), ignored: [...cur.ignored, abs] });
+}
+
+/**
+ * Project folders Antigravity reported as open ("Active Workspaces" in its
+ * system prompt) are remembered automatically, so their agents, skills and
+ * MCP files are checked without the user adding the folder by hand. A folder
+ * the user removed stays removed. Returns the folders that were new.
+ */
+export function discoverWorkspaces(dirs: string[]): string[] {
+  const cur = readWorkspaceSettings();
+  const added: string[] = [];
+  for (const d of dirs) {
+    const abs = path.resolve(d.trim().replace(/^"|"$/g, ''));
+    if ([...cur.workspaces, ...added].some((w) => samePath(w, abs)) || cur.ignored.some((w) => samePath(w, abs))) continue;
+    try {
+      if (!fs.statSync(abs).isDirectory()) continue;
+    } catch {
+      continue;
+    }
+    added.push(abs);
+  }
+  if (added.length) writeWorkspaceSettings({ ...cur, workspaces: [...cur.workspaces, ...added] });
+  return added;
 }
 
 // ─── Safe writes ──────────────────────────────────────────────────────────

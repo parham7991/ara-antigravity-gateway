@@ -159,6 +159,7 @@ export function renderCustomizePage(version: string): string {
       <div class="sub" id="tkState" style="margin-top:8px"></div>
       <p class="muted" data-i18n="tkHow" style="margin-top:8px">How to use: pick "team-lead" as the agent in a new chat (or just say "split this between parallel sub-agents") and describe the whole job.</p>
     </section>
+    <div id="agAccess"></div>
     <div id="agList"></div>
   </div>
 </main>
@@ -207,6 +208,8 @@ const CLIENT_JS = String.raw`
       moveAll: 'Copy to the current folder', open: 'Path copied', copyPath: 'Copy path', disabledChip: 'off', allOk: 'All good',
       tkTitle: 'Team kit · parallel sub-agents', tkSub: 'Installs a team lead, a worker and a reviewer agent plus the parallel-team skill. Then one chat can split a job between sub-agents that run at the same time, and merge and check the result.',
       tkInstall: 'Install team kit', tkHow: 'How to use: pick "team-lead" as the agent in a new chat (or just say "split this between parallel sub-agents") and describe the whole job.',
+      accTitle: 'Sub-agents without working tools', accSub: 'These sub-agents have no "tools" list, so Antigravity lets them only read and search: no commands, no file edits. One click gives them the same working tools as the main agent (a backup of each file is kept). Start a new chat afterwards.',
+      accFix: 'Give them full access', accRecent: 'Seen without command/file tools:', accDone: 'Fixed: {0}', accNone: 'Nothing to fix.', accSkipped: 'Not changed: {0}',
       tkAll: 'Installed: {0}', tkMissing: 'Missing: {0}', tkNone: 'Not installed here yet', tkDone: 'Team kit: created {0}', tkSkipped: 'already there: {0}'
     },
     fa: {
@@ -232,6 +235,9 @@ const CLIENT_JS = String.raw`
       inherit: 'inherit (همان مدلی که در چت انتخاب شده)', pol_off: 'off (بدون اجرای دستور)', pol_auto: 'auto (برای کار خطرناک می‌پرسد)', pol_eager: 'eager (بدون پرسیدن اجرا می‌کند)', pol_sandbox: 'sandbox (پیش‌فرض)',
       moveAll: 'کپی به پوشه جدید', open: 'مسیر کپی شد', copyPath: 'کپی مسیر', disabledChip: 'خاموش', allOk: 'همه‌چیز درست است',
       tkTitle: 'کیت تیم · ساب‌ایجنت‌های همزمان', tkSub: 'یک ایجنت سرگروه، یک ایجنت کارگر، یک ایجنت بازبین و مهارت parallel-team را نصب می‌کند. بعد یک چت می‌تواند کار را بین چند ساب‌ایجنت همزمان تقسیم کند و نتیجه را جمع و بررسی کند.',
+      accTitle: 'ساب‌ایجنت‌های بدون ابزار کار', accSub: 'این ساب‌ایجنت‌ها فهرست tools ندارند، پس Antigravity فقط اجازه خواندن و جستجو به آن‌ها می‌دهد: نه دستور، نه ویرایش فایل. با یک کلیک همان ابزارهای ایجنت اصلی را می‌گیرند (از هر فایل بکاپ گرفته می‌شود). بعدش یک چت جدید باز کنید.',
+      accFix: 'دسترسی کامل بده', accRecent: 'بدون ابزار دستور/فایل دیده شد:', accDone: 'درست شد: {0}', accNone: 'چیزی برای درست کردن نیست.', accSkipped: 'تغییر نکرد: {0}',
+      'i:ag:no-tools': 'فهرست tools ندارد: به‌عنوان ساب‌ایجنت فقط می‌تواند بخواند و جستجو کند - نه دستور، نه ویرایش فایل. همان ابزارهای ایجنت اصلی را به آن بدهید.',
       tkInstall: 'نصب کیت تیم', tkHow: 'روش استفاده: در چت جدید ایجنت «team-lead» را انتخاب کنید (یا فقط بنویسید «این کار را بین ساب‌ایجنت‌ها تقسیم کن و همزمان اجرا کن») و کل کار را توضیح دهید.',
       tkAll: 'نصب شده: {0}', tkMissing: 'نصب نشده: {0}', tkNone: 'هنوز اینجا نصب نشده', tkDone: 'کیت تیم: ساخته شد {0}', tkSkipped: 'از قبل بود: {0}',
       'i:ag:no-team-tools': 'این ایجنت نمی‌تواند ساب‌ایجنت بسازد: invoke_subagent را به ابزارهایش اضافه کنید تا بتواند کار را همزمان تقسیم کند.',
@@ -532,7 +538,25 @@ const CLIENT_JS = String.raw`
   });
 
   // ── agents ──
+  function renderAccess() {
+    var box = $('agAccess'); if (!box) return;
+    var need = S.agents.filter(function (a) { return a.issues.some(function (i) { return i.code === 'no-tools'; }) && !a.mainAgent; });
+    var recent = (S.access && S.access.limited) || [];
+    if (!need.length && !recent.length) { box.innerHTML = ''; return; }
+    box.innerHTML = '<section class="panel" style="margin-bottom:18px;border-color:#d97706"><div class="ph">' + ic('route') + '<h2>' + esc(t('accTitle')) + '</h2></div>' +
+      '<p class="psub">' + esc(t('accSub')) + '</p>' +
+      (need.length ? '<div class="sub">' + need.map(function (a) { return esc(a.name); }).join(' · ') + '</div>' : '') +
+      (recent.length ? '<div class="sub" style="margin-top:6px">' + esc(t('accRecent')) + ' ' + recent.slice(0, 5).map(function (r) { return esc(r.title) + ' (' + esc(r.missing.join(', ')) + ')'; }).join(' · ') + '</div>' : '') +
+      (need.length ? '<div class="row"><button class="btn primary" id="accFix">' + ic('check') + esc(t('accFix')) + '</button></div>' : '') + '</section>';
+    var b = $('accFix');
+    if (b) b.onclick = function () {
+      api('agents/fix-all', {}).then(function (r) {
+        toast(r.fixed && r.fixed.length ? t('accDone', r.fixed.join(', ')) : (r.skipped && r.skipped.length ? t('accSkipped', r.skipped.join('; ')) : t('accNone')), 'ok'); load();
+      }).catch(err);
+    };
+  }
   function renderAgents() {
+    renderAccess();
     var list = S.agents;
     if (!list.length) { $('agList').innerHTML = '<div class="box empty2">' + t('noAgents') + '</div>'; return; }
     var groups = {};

@@ -31,6 +31,25 @@ export const IDE_TOOLS = [
 
 export const KNOWN_TOOLS = [...APP_TOOLS, ...IDE_TOOLS];
 
+/**
+ * Tools a working sub-agent gets from the "full-tools" fix. ARA learns the
+ * exact names from the main agent's requests (see subagentAccess.ts); until
+ * then the App names are used.
+ */
+let workTools: () => string[] = () => [
+  'read_file', 'write_file', 'edit_file', 'run_command', 'search_web', 'manage_task',
+  'send_message', 'schedule', 'call_mcp_tool', 'list_resources', 'read_resource',
+];
+export function setWorkToolsProvider(fn: () => string[]): void {
+  workTools = fn;
+}
+/** The working tool list for this machine's Antigravity build. */
+export function currentWorkTools(): string[] {
+  return workTools();
+}
+/** Main-agent extras added when the fixed agent can also be picked as the main agent. */
+const MAIN_EXTRAS = ['ask_question', 'update_steps', 'invoke_subagent', 'manage_subagents'];
+
 export const TOOL_GROUPS: { label: string; tools: string[] }[] = [
   { label: 'Files', tools: ['read_file', 'write_file', 'edit_file'] },
   { label: 'Commands', tools: ['run_command'] },
@@ -143,6 +162,16 @@ export function inspectAgent(p: AgentPlace, allNames?: Map<string, number>): Age
       return c ? `${t} → ${c}` : `${t} (unknown)`;
     });
     issues.push({ level: 'error', code: 'unknown-tools', message: `Unknown tool name(s): ${hints.join(', ')}. Antigravity's docs warn this can make the subagent hang.`, fix: 'fix-tools' });
+  }
+  // No tools list: Antigravity's default is an empty list, so the agent can
+  // read and search but cannot run commands or change files.
+  if (fm.closed && d.subagent !== false && tools.length === 0 && typeof toolsRaw !== 'string') {
+    issues.push({
+      level: 'warn',
+      code: 'no-tools',
+      message: 'No "tools" list: as a sub-agent it can only read and search - no commands, no file edits. Give it the same working tools as the main agent.',
+      fix: 'full-tools',
+    });
   }
   const dup = tools.filter((t, i) => tools.indexOf(t) !== i);
   if (dup.length) issues.push({ level: 'info', code: 'dup-tools', message: `Listed twice: ${[...new Set(dup)].join(', ')}.`, fix: 'fix-tools' });
@@ -272,6 +301,30 @@ export function fixAgent(file: string, fix: string): string {
       d.tools = list;
     });
     return added.length ? `Added: ${added.join(', ')}.` : 'Team tools were already there.';
+  }
+  if (fix === 'full-tools') {
+    const added: string[] = [];
+    let policy = '';
+    rewrite(file, (d) => {
+      const list = asList(d.tools);
+      const base = workTools();
+      // The extras are App names; IDE builds name their tools differently.
+      const want = [...base, ...(d.mainAgent !== false && base.includes('read_file') ? MAIN_EXTRAS : [])];
+      for (const t of want) {
+        if (!list.includes(t)) {
+          list.push(t);
+          added.push(t);
+        }
+      }
+      d.tools = list;
+      // The default policy is "sandbox"; background sub-agents that work on
+      // servers need the normal one (risky commands still ask first).
+      if (d.commandExecutionPolicy === undefined || d.commandExecutionPolicy === null || d.commandExecutionPolicy === '') {
+        d.commandExecutionPolicy = 'auto';
+        policy = ' Commands: auto.';
+      }
+    });
+    return (added.length ? `Added tools: ${added.join(', ')}.` : 'It already had the working tools.') + policy;
   }
   if (fix === 'model-inherit') {
     rewrite(file, (d) => {

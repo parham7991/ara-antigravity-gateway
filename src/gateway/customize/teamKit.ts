@@ -8,14 +8,20 @@
  *   skills/parallel-team/    the playbook any agent (including the default
  *                            one) follows when work can run in parallel
  *
- * No agent pins a tool list: Antigravity's IDE and App use different tool
- * names, and one wrong name in "tools" makes a sub-agent hang. Existing files
- * are never overwritten.
+ * Antigravity gives a sub-agent only the tools in its "tools" list (empty by
+ * default = read and search only), so the worker and reviewer get explicit
+ * lists. The names come from the main agent's own requests, because the IDE
+ * and the App name their tools differently and one wrong name makes a
+ * sub-agent hang. The team lead (a main agent) keeps the full default set.
+ * Existing files are never overwritten.
  */
 import * as fs from 'fs';
 import * as path from 'path';
 import { Target, rootFor, writeFileSafe } from './common';
 import { writeFrontmatter } from './frontmatter';
+import { currentWorkTools } from './subagents';
+
+const WRITE_TOOLS = new Set(['write_file', 'edit_file', 'write_to_file', 'replace_file_content', 'multi_replace_file_content']);
 
 export const TEAM_SKILL = 'parallel-team';
 
@@ -135,7 +141,7 @@ function kitFiles(t: Target): KitFile[] {
         commandExecutionPolicy: 'auto',
         mainAgent: main,
         subagent: !main,
-        ...(main ? { skills: [TEAM_SKILL] } : {}),
+        ...(main ? { skills: [TEAM_SKILL] } : { tools: name === 'reviewer' ? currentWorkTools().filter((x) => !WRITE_TOOLS.has(x)) : currentWorkTools() }),
       },
       prompt.trim(),
     ),

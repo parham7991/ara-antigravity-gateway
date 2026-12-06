@@ -110,6 +110,8 @@ import {
 import * as dashboard from './dashboard';
 import { handleCustomizeRoute } from './customize/routes';
 import { slimBody } from './slim';
+import { checkSubagentAccess } from './subagentAccess';
+import { guardLoops } from './loopGuard';
 import { handlePhoneRoute, syncPhoneHooks } from './phone/routes';
 import { restartPhone, stopPhone } from './phone/hub';
 import { renderPhonePage } from './phonePage';
@@ -237,6 +239,19 @@ export interface RouterSettings {
    * Default: ON.
    */
   slimHistory: boolean;
+  /**
+   * Sub-agent access: custom sub-agents whose agent file has no tools list
+   * get the main agent's working tools (run_command, file edits) on their
+   * next start, and a running one is told to hand commands to its parent
+   * instead of looping on workarounds. Default: ON.
+   */
+  subagentAccess: boolean;
+  /**
+   * Loop guard: when the newest tool calls repeat with the same arguments and
+   * the same result (status polling, the same failing command), add a short
+   * note telling the model to stop and change approach. Default: ON.
+   */
+  loopGuard: boolean;
 }
 
 /** Reads router_settings.json; notes default OFF, everything else ON. */
@@ -250,12 +265,14 @@ export function loadRouterSettings(): RouterSettings {
       parallelLimit: clampParallel(raw.parallelLimit),
       teamSameModel: raw.teamSameModel !== false,
       slimHistory: raw.slimHistory !== false,
+      subagentAccess: raw.subagentAccess !== false,
+      loopGuard: raw.loopGuard !== false,
     };
     teamOptions.sameModel = settings.teamSameModel;
     return settings;
   } catch {
     teamOptions.sameModel = true;
-    return { autoRouter: true, araMode: true, switchNotice: false, parallelLimit: 0, teamSameModel: true, slimHistory: true };
+    return { autoRouter: true, araMode: true, switchNotice: false, parallelLimit: 0, teamSameModel: true, slimHistory: true, subagentAccess: true, loopGuard: true };
   }
 }
 
@@ -1043,6 +1060,24 @@ function knownAgentNames(): string[] {
   return names;
 }
 
+/** Prepared body per client body (retries and fallbacks reuse it). */
+const accessChecked = new WeakMap<object, GeminiRequestBody>();
+function withSubagentAccess(body: GeminiRequestBody): GeminiRequestBody {
+  const done = accessChecked.get(body);
+  if (done) return done;
+  const settings = loadRouterSettings();
+  let out = checkSubagentAccess(body, settings.subagentAccess).body;
+  if (settings.loopGuard) {
+    const g = guardLoops(out);
+    if (g.loop) {
+      out = g.body;
+      log.warn(`[Loop] ${g.loop.name} repeated ${g.loop.count}x with the same result - told the model to stop${g.paused ? `, ${g.loop.name} paused for this turn` : ''}`);
+    }
+  }
+  accessChecked.set(body, out);
+  return out;
+}
+
 /** Client responses already registered with the team tracker / lanes. */
 const teamTracked = new WeakSet<http.ServerResponse>();
 
@@ -1325,9 +1360,11 @@ export function handleCustomModelRequest(
 
   // Slim history: long chats re-send every old tool output each turn.
   // Shorten the old, big ones (the newest stay whole) before translating.
-  let sendBody = geminiBody;
+  // Sub-agent access: learn tool names / project folders, fix agent files
+  // and brief a sub-agent that started without command or file tools.
+  let sendBody = withSubagentAccess(geminiBody);
   if (loadRouterSettings().slimHistory) {
-    const slim = slimBody(geminiBody);
+    const slim = slimBody(sendBody);
     if (slim.stats) {
       sendBody = slim.body;
       slimSaved = slim.stats.savedTokens;
@@ -2243,6 +2280,8 @@ function handleDashboardRoute(
         parallelLimit: s.parallelLimit,
         teamSameModel: s.teamSameModel,
         slimHistory: s.slimHistory,
+        subagentAccess: s.subagentAccess,
+        loopGuard: s.loopGuard,
         ara: lastAraStats(),
       });
       return true;
@@ -2257,7 +2296,9 @@ function handleDashboardRoute(
       const parallelLimit = parsed.parallelLimit === undefined ? cur.parallelLimit : clampParallel(parsed.parallelLimit);
       const teamSameModel = parsed.teamSameModel === undefined ? cur.teamSameModel : parsed.teamSameModel !== false;
       const slimHistory = parsed.slimHistory === undefined ? cur.slimHistory : parsed.slimHistory !== false;
-      if (!saveRouterSettings({ autoRouter: enabled, araMode, switchNotice, parallelLimit, teamSameModel, slimHistory })) {
+      const subagentAccess = parsed.subagentAccess === undefined ? cur.subagentAccess : parsed.subagentAccess !== false;
+      const loopGuard = parsed.loopGuard === undefined ? cur.loopGuard : parsed.loopGuard !== false;
+      if (!saveRouterSettings({ autoRouter: enabled, araMode, switchNotice, parallelLimit, teamSameModel, slimHistory, subagentAccess, loopGuard })) {
         json(500, { error: 'Could not write router_settings.json (see proxy log).' });
         return true;
       }
@@ -2265,9 +2306,9 @@ function handleDashboardRoute(
       log.info(
         `[Router] Auto Rotation ${enabled ? 'ON' : 'OFF'}, ARA Mode ${araMode ? 'ON' : 'OFF'}, switch notice ${switchNotice ? 'ON' : 'OFF'}, ` +
           `parallel limit ${parallelLimit || 'none'}, sub-agents on same model ${teamSameModel ? 'ON' : 'OFF'}, ` +
-          `slim history ${slimHistory ? 'ON' : 'OFF'} via dashboard`,
+          `slim history ${slimHistory ? 'ON' : 'OFF'}, sub-agent access ${subagentAccess ? 'ON' : 'OFF'}, loop guard ${loopGuard ? 'ON' : 'OFF'} via dashboard`,
       );
-      json(200, { autoRouter: enabled, araMode, switchNotice, parallelLimit, teamSameModel, slimHistory });
+      json(200, { autoRouter: enabled, araMode, switchNotice, parallelLimit, teamSameModel, slimHistory, subagentAccess, loopGuard });
       return true;
     }
 

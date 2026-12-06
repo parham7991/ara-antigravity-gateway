@@ -22,6 +22,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Fixed
 - `findModelByName` could not match names with brackets, e.g. `@ara:gpt-oss-120b-free` for "gpt-oss-120b (free)".
 - Cached tokens reported by providers were parsed but not saved with each request.
+- Brake path rules written with `/` (`deny path: billing/`) now also match Windows paths with `\`.
 
 ### Tests
 - 120+ new tests (820 in total), including guards end-to-end over real sockets: an Arabic answer replaced in streams and normal replies, a force push turned into a question and allowed after "yes", the slim prompt reaching the upstream, `@ara:` and sub-agent routes, the budget hand-over, cached tokens in usage and the `/api/guards` API.

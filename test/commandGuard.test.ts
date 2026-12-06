@@ -140,6 +140,8 @@ describe('command brake: your own rules', () => {
     expect(hit?.action).toBe('deny');
     expect(hit?.why).toBe('no installs on my PC');
     expect(checkToolCall('write_to_file', { TargetFile: 'src/Modules/Billing/Http/Controller.php' }, rules)?.action).toBe('ask');
+    // Windows paths with backslashes match rules written with "/"
+    expect(checkToolCall('write_to_file', { TargetFile: 'C:\\shop\\src\\Modules\\Billing\\Http\\Controller.php' }, rules)?.action).toBe('ask');
     expect(checkToolCall('write_to_file', { TargetFile: 'config/secret/key.txt' }, rules)?.why).toBe('keep out');
     expect(checkToolCall('run_command', { CommandLine: 'git push origin production' }, rules)?.source).toBe('custom');
   });

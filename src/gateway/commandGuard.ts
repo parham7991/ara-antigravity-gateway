@@ -222,8 +222,11 @@ export function checkToolCall(name: string, args: unknown, rules: BrakeRule[]): 
     const list = r.kind === 'cmd' ? commands : paths;
     for (const t of list) {
       const text = t.replace(/\s+/g, ' ');
-      if (!r.re.test(text)) continue;
-      if (r.skip && r.skip(text)) continue;
+      // Windows paths use backslashes: a rule written as "billing/" must also match "src\billing\a.php"
+      const alt = r.kind === 'path' && text.includes('\\') ? text.replace(/\\/g, '/') : '';
+      const seen = r.re.test(text) ? text : alt && r.re.test(alt) ? alt : '';
+      if (!seen) continue;
+      if (r.skip && r.skip(seen)) continue;
       const hit: BrakeHit = { tool: name, target: t.length > 400 ? t.slice(0, 400) + '…' : t, rule: r.id, why: r.why, action: r.action, source: r.source };
       if (hit.action === 'deny') return hit;
       best ||= hit;

@@ -4,7 +4,7 @@ import { TASK_RESIDENT } from './constants';
 import { deployRuntime, gatewayEntry } from './runtime';
 import * as S from './system';
 import { IdeTarget, readState, writeState, clearState } from './targets';
-import { ok, step, warn, UserError } from './ui';
+import { info, ok, step, warn, UserError } from './ui';
 
 const KEY = 'jetski.cloudCodeUrl';
 
@@ -60,9 +60,9 @@ function setSetting(file: string, url: string | null): void {
 export async function installIde(t: IdeTarget, opt: { port: number; nodePath: string; launch: boolean }): Promise<void> {
   step(1, 4, 'Installing gateway runtime');
   const priorPort = readState()?.port;
-  if (priorPort && priorPort !== opt.port) await S.shutdownIdentifiedGateway(priorPort);
   const available = await S.freePort(opt.port);
   if (!available.freed) throw new UserError(`Port ${opt.port} is unavailable: ${available.blocker || 'unknown blocker'}.`, 'Choose an unused port; unrelated processes were not terminated.');
+  if (priorPort && priorPort !== opt.port) await S.shutdownIdentifiedGateway(priorPort);
   const rt = deployRuntime();
   ok(rt);
 
@@ -100,9 +100,10 @@ export async function installIde(t: IdeTarget, opt: { port: number; nodePath: st
 export async function uninstallIde(t: IdeTarget): Promise<void> {
   const port = readState()?.port || 50999;
   step(1, 3, 'Stopping gateway');
-  await S.shutdownIdentifiedGateway(port);
+  const stopRequested = await S.shutdownIdentifiedGateway(port);
   S.removeStartupEntry(TASK_RESIDENT);
-  ok('stopped');
+  if (stopRequested) ok('gateway shutdown requested');
+  else info('no responding ARA gateway was stopped');
   step(2, 3, `Removing ${KEY}`);
   const backup = t.settingsFile + '.ara-orig';
   if (fs.existsSync(backup)) {

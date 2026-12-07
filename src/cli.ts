@@ -167,7 +167,7 @@ export async function main(argv: string[]): Promise<number> {
         return -1; // keep running
       case 'stop': {
         const okStop = await S.shutdownIdentifiedGateway(portOf(flags));
-        console.log(okStop ? 'Gateway stopped.' : 'Gateway was not running.');
+        console.log(okStop ? 'Gateway shutdown requested.' : 'No responding ARA gateway was stopped.');
         break;
       }
       case 'status':

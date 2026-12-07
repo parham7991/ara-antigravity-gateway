@@ -141,9 +141,9 @@ export async function installClassic(t: ClassicTarget, opt: InstallOptions): Pro
   try {
     step(1, total, 'Installing gateway runtime');
     const prevState = readState();
-    if (prevState && prevState.port !== opt.port) await S.shutdownIdentifiedGateway(prevState.port);
     const available = await S.freePort(opt.port);
     if (!available.freed) throw new UserError(`Port ${opt.port} is unavailable: ${available.blocker || 'unknown blocker'}.`, 'Choose an unused port; unrelated processes were not terminated.');
+    if (prevState && prevState.port !== opt.port) await S.shutdownIdentifiedGateway(prevState.port);
     const rt = deployRuntime();
     ok(rt);
 

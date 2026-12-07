@@ -88,7 +88,7 @@
               <a href="#steering">Task routes<span>A model for each kind of work</span></a>
             </div>
             <a class="menu-card span-3 start-10" href="#guards">
-              <div class="panel"><img class="frame__img" src="assets/guards.webp" alt="The Guards panel in the ARA dashboard" loading="lazy"></div>
+              <div class="menu-card__symbol" aria-hidden="true">✳</div>
               <span class="t-card">New in 3.7</span>
               <span class="t-small muted">Six guards, each with its own switch</span>
             </a>
@@ -114,10 +114,10 @@
   <section class="hero hero--split ground-inverse" data-enter aria-labelledby="hero-h">
     <div class="wrap"><div class="hero-text grid hero__grid">
       <div class="hero__text span-5">
-        <p class="hero__kicker"><span class="dot" aria-hidden="true"></span>Version 3.7.0 adds six guards</p>
+        <p class="hero__kicker"><span class="dot" aria-hidden="true"></span>A local gateway by ARA Team</p>
         <h1 id="hero-h">Your models.<br><span class=hero-accent>Your rules.</span><br>Inside Antigravity.</h1>
         <p class="hero__lead">A small gateway on your PC puts Claude, DeepSeek, Kimi, Groq or Ollama in Antigravity's model picker and stops risky commands before they run. Free for Windows 10 and 11.</p>
-        <div class="btn-row"><a class="btn btn--primary" href="https://github.com/parham7991/ara-antigravity-gateway/releases/latest">Download for Windows<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a><a class="btn btn--secondary" href="#brake">Try the command brake</a></div>
+        <div class="btn-row"><a class="btn btn--primary" href="https://github.com/parham7991/ara-antigravity-gateway/releases/latest">Download for Windows<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a><a class="btn btn--secondary" href="#demo">Explore the dashboard</a></div>
         <div class="hero__signature"><span>LOCAL FIRST</span><i></i><span>OPEN SOURCE</span><i></i><span>WINDOWS</span></div>
       </div>
       <div class="hero__media span-6 start-7 route-stage" data-scene="loading">
@@ -134,16 +134,18 @@
     </div></div>
   </section>
 
-  <section class="section" id="models" aria-labelledby="models-h">
+  <section class="section product-tour" id="demo" aria-labelledby="demo-h">
     <div class="wrap">
-      <div class="grid">
-        <h2 class="span-5" id="models-h"><svg class="feature-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.97 12.92A2 2 0 0 0 2 14.63v3.24a2 2 0 0 0 .97 1.71l3 1.8a2 2 0 0 0 2.06 0L12 19v-5.5l-5-3z" /> <path d="m7 16.5-4.74-2.85" /> <path d="m7 16.5 5-3" /> <path d="M7 16.5v5.17" /> <path d="M12 13.5V19l3.97 2.38a2 2 0 0 0 2.06 0l3-1.8a2 2 0 0 0 .97-1.71v-3.24a2 2 0 0 0-.97-1.71L17 10.5z" /> <path d="m17 16.5-5-3" /> <path d="m17 16.5 4.74-2.85" /> <path d="M17 16.5v5.17" /> <path d="M7.97 4.42A2 2 0 0 0 7 6.13v4.37l5 3 5-3V6.13a2 2 0 0 0-.97-1.71l-3-1.8a2 2 0 0 0-2.06 0z" /> <path d="M12 8 7.26 5.15" /> <path d="m12 8 4.74-2.85" /> <path d="M12 13.5V8" /></svg><br>Models you add sit next to Gemini</h2>
-        <div class="span-6 start-7 stack-4">
-          <p class="t-lead">Pick a provider in the local dashboard, paste a key and press Test. The model appears in Antigravity's picker at once. Keys stay on your PC, encrypted with AES-256-GCM.</p>
-          <p><a class="link" href="https://github.com/parham7991/ara-antigravity-gateway#readme">Read the README</a></p>
-        </div>
+      <div class="tour-intro">
+        <div><p class="tour-eyebrow">01 / THE PRODUCT</p><h2 id="demo-h">Get a feel for the real dashboard.</h2></div>
+        <div class="tour-copy"><p>Search the sample models, try the switches or add a model. This is the actual dashboard interface, running entirely in your browser with simulated responses.</p><p class="tour-note">Demo only · No account, API key, device changes or provider connection.</p></div>
       </div>
-      <div class="shot fill"><img src="assets/dashboard.webp" alt="The ARA dashboard with seven models, the router and live routing activity" width="1440" height="1560" loading="lazy"></div>
+      <div class="demo-shell">
+        <div class="demo-shell__bar"><span><i></i> INTERACTIVE PREVIEW</span><span>SAMPLE DATA</span></div>
+        <iframe class="demo-frame" src="demo/?lang=en" title="Interactive dashboard preview with sample data" sandbox="allow-scripts allow-modals" loading="lazy"></iframe>
+      </div>
+      <div class="tour-foot"><span>Preview reflects the current main source; the downloadable release may look different.</span><a class="link" href="demo/?lang=en">Open full-size preview ↗</a></div>
+      <noscript><p>The interactive preview requires JavaScript.</p></noscript>
     </div>
   </section>
 
@@ -161,7 +163,7 @@
             <li><span class="rows__name">Daily budget</span><p>One Telegram message at 80%, then work moves to a free model.</p></li>
           </ul>
         </div>
-        <div class="frame frame--photo frame--fill span-6 start-7 tall-shot"><img class="frame__img" src="assets/guards.webp" alt="The Guards panel: command brake, language guard, slim prompt, prompt cache, your brake rules and task routes" loading="lazy"></div>
+        <div class="guard-story span-6 start-7"><p class="tour-eyebrow">02 / GUARDS</p><div class="guard-story__mark" aria-hidden="true">✳</div><p class="guard-story__statement">More control.<br>Less busywork.</p><p>Explore every switch in the interactive preview above. The real gateway applies your choices locally.</p><a class="link" href="#demo">Explore the panel ↑</a></div>
       </div>
     </div>
   </section>

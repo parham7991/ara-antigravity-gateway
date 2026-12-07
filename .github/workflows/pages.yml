@@ -3,7 +3,7 @@ name: Website
 on:
   push:
     branches: [main]
-    paths: ['site/**', 'src/gateway/commandGuard.ts', 'package.json', '.github/workflows/pages.yml']
+    paths: ['site/**', 'src/gateway/commandGuard.ts', 'src/gateway/dashboardPage.ts', 'src/gateway/dashboard.ts', 'package.json', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:
@@ -33,6 +33,10 @@ jobs:
           git diff --exit-code -- site/index.html site/fa/index.html
       - run: npm ci
       - run: npm run build
+      - name: Check dashboard demo is up to date
+        run: |
+          node site/tools/build-demo.cjs
+          git diff --exit-code -- site/demo/index.html
       # the "try the brake" box uses the gateway's real rules
       - run: node site/tools/export-rules.cjs
       - name: Prepare site

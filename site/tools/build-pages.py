@@ -172,7 +172,7 @@ def build(lang):
               <a href="#steering">{T('Task routes', 'مسیر کارها')}<span>{T('A model for each kind of work', 'برای هر نوع کار یک مدل')}</span></a>
             </div>
             <a class="menu-card span-3 start-10" href="#guards">
-              <div class="panel"><img class="frame__img" src="{P}assets/guards{'-fa' if fa else ''}.webp" alt="{T('The Guards panel in the ARA dashboard', 'بخش محافظ‌ها در داشبورد ARA')}" loading="lazy"></div>
+              <div class="menu-card__symbol" aria-hidden="true">✳</div>
               <span class="t-card">{T('New in 3.7', 'تازهٔ ۳.۷')}</span>
               <span class="t-small muted">{T('Six guards, each with its own switch', 'شش محافظ، هر کدام با کلید خودش')}</span>
             </a>
@@ -198,11 +198,11 @@ def build(lang):
   <section class="hero hero--split ground-inverse" data-enter aria-labelledby="hero-h">
     <div class="wrap"><div class="hero-text grid hero__grid">
       <div class="hero__text span-5">
-        <p class="hero__kicker"><span class="dot" aria-hidden="true"></span>{T('Version 3.7.0 adds six guards', 'نسخهٔ ۳.۷.۰ با شش محافظ تازه')}</p>
+        <p class="hero__kicker"><span class="dot" aria-hidden="true"></span>{T('A local gateway by ARA Team', 'گیت‌وی محلی از تیم ARA')}</p>
         <h1 id="hero-h">{T('Your models.<br><span class=hero-accent>Your rules.</span><br>Inside Antigravity.', 'مدل شما.<br><span class=hero-accent>قانون شما.</span><br>در <bdi dir=ltr>Antigravity</bdi>')}</h1>
         <p class="hero__lead">{T("A small gateway on your PC puts Claude, DeepSeek, Kimi, Groq or Ollama in Antigravity's model picker and stops risky commands before they run. Free for Windows 10 and 11.",
                                  "یک گیت‌وی کوچک روی کامپیوتر شما، <bdi dir=ltr>Claude, DeepSeek, Kimi, Groq</bdi> یا <bdi dir=ltr>Ollama</bdi> را به فهرست مدل‌های <bdi dir=ltr>Antigravity</bdi> می‌آورد و جلوی دستورهای خطرناک را پیش از اجرا می‌گیرد. رایگان برای ویندوز ۱۰ و ۱۱.")}</p>
-        <div class="btn-row"><a class="btn btn--primary" href="{DL}">{main_action}{ARROW}</a><a class="btn btn--secondary" href="#brake">{T('Try the command brake', 'ترمز دستور را امتحان کنید')}</a></div>
+        <div class="btn-row"><a class="btn btn--primary" href="{DL}">{main_action}{ARROW}</a><a class="btn btn--secondary" href="#demo">{T('Explore the dashboard', 'پنل را امتحان کنید')}</a></div>
         <div class="hero__signature"><span>{T('LOCAL FIRST', 'روی دستگاه شما')}</span><i></i><span>{T('OPEN SOURCE', 'متن‌باز')}</span><i></i><span>{T('WINDOWS', 'ویندوز')}</span></div>
       </div>
       <div class="hero__media span-6 start-7 route-stage" data-scene="loading">
@@ -219,17 +219,18 @@ def build(lang):
     </div></div>
   </section>
 
-  <section class="section" id="models" aria-labelledby="models-h">
+  <section class="section product-tour" id="demo" aria-labelledby="demo-h">
     <div class="wrap">
-      <div class="grid">
-        <h2 class="span-5" id="models-h"><svg class="feature-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.97 12.92A2 2 0 0 0 2 14.63v3.24a2 2 0 0 0 .97 1.71l3 1.8a2 2 0 0 0 2.06 0L12 19v-5.5l-5-3z" /> <path d="m7 16.5-4.74-2.85" /> <path d="m7 16.5 5-3" /> <path d="M7 16.5v5.17" /> <path d="M12 13.5V19l3.97 2.38a2 2 0 0 0 2.06 0l3-1.8a2 2 0 0 0 .97-1.71v-3.24a2 2 0 0 0-.97-1.71L17 10.5z" /> <path d="m17 16.5-5-3" /> <path d="m17 16.5 4.74-2.85" /> <path d="M17 16.5v5.17" /> <path d="M7.97 4.42A2 2 0 0 0 7 6.13v4.37l5 3 5-3V6.13a2 2 0 0 0-.97-1.71l-3-1.8a2 2 0 0 0-2.06 0z" /> <path d="M12 8 7.26 5.15" /> <path d="m12 8 4.74-2.85" /> <path d="M12 13.5V8" /></svg><br>{T('Models you add sit next to Gemini', 'مدل‌های شما کنار Gemini می‌نشینند')}</h2>
-        <div class="span-6 start-7 stack-4">
-          <p class="t-lead">{T("Pick a provider in the local dashboard, paste a key and press Test. The model appears in Antigravity's picker at once. Keys stay on your PC, encrypted with AES-256-GCM.",
-                              "در داشبورد محلی سرویس‌دهنده را انتخاب کنید، کلید را بچسبانید و Test را بزنید. مدل همان لحظه در فهرست Antigravity ظاهر می‌شود. کلیدها رمزشده با AES-256-GCM روی کامپیوتر خودتان می‌مانند.")}</p>
-          <p><a class="link" href="{REPO}#{'readme' if not fa else 'readme'}">{T('Read the README', 'راهنما را بخوانید')}</a></p>
-        </div>
+      <div class="tour-intro">
+        <div><p class="tour-eyebrow">01 / {T('THE PRODUCT', 'خود محصول')}</p><h2 id="demo-h">{T('Get a feel for the real dashboard.', 'خود پنل را از نزدیک ببینید.')}</h2></div>
+        <div class="tour-copy"><p>{T('Search the sample models, try the switches or add a model. This is the actual dashboard interface, running entirely in your browser with simulated responses.', 'مدل‌های نمونه را جست‌وجو کنید، کلیدها را تغییر دهید یا یک مدل اضافه کنید. این خود رابط پنل است که با پاسخ‌های شبیه‌سازی‌شده در مرورگر اجرا می‌شود.')}</p><p class="tour-note">{T('Demo only · No account, API key, device changes or provider connection.', 'فقط نمایشی · بدون حساب، کلید API، تغییر دستگاه یا اتصال به سرویس‌دهنده.')}</p></div>
       </div>
-      <div class="shot fill"><img src="{P}assets/dashboard{'-fa' if fa else ''}.webp" alt="{T('The ARA dashboard with seven models, the router and live routing activity', 'داشبورد ARA با هفت مدل، روتر و فعالیت مسیریابی')}" width="1440" height="1560" loading="lazy"></div>
+      <div class="demo-shell">
+        <div class="demo-shell__bar"><span><i></i> {T('INTERACTIVE PREVIEW', 'پیش‌نمایش تعاملی')}</span><span>{T('SAMPLE DATA', 'دادهٔ نمونه')}</span></div>
+        <iframe class="demo-frame" src="{P}demo/?lang={'fa' if fa else 'en'}" title="{T('Interactive dashboard preview with sample data', 'پیش‌نمایش تعاملی پنل با دادهٔ نمونه')}" sandbox="allow-scripts allow-modals" loading="lazy"></iframe>
+      </div>
+      <div class="tour-foot"><span>{T('Preview reflects the current main source; the downloadable release may look different.', 'پیش‌نمایش مربوط به کد فعلی main است؛ نسخهٔ قابل دانلود ممکن است متفاوت باشد.')}</span><a class="link" href="{P}demo/?lang={'fa' if fa else 'en'}">{T('Open full-size preview ↗', 'نمایش تمام‌صفحه ↗')}</a></div>
+      <noscript><p>{T('The interactive preview requires JavaScript.', 'برای پیش‌نمایش تعاملی، جاوااسکریپت لازم است.')}</p></noscript>
     </div>
   </section>
 
@@ -242,7 +243,7 @@ def build(lang):
 {guard_rows}
           </ul>
         </div>
-        <div class="frame frame--photo frame--fill span-6 start-7 tall-shot"><img class="frame__img" src="{P}assets/guards{'-fa' if fa else ''}.webp" alt="{T('The Guards panel: command brake, language guard, slim prompt, prompt cache, your brake rules and task routes', 'بخش محافظ‌ها: ترمز دستور، محافظ زبان، پرامپت سبک، کش پرامپت، قانون‌های ترمز و مسیر کارها')}" loading="lazy"></div>
+        <div class="guard-story span-6 start-7"><p class="tour-eyebrow">02 / {T('GUARDS', 'محافظ‌ها')}</p><div class="guard-story__mark" aria-hidden="true">✳</div><p class="guard-story__statement">{T('More control.<br>Less busywork.', 'کنترل بیشتر.<br>دردسر کمتر.')}</p><p>{T('Explore every switch in the interactive preview above. The real gateway applies your choices locally.', 'کلیدها را در پیش‌نمایش بالا ببینید. گیت‌وی واقعی انتخاب‌های شما را روی دستگاه خودتان اعمال می‌کند.')}</p><a class="link" href="#demo">{T('Explore the panel ↑', 'رفتن به پنل ↑')}</a></div>
       </div>
     </div>
   </section>

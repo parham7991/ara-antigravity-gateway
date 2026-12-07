@@ -45,7 +45,8 @@ Antigravity only talks to Google's models. ARA puts a small gateway on `127.0.0.
 Getting a model to *answer* is the easy part. What breaks in real use is everything around it: tool calls with the wrong arguments, Linux commands on Windows, a free model that answers in Arabic, loops on `command status`, a 65K-character system prompt resent on every turn, a "cleanup" that runs `kubectl delete`. ARA was built from those failures, one real chat log at a time.
 
 <p align="center">
-  <img src="assets/dashboard.png" alt="ARA Gateway dashboard" width="900" />
+  <img src="assets/dashboard.png" alt="Interactive demo of the dashboard with sample models" width="900" /><br>
+  <sub>Current main source preview with sample data; the latest downloadable release may look different. <a href="https://antigravity-gateway.aratm.tech/#demo">Try the interactive demo</a>.</sub>
 </p>
 
 ## At a glance
@@ -67,7 +68,7 @@ Getting a model to *answer* is the easy part. What breaks in real use is everyth
 
 ## Guards (new in 3.7)
 
-<img src="assets/guards.png" alt="Guards panel" width="330" align="right" />
+<img src="assets/guards.png" alt="Guards panel in the main source preview with sample data" width="330" align="right" />
 
 Six switches in the **Guards** panel of the dashboard. All are on by default, all apply only to models you added (Google's own models go to Google untouched), and each can be turned off on its own.
 

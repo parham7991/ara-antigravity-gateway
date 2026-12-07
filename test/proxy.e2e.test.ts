@@ -250,6 +250,43 @@ describe('first-run path through the gateway (synthetic provider, real loopback 
   }, 15_000);
 });
 
+describe('part 3: provider failures over real loopback sockets', () => {
+  it.each([401, 402, 403, 404, 413, 422])(
+    'HTTP %s from the selected model is attempted once before fallback',
+    async (code) => {
+      upA.state.handler = status(code);
+      const r = await cloudPost('custom-openai-model-a', false, chatBody);
+      expect(r.status).toBe(200);
+      expect(r.text).toContain('pong-model-b');
+      expect(upA.state.dials).toBe(1);
+      expect(upB.state.dials).toBe(1);
+      expect(upC.state.dials).toBe(0);
+    },
+  );
+
+  it('a generic HTTP 400 fails without sending the request to another provider', async () => {
+    upA.state.handler = status(400);
+    const r = await cloudPost('custom-openai-model-a', false, chatBody);
+    expect(r.status).toBe(400);
+    expect(upA.state.dials).toBe(1);
+    expect(upB.state.dials).toBe(0);
+    expect(upC.state.dials).toBe(0);
+  });
+
+  it('returns a failure after all configured upstreams reject rather than looping', async () => {
+    upA.state.handler = status(401);
+    upB.state.handler = status(402);
+    upC.state.handler = status(413);
+    const r = await cloudPost('custom-openai-model-a', false, chatBody);
+    expect(r.status).toBe(413);
+    expect(r.text).toContain('All configured AI providers failed');
+    expect(upA.state.dials).toBe(1);
+    expect(upB.state.dials).toBe(1);
+    expect(upC.state.dials).toBe(1);
+    expect(upD.state.dials).toBe(0); // disabled models are excluded
+  });
+});
+
 describe('proxy end-to-end rotation (real sockets)', () => {
   it('non-stream: 429 -> 401 down the chain -> fallback answers the client', async () => {
     upA.state.handler = status(429);

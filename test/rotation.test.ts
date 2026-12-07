@@ -42,6 +42,7 @@ type Responder = () => {
   body: string;
   headers?: Record<string, string>;
   destroy?: boolean;
+  reusedReset?: boolean;
 };
 
 let responder: Responder = () => ({ status: 200, body: '{}' });
@@ -56,11 +57,19 @@ vi.mock('http', async () => {
       const listeners: Record<string, ((...a: unknown[]) => void)[]> = {};
       const req = {
         wrote: '' as string,
+        reusedSocket: false,
         write(b: string) { this.wrote += b; return this; },
         end(b?: string) {
           if (b) this.wrote += b;
           dials.push({ url: String(url), body: this.wrote });
           const r = responder();
+          // Simulate a stale keep-alive connection without real network access.
+          if (r.reusedReset) {
+            this.reusedSocket = true;
+            const error = Object.assign(new Error('ECONNRESET'), { code: 'ECONNRESET' });
+            setImmediate(() => (listeners['error'] || []).forEach((f) => f(error)));
+            return;
+          }
           // Network failure: no response ever arrives, only the request error.
           if (r.destroy) {
             setImmediate(() => (listeners['error'] || []).forEach((f) => f(new Error('ECONNREFUSED'))));
@@ -217,6 +226,31 @@ describe('rotation (Part 16-18)', () => {
     await flush();
     expect(dials.filter((d) => d.body.includes('model-a')).length).toBe(1);
     expect(dials.some((d) => d.body.includes('model-b'))).toBe(true);
+  });
+
+  it('repeated stale keep-alive resets respect the retry bound and fall back', async () => {
+    const A = { ...mk('model-a'), maxRetries: 1 };
+    const B = mk('model-b');
+    responder = () => dials.length <= 2
+      ? { status: 0, body: '', reusedReset: true }
+      : { status: 200, body: OK };
+    const res = fakeRes();
+    handleCustomModelRequest(res, A, { contents: [] } as never, false, 0, [B]);
+    await flush();
+    await flush();
+    expect(dials.map((d) => JSON.parse(d.body).model)).toEqual(['model-a', 'model-a', 'model-b']);
+    expect(res.statusCode).toBe(200);
+    expect(res.chunks.join('')).toContain('pong');
+  });
+
+  it('zero retries and no fallback fail once on a stale socket', async () => {
+    responder = () => ({ status: 0, body: '', reusedReset: true });
+    const res = fakeRes();
+    handleCustomModelRequest(res, mk('model-a'), { contents: [] } as never, false);
+    await flush();
+    expect(dials).toHaveLength(1);
+    expect(res.statusCode).toBe(502);
+    expect(res.ended).toBe(true);
   });
 
   it('ECONNREFUSED on A -> B receives the same request (Part 18)', async () => {

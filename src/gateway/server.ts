@@ -2104,12 +2104,13 @@ export function handleCustomModelRequest(
 
   request.on('error', (err) => {
     if (abandoned) return;
-    // A pooled keep-alive socket the provider already closed: not the
-    // provider's fault, just dial again right away.
+    // A stale pooled socket may be redialed immediately, but it must consume
+    // the same bounded per-model retry budget as every other attempt. Otherwise
+    // repeated resets can loop indefinitely and multiply upstream requests.
     const code = (err as NodeJS.ErrnoException).code;
-    if (request.reusedSocket && (code === 'ECONNRESET' || code === 'EPIPE') && !res.headersSent) {
-      log.debug(`[Proxy] Stale keep-alive socket for ${model.name}, redialing`);
-      handleCustomModelRequest(res, model, geminiBody, isStream, retryCount, fallbacks, attempts, araAttempted);
+    if (request.reusedSocket && (code === 'ECONNRESET' || code === 'EPIPE') && !res.headersSent && retryCount < MAX_RETRIES) {
+      log.debug(`[Proxy] Stale keep-alive socket for ${model.name}, redialing (${retryCount + 1}/${MAX_RETRIES})`);
+      handleCustomModelRequest(res, model, geminiBody, isStream, retryCount + 1, fallbacks, attempts, araAttempted);
       return;
     }
     log.error('[Proxy] Custom Model Request Error:', err);

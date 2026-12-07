@@ -84,6 +84,8 @@
           </div>
         </div>
       </div>
+      <div class="nav__item"><a class="nav__link" href="#workspace">امکانات</a></div>
+      <div class="nav__item"><a class="nav__link" href="#demo">دموی زنده</a></div>
       <div class="nav__item"><a class="nav__link" href="#brake">ترمز</a></div>
       <div class="nav__item"><a class="nav__link" href="#steering">انتخاب‌مدل</a></div>
       <div class="nav__item"><a class="nav__link" href="#install">نصب</a></div>
@@ -107,6 +109,7 @@
         <h1 id="hero-h">مدل شما.<br><span class=hero-accent>قانون شما.</span><br>در <bdi dir=ltr>Antigravity</bdi></h1>
         <p class="hero__lead">یک گیت‌وی کوچک روی کامپیوتر شما، <bdi dir=ltr>Claude, DeepSeek, Kimi, Groq</bdi> یا <bdi dir=ltr>Ollama</bdi> را به فهرست مدل‌های <bdi dir=ltr>Antigravity</bdi> می‌آورد و جلوی دستورهای خطرناک را پیش از اجرا می‌گیرد. رایگان برای ویندوز ۱۰ و ۱۱.</p>
         <div class="btn-row"><a class="btn btn--primary" href="https://github.com/parham7991/ara-antigravity-gateway/releases/latest">دانلود برای ویندوز<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a><a class="btn btn--secondary" href="#demo">پنل را امتحان کنید</a></div>
+        <div class="hero-providers" aria-label="نمونهٔ سرویس‌دهنده‌ها"><span>Claude</span><span>DeepSeek</span><span>Kimi</span><span>Ollama</span><span>+ API</span></div>
         <div class="hero__signature"><span>روی دستگاه شما</span><i></i><span>متن‌باز</span><i></i><span>ویندوز</span></div>
       </div>
       <div class="hero__media span-6 start-7 route-stage" data-scene="loading">
@@ -114,6 +117,8 @@
         <div class="route-stage__art" role="img" aria-label="تصویر مسیر مدل‌ها از گیت‌وی ARA">
           <svg class="route-stage__fallback" viewBox="0 0 500 420" aria-hidden="true"><g transform="translate(250 210)"><path fill="#133247" d="M-154 75 18 150 164 80 -9 5z"/><path fill="#1768b0" d="M-154 39 18 114 164 44 -9 -31z"/><path fill="#2789a3" d="M-154 3 18 78 164 8 -9 -67z"/><path fill="#35c8c0" d="M-154 -33 18 42 164 -28 -9 -103z"/><path fill="#d5f6f5" d="M-154 -69 18 6 164 -64 -9 -139z"/><path d="M-113 -68 20 -9M-113 -31 20 28M-113 5 20 64" fill="none" stroke="#174962" stroke-width="3" opacity=".45"/></g></svg>
           <canvas class="route-stage__canvas" aria-hidden="true"></canvas>
+          <div class="stage-tag stage-tag--first" aria-hidden="true"><span class="stage-tag__icon">✳</span><span><small>INPUT</small><b>ANTIGRAVITY</b></span></div>
+          <div class="stage-tag stage-tag--second" aria-hidden="true"><span class="stage-tag__icon">↗</span><span><small>ROUTE</small><b>YOUR MODELS</b></span></div>
         </div>
         <div class="route-stage__bottom">
           <div><span class="route-stage__label">مدل‌های شما. مسیر شما.</span><small><span class="stage-hint-closed">یک تصویر مفهومی</span><span class="stage-hint-open">مدل‌ها · مسیرها · محافظ‌ها</span></small></div>
@@ -123,20 +128,54 @@
     </div></div>
   </section>
 
+  <div class="product-rail" aria-label="ویژگی‌های محصول"><div class="wrap product-rail__inner">
+    <span><b>✳</b> سرویس‌دهنده‌های دلخواه</span><span><b>↗</b> مسیریابی هوشمند</span><span><b>◇</b> محافظ‌های داخلی</span><span><b>⌘</b> اجرا روی دستگاه</span>
+  </div></div>
+
+  <section class="section workspace-section" id="workspace" aria-labelledby="workspace-h"><div class="wrap">
+    <div class="workspace-heading"><div><p class="micro-label">یک فضای کار، کنترل بیشتر</p><h2 id="workspace-h">هر آنچه بین شما<br>و مدل‌هایتان است.</h2></div><p>مدل‌های خودتان را به Antigravity بیاورید، مسیر درخواست‌ها را انتخاب کنید و همه‌چیز را یک‌جا زیر نظر داشته باشید.</p></div>
+    <div class="feature-grid">
+      <article class="feature feature--models"><div class="feature__top"><span class="feature__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span><span class="feature__index">01 / MODELS</span></div><h3>مدل‌های شما، یک‌جا.</h3><p>مدل‌های ابری یا محلی را به همان فهرستی اضافه کنید که هر روز استفاده می‌کنید.</p><div class="model-stack" aria-hidden="true"><div><span class="model-avatar">K</span><b>Kimi</b><small>MODEL</small><i>↗</i></div><div><span class="model-avatar model-avatar--blue">D</span><b>DeepSeek</b><small>MODEL</small><i>↗</i></div><div><span class="model-avatar model-avatar--slate">O</span><b>Ollama</b><small>LOCAL</small><i>↗</i></div></div><a href="#demo" class="feature__link">باز کردن پنل <span aria-hidden="true">↗</span></a></article>
+      <article class="feature feature--route"><div class="feature__top"><span class="feature__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="6" r="2"/><circle cx="19" cy="18" r="2"/><path d="M7 6h8a3 3 0 0 1 0 6H9a3 3 0 0 0 0 6h8"/></svg></span><span class="feature__index">02 / ROUTING</span></div><h3>مسیر مناسب هر کار.</h3><p>مدل را مشخص کنید، برای کارها مسیر بگذارید یا انتخاب را به روتر بسپارید.</p><div class="route-mini" aria-hidden="true"><span>REQUEST</span><i></i><strong>ARA</strong><i></i><span>MODEL</span></div><a href="#route-lab" class="feature__link">دیدن مسیریابی <span aria-hidden="true">↗</span></a></article>
+      <article class="feature feature--guard"><div class="feature__top"><span class="feature__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11z"/><path d="m9 12 2 2 4-4"/></svg></span><span class="feature__index">03 / GUARDS</span></div><h3>با خیال راحت‌تر کار کنید.</h3><p>برای دستورهای خطرناک ترمز بگذارید و محافظ‌ها را مطابق نیازتان تنظیم کنید.</p><div class="guard-mini" aria-hidden="true"><span>git push --force</span><b>اول تأیید</b></div><a href="#brake" class="feature__link">امتحان ترمز <span aria-hidden="true">↗</span></a></article>
+      <article class="feature feature--local"><div class="feature__top"><span class="feature__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15h.01M7 9h10M10 15h7"/></svg></span><span class="feature__index">04 / LOCAL</span></div><h3>تنظیمات، دست خودتان.</h3><p>گیت‌وی روی کامپیوتر شما اجرا می‌شود و کلیدهای سرویس‌دهنده به‌صورت رمزنگاری‌شده همان‌جا می‌مانند.</p><div class="local-mini" dir="ltr"><span>127.0.0.1</span><i></i><span>AES-256-GCM</span></div><a href="#faq" class="feature__link">جزئیات بیشتر <span aria-hidden="true">↗</span></a></article>
+    </div>
+  </div></section>
+
   <section class="section product-tour" id="demo" aria-labelledby="demo-h">
     <div class="wrap">
       <div class="tour-intro">
         <div><p class="tour-eyebrow">01 / خود محصول</p><h2 id="demo-h">خود پنل را از نزدیک ببینید.</h2></div>
         <div class="tour-copy"><p>مدل‌های نمونه را جست‌وجو کنید، کلیدها را تغییر دهید یا یک مدل اضافه کنید. این خود رابط پنل است که با پاسخ‌های شبیه‌سازی‌شده در مرورگر اجرا می‌شود.</p><p class="tour-note">فقط نمایشی · بدون حساب، کلید API، تغییر دستگاه یا اتصال به سرویس‌دهنده.</p></div>
       </div>
+      <div class="demo-instructions"><span>امتحان کنید:</span><span>↳ جست‌وجوی مدل</span><span>↳ افزودن نمونه</span><span>↳ تغییر کلیدها</span></div>
       <div class="demo-shell">
-        <div class="demo-shell__bar"><span><i></i> پیش‌نمایش تعاملی</span><span>دادهٔ نمونه</span></div>
+        <div class="demo-shell__bar"><span><i></i> پیش‌نمایش تعاملی</span><span class="demo-shell__dots" aria-hidden="true"><b></b><b></b><b></b></span><span>دادهٔ نمونه</span></div>
         <iframe class="demo-frame" src="../demo/?lang=fa" title="پیش‌نمایش تعاملی پنل با دادهٔ نمونه" sandbox="allow-scripts allow-modals" loading="lazy"></iframe>
       </div>
       <div class="tour-foot"><span>پیش‌نمایش مربوط به کد فعلی main است؛ نسخهٔ قابل دانلود ممکن است متفاوت باشد.</span><a class="link" href="../demo/?lang=fa">نمایش تمام‌صفحه ↗</a></div>
       <noscript><p>برای پیش‌نمایش تعاملی، جاوااسکریپت لازم است.</p></noscript>
     </div>
   </section>
+
+  <section class="route-lab" id="route-lab" aria-labelledby="route-lab-h"><div class="wrap route-lab__wrap">
+    <div class="route-lab__intro"><p class="micro-label">مسیریابی، روشن و قابل‌فهم</p><h2 id="route-lab-h">برای هر کار،<br>یک مسیر متفاوت.</h2><p>یک سناریو را انتخاب کنید تا مسیر احتمالی درخواست را ببینید. این‌ها مثال تصویری هستند، نه پاسخ واقعی مدل.</p></div>
+    <div class="route-lab__surface">
+      <div class="route-lab__tabs" role="group" aria-label="مثال‌های مسیریابی">
+        <button type="button" class="is-selected" aria-pressed="true" data-route="pin">انتخاب مدل</button><button type="button" aria-pressed="false" data-route="task">مسیر کار</button><button type="button" aria-pressed="false" data-route="fallback">مدل جایگزین</button>
+      </div>
+      <div class="route-card" data-route-panel="pin" aria-live="polite"><div class="route-card__caption">درخواست نمونه</div><code dir="ltr">@ara:kimi-k2</code><p>این پیام را به مدلی که اضافه کرده‌اید بفرستید.</p><div class="route-path" dir="ltr"><span>Antigravity</span><i>→</i><span>ARA Gateway</span><i>→</i><strong>Kimi K2</strong></div></div>
+      <div class="route-card" data-route-panel="task" aria-live="polite" hidden><div class="route-card__caption">درخواست نمونه</div><code dir="ltr">ultrathink</code><p>کار نیازمند فکر عمیق را به مدلی بفرستید که برای آن انتخاب کرده‌اید.</p><div class="route-path" dir="ltr"><span>Antigravity</span><i>→</i><span>Task route</span><i>→</i><strong>مدل شما</strong></div></div>
+      <div class="route-card" data-route-panel="fallback" aria-live="polite" hidden><div class="route-card__caption">مسیر نمونه</div><code dir="ltr">model A → model B</code><p>اگر درخواست شکست بخورد، روتر می‌تواند به مدل تنظیم‌شدهٔ دیگری برود.</p><div class="route-path" dir="ltr"><span>Model A</span><i>→</i><span>Router</span><i>→</i><strong>Model B</strong></div></div>
+      <noscript><p class="route-lab__noscript">برای دیدن مثال‌های دیگر جاوااسکریپت را فعال کنید.</p></noscript>
+    </div>
+  </div></section>
+
+  <section class="section architecture-section" id="how-it-works" aria-labelledby="architecture-h"><div class="wrap">
+    <div class="architecture-heading"><div><p class="micro-label">نمای کلی</p><h2 id="architecture-h">مسیر روشن از<br>پرامپت تا مدل.</h2></div><p>یک گیت‌وی محلی، سرویس‌دهنده‌های شما را به محیط کاری آشنایتان می‌آورد.</p></div>
+    <div class="architecture-board"><div class="arch-node"><span class="arch-node__icon">A</span><div><strong>Antigravity</strong><small>محیط کاری شما</small></div></div><span class="arch-line" aria-hidden="true"><i></i></span><div class="arch-node arch-node--gateway"><img src="../assets/branding/gateway.svg" alt="" width="45" height="45"><div><strong>ARA Gateway</strong><small>اجرا روی کامپیوتر شما</small></div></div><span class="arch-line" aria-hidden="true"><i></i></span><div class="arch-node"><span class="arch-node__icon arch-node__icon--models">✳</span><div><strong>مدل‌های شما</strong><small>محلی یا ابری</small></div></div></div>
+    <div class="architecture-notes"><div><span class="note-icon">◇</span><p><b>برای تنظیمات خودتان</b><br>سرویس‌دهنده‌ها را اضافه کنید و مسیرها و محافظ‌های دلخواهتان را تنظیم کنید.</p></div><div><span class="note-icon">↗</span><p><b>مدل‌های گوگل دست‌نخورده می‌مانند</b><br>درخواست‌های Gemini بدون تغییر عبور می‌کنند؛ محافظ‌ها برای مدل‌های افزوده‌شدهٔ شما هستند.</p></div><div><span class="note-icon">!</span><p><b>پیش از نصب بدانید</b><br>ARA فایل‌های اجرایی Antigravity را تغییر می‌دهد و این ممکن است با قوانین آن ناسازگار باشد. <a href="#faq">بیشتر بخوانید</a></p></div></div>
+  </div></section>
 
   <section class="section ground-surface" id="guards" aria-labelledby="guards-h">
     <div class="wrap">
@@ -152,7 +191,7 @@
             <li><span class="rows__name">سقف روزانه</span><p>در ۸۰٪ یک پیام تلگرامی می‌آید و بعد کار به یک مدل رایگان می‌رود.</p></li>
           </ul>
         </div>
-        <div class="guard-story span-6 start-7"><p class="tour-eyebrow">02 / محافظ‌ها</p><div class="guard-story__mark" aria-hidden="true">✳</div><p class="guard-story__statement">کنترل بیشتر.<br>دردسر کمتر.</p><p>کلیدها را در پیش‌نمایش بالا ببینید. گیت‌وی واقعی انتخاب‌های شما را روی دستگاه خودتان اعمال می‌کند.</p><a class="link" href="#demo">رفتن به پنل ↑</a></div>
+        <div class="guard-story span-6 start-7"><p class="tour-eyebrow">02 / محافظ‌ها</p><div class="guard-visual" aria-hidden="true"><div class="guard-visual__bar"><span>ARA / GUARDS</span><span>تصویر نمونه</span></div><div class="guard-visual__title"><span>◇</span><div><b>پیش از اجرا بررسی کنید</b><small>ترمز دستور</small></div></div><code dir="ltr">git push --force origin main</code><div class="guard-visual__result"><span>✳</span><b>نیاز به تأیید</b><i>↗</i></div></div><p class="guard-story__statement">کنترل بیشتر.<br>دردسر کمتر.</p><p>کلیدها را در پیش‌نمایش بالا ببینید. گیت‌وی واقعی انتخاب‌های شما را روی دستگاه خودتان اعمال می‌کند.</p><a class="link" href="#demo">رفتن به پنل ↑</a></div>
       </div>
     </div>
   </section>
@@ -304,6 +343,7 @@
 
 <script src="../assets/brake-rules.js"></script>
 <script src="../assets/site.js"></script>
+<script src="../assets/experience.js"></script>
 <script type="module" src="../assets/hero-3d.js"></script>
 <script type="module" src="../assets/kit/system.js"></script>
 <script type="module" src="../assets/kit/motion/motion.js"></script>

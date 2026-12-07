@@ -95,6 +95,8 @@
           </div>
         </div>
       </div>
+      <div class="nav__item"><a class="nav__link" href="#workspace">Explore</a></div>
+      <div class="nav__item"><a class="nav__link" href="#demo">Live demo</a></div>
       <div class="nav__item"><a class="nav__link" href="#brake">Brake</a></div>
       <div class="nav__item"><a class="nav__link" href="#steering">Steering</a></div>
       <div class="nav__item"><a class="nav__link" href="#install">Install</a></div>
@@ -118,6 +120,7 @@
         <h1 id="hero-h">Your models.<br><span class=hero-accent>Your rules.</span><br>Inside Antigravity.</h1>
         <p class="hero__lead">A small gateway on your PC puts Claude, DeepSeek, Kimi, Groq or Ollama in Antigravity's model picker and stops risky commands before they run. Free for Windows 10 and 11.</p>
         <div class="btn-row"><a class="btn btn--primary" href="https://github.com/parham7991/ara-antigravity-gateway/releases/latest">Download for Windows<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a><a class="btn btn--secondary" href="#demo">Explore the dashboard</a></div>
+        <div class="hero-providers" aria-label="Example providers"><span>Claude</span><span>DeepSeek</span><span>Kimi</span><span>Ollama</span><span>+ API</span></div>
         <div class="hero__signature"><span>LOCAL FIRST</span><i></i><span>OPEN SOURCE</span><i></i><span>WINDOWS</span></div>
       </div>
       <div class="hero__media span-6 start-7 route-stage" data-scene="loading">
@@ -125,6 +128,8 @@
         <div class="route-stage__art" role="img" aria-label="Illustration of model routes passing through ARA Gateway">
           <svg class="route-stage__fallback" viewBox="0 0 500 420" aria-hidden="true"><g transform="translate(250 210)"><path fill="#133247" d="M-154 75 18 150 164 80 -9 5z"/><path fill="#1768b0" d="M-154 39 18 114 164 44 -9 -31z"/><path fill="#2789a3" d="M-154 3 18 78 164 8 -9 -67z"/><path fill="#35c8c0" d="M-154 -33 18 42 164 -28 -9 -103z"/><path fill="#d5f6f5" d="M-154 -69 18 6 164 -64 -9 -139z"/><path d="M-113 -68 20 -9M-113 -31 20 28M-113 5 20 64" fill="none" stroke="#174962" stroke-width="3" opacity=".45"/></g></svg>
           <canvas class="route-stage__canvas" aria-hidden="true"></canvas>
+          <div class="stage-tag stage-tag--first" aria-hidden="true"><span class="stage-tag__icon">✳</span><span><small>INPUT</small><b>ANTIGRAVITY</b></span></div>
+          <div class="stage-tag stage-tag--second" aria-hidden="true"><span class="stage-tag__icon">↗</span><span><small>ROUTE</small><b>YOUR MODELS</b></span></div>
         </div>
         <div class="route-stage__bottom">
           <div><span class="route-stage__label">Your models. Your route.</span><small><span class="stage-hint-closed">A conceptual illustration</span><span class="stage-hint-open">Models · routes · guards</span></small></div>
@@ -134,20 +139,54 @@
     </div></div>
   </section>
 
+  <div class="product-rail" aria-label="Product highlights"><div class="wrap product-rail__inner">
+    <span><b>✳</b> Your model providers</span><span><b>↗</b> Smart routing</span><span><b>◇</b> Built-in guards</span><span><b>⌘</b> Runs locally</span>
+  </div></div>
+
+  <section class="section workspace-section" id="workspace" aria-labelledby="workspace-h"><div class="wrap">
+    <div class="workspace-heading"><div><p class="micro-label">ONE WORKSPACE, MORE CONTROL</p><h2 id="workspace-h">Everything between<br>you and your models.</h2></div><p>Bring your own models into Antigravity, decide how requests move, and keep the controls close at hand.</p></div>
+    <div class="feature-grid">
+      <article class="feature feature--models"><div class="feature__top"><span class="feature__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span><span class="feature__index">01 / MODELS</span></div><h3>Your models, together.</h3><p>Add hosted or local providers to the model picker you already use.</p><div class="model-stack" aria-hidden="true"><div><span class="model-avatar">K</span><b>Kimi</b><small>MODEL</small><i>↗</i></div><div><span class="model-avatar model-avatar--blue">D</span><b>DeepSeek</b><small>MODEL</small><i>↗</i></div><div><span class="model-avatar model-avatar--slate">O</span><b>Ollama</b><small>LOCAL</small><i>↗</i></div></div><a href="#demo" class="feature__link">Open the dashboard <span aria-hidden="true">↗</span></a></article>
+      <article class="feature feature--route"><div class="feature__top"><span class="feature__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="6" r="2"/><circle cx="19" cy="18" r="2"/><path d="M7 6h8a3 3 0 0 1 0 6H9a3 3 0 0 0 0 6h8"/></svg></span><span class="feature__index">02 / ROUTING</span></div><h3>The right route for the work.</h3><p>Pin a model, set task routes or let the router pick from your models.</p><div class="route-mini" aria-hidden="true"><span>REQUEST</span><i></i><strong>ARA</strong><i></i><span>MODEL</span></div><a href="#route-lab" class="feature__link">Explore routing <span aria-hidden="true">↗</span></a></article>
+      <article class="feature feature--guard"><div class="feature__top"><span class="feature__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11z"/><path d="m9 12 2 2 4-4"/></svg></span><span class="feature__index">03 / GUARDS</span></div><h3>A little more peace of mind.</h3><p>Put a brake on risky commands and configure the protections you need.</p><div class="guard-mini" aria-hidden="true"><span>git push --force</span><b>ASK FIRST</b></div><a href="#brake" class="feature__link">Try the brake <span aria-hidden="true">↗</span></a></article>
+      <article class="feature feature--local"><div class="feature__top"><span class="feature__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15h.01M7 9h10M10 15h7"/></svg></span><span class="feature__index">04 / LOCAL</span></div><h3>Your setup stays yours.</h3><p>The gateway runs on your PC. Your provider keys are stored locally, encrypted.</p><div class="local-mini" dir="ltr"><span>127.0.0.1</span><i></i><span>AES-256-GCM</span></div><a href="#faq" class="feature__link">How it works <span aria-hidden="true">↗</span></a></article>
+    </div>
+  </div></section>
+
   <section class="section product-tour" id="demo" aria-labelledby="demo-h">
     <div class="wrap">
       <div class="tour-intro">
         <div><p class="tour-eyebrow">01 / THE PRODUCT</p><h2 id="demo-h">Get a feel for the real dashboard.</h2></div>
         <div class="tour-copy"><p>Search the sample models, try the switches or add a model. This is the actual dashboard interface, running entirely in your browser with simulated responses.</p><p class="tour-note">Demo only · No account, API key, device changes or provider connection.</p></div>
       </div>
+      <div class="demo-instructions"><span>Try it:</span><span>↳ Search models</span><span>↳ Add a sample</span><span>↳ Change a switch</span></div>
       <div class="demo-shell">
-        <div class="demo-shell__bar"><span><i></i> INTERACTIVE PREVIEW</span><span>SAMPLE DATA</span></div>
+        <div class="demo-shell__bar"><span><i></i> INTERACTIVE PREVIEW</span><span class="demo-shell__dots" aria-hidden="true"><b></b><b></b><b></b></span><span>SAMPLE DATA</span></div>
         <iframe class="demo-frame" src="demo/?lang=en" title="Interactive dashboard preview with sample data" sandbox="allow-scripts allow-modals" loading="lazy"></iframe>
       </div>
       <div class="tour-foot"><span>Preview reflects the current main source; the downloadable release may look different.</span><a class="link" href="demo/?lang=en">Open full-size preview ↗</a></div>
       <noscript><p>The interactive preview requires JavaScript.</p></noscript>
     </div>
   </section>
+
+  <section class="route-lab" id="route-lab" aria-labelledby="route-lab-h"><div class="wrap route-lab__wrap">
+    <div class="route-lab__intro"><p class="micro-label">ROUTING, MADE VISIBLE</p><h2 id="route-lab-h">A different route<br>for every kind of work.</h2><p>Choose a scenario to see how the gateway can route a request. These are illustrations, not live model responses.</p></div>
+    <div class="route-lab__surface">
+      <div class="route-lab__tabs" role="group" aria-label="Routing examples">
+        <button type="button" class="is-selected" aria-pressed="true" data-route="pin">Pin a model</button><button type="button" aria-pressed="false" data-route="task">Route a task</button><button type="button" aria-pressed="false" data-route="fallback">Fallback</button>
+      </div>
+      <div class="route-card" data-route-panel="pin" aria-live="polite"><div class="route-card__caption">EXAMPLE REQUEST</div><code dir="ltr">@ara:kimi-k2</code><p>Pin this message to a model you have added.</p><div class="route-path" dir="ltr"><span>Antigravity</span><i>→</i><span>ARA Gateway</span><i>→</i><strong>Kimi K2</strong></div></div>
+      <div class="route-card" data-route-panel="task" aria-live="polite" hidden><div class="route-card__caption">EXAMPLE REQUEST</div><code dir="ltr">ultrathink</code><p>Send a hard-thinking task to the model you chose for it.</p><div class="route-path" dir="ltr"><span>Antigravity</span><i>→</i><span>Task route</span><i>→</i><strong>Your model</strong></div></div>
+      <div class="route-card" data-route-panel="fallback" aria-live="polite" hidden><div class="route-card__caption">EXAMPLE ROUTE</div><code dir="ltr">model A → model B</code><p>When a request fails, the router can move to another configured model.</p><div class="route-path" dir="ltr"><span>Model A</span><i>→</i><span>Router</span><i>→</i><strong>Model B</strong></div></div>
+      <noscript><p class="route-lab__noscript">Enable JavaScript to explore the other examples.</p></noscript>
+    </div>
+  </div></section>
+
+  <section class="section architecture-section" id="how-it-works" aria-labelledby="architecture-h"><div class="wrap">
+    <div class="architecture-heading"><div><p class="micro-label">THE BIG PICTURE</p><h2 id="architecture-h">A clear path from<br>prompt to model.</h2></div><p>One local gateway brings your providers into the workflow you already know.</p></div>
+    <div class="architecture-board"><div class="arch-node"><span class="arch-node__icon">A</span><div><strong>Antigravity</strong><small>Your workspace</small></div></div><span class="arch-line" aria-hidden="true"><i></i></span><div class="arch-node arch-node--gateway"><img src="assets/branding/gateway.svg" alt="" width="45" height="45"><div><strong>ARA Gateway</strong><small>Runs on your PC</small></div></div><span class="arch-line" aria-hidden="true"><i></i></span><div class="arch-node"><span class="arch-node__icon arch-node__icon--models">✳</span><div><strong>Your models</strong><small>Local or hosted</small></div></div></div>
+    <div class="architecture-notes"><div><span class="note-icon">◇</span><p><b>Built for your setup</b><br>Add your own providers and configure the routes and guards you want.</p></div><div><span class="note-icon">↗</span><p><b>Google models stay Google models</b><br>Gemini requests are passed through unchanged; guards apply to the models you add.</p></div><div><span class="note-icon">!</span><p><b>Know before you install</b><br>ARA modifies Antigravity runtime files, which may conflict with its terms. <a href="#faq">Read more</a></p></div></div>
+  </div></section>
 
   <section class="section ground-surface" id="guards" aria-labelledby="guards-h">
     <div class="wrap">
@@ -163,7 +202,7 @@
             <li><span class="rows__name">Daily budget</span><p>One Telegram message at 80%, then work moves to a free model.</p></li>
           </ul>
         </div>
-        <div class="guard-story span-6 start-7"><p class="tour-eyebrow">02 / GUARDS</p><div class="guard-story__mark" aria-hidden="true">✳</div><p class="guard-story__statement">More control.<br>Less busywork.</p><p>Explore every switch in the interactive preview above. The real gateway applies your choices locally.</p><a class="link" href="#demo">Explore the panel ↑</a></div>
+        <div class="guard-story span-6 start-7"><p class="tour-eyebrow">02 / GUARDS</p><div class="guard-visual" aria-hidden="true"><div class="guard-visual__bar"><span>ARA / GUARDS</span><span>ILLUSTRATION</span></div><div class="guard-visual__title"><span>◇</span><div><b>Review before running</b><small>Command brake</small></div></div><code dir="ltr">git push --force origin main</code><div class="guard-visual__result"><span>✳</span><b>Confirmation required</b><i>↗</i></div></div><p class="guard-story__statement">More control.<br>Less busywork.</p><p>Explore every switch in the interactive preview above. The real gateway applies your choices locally.</p><a class="link" href="#demo">Explore the panel ↑</a></div>
       </div>
     </div>
   </section>
@@ -315,6 +354,7 @@
 
 <script src="assets/brake-rules.js"></script>
 <script src="assets/site.js"></script>
+<script src="assets/experience.js"></script>
 <script type="module" src="assets/hero-3d.js"></script>
 <script type="module" src="assets/kit/system.js"></script>
 <script type="module" src="assets/kit/motion/motion.js"></script>

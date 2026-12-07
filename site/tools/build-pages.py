@@ -179,6 +179,8 @@ def build(lang):
           </div>
         </div>
       </div>
+      <div class="nav__item"><a class="nav__link" href="#workspace">{T('Explore', 'امکانات')}</a></div>
+      <div class="nav__item"><a class="nav__link" href="#demo">{T('Live demo', 'دموی زنده')}</a></div>
       <div class="nav__item"><a class="nav__link" href="#brake">{T('Brake', 'ترمز')}</a></div>
       <div class="nav__item"><a class="nav__link" href="#steering">{T('Steering', 'انتخاب‌مدل')}</a></div>
       <div class="nav__item"><a class="nav__link" href="#install">{T('Install', 'نصب')}</a></div>
@@ -203,6 +205,7 @@ def build(lang):
         <p class="hero__lead">{T("A small gateway on your PC puts Claude, DeepSeek, Kimi, Groq or Ollama in Antigravity's model picker and stops risky commands before they run. Free for Windows 10 and 11.",
                                  "یک گیت‌وی کوچک روی کامپیوتر شما، <bdi dir=ltr>Claude, DeepSeek, Kimi, Groq</bdi> یا <bdi dir=ltr>Ollama</bdi> را به فهرست مدل‌های <bdi dir=ltr>Antigravity</bdi> می‌آورد و جلوی دستورهای خطرناک را پیش از اجرا می‌گیرد. رایگان برای ویندوز ۱۰ و ۱۱.")}</p>
         <div class="btn-row"><a class="btn btn--primary" href="{DL}">{main_action}{ARROW}</a><a class="btn btn--secondary" href="#demo">{T('Explore the dashboard', 'پنل را امتحان کنید')}</a></div>
+        <div class="hero-providers" aria-label="{T('Example providers', 'نمونهٔ سرویس‌دهنده‌ها')}"><span>Claude</span><span>DeepSeek</span><span>Kimi</span><span>Ollama</span><span>+ API</span></div>
         <div class="hero__signature"><span>{T('LOCAL FIRST', 'روی دستگاه شما')}</span><i></i><span>{T('OPEN SOURCE', 'متن‌باز')}</span><i></i><span>{T('WINDOWS', 'ویندوز')}</span></div>
       </div>
       <div class="hero__media span-6 start-7 route-stage" data-scene="loading">
@@ -210,6 +213,8 @@ def build(lang):
         <div class="route-stage__art" role="img" aria-label="{T('Illustration of model routes passing through ARA Gateway', 'تصویر مسیر مدل‌ها از گیت‌وی ARA')}">
           <svg class="route-stage__fallback" viewBox="0 0 500 420" aria-hidden="true"><g transform="translate(250 210)"><path fill="#133247" d="M-154 75 18 150 164 80 -9 5z"/><path fill="#1768b0" d="M-154 39 18 114 164 44 -9 -31z"/><path fill="#2789a3" d="M-154 3 18 78 164 8 -9 -67z"/><path fill="#35c8c0" d="M-154 -33 18 42 164 -28 -9 -103z"/><path fill="#d5f6f5" d="M-154 -69 18 6 164 -64 -9 -139z"/><path d="M-113 -68 20 -9M-113 -31 20 28M-113 5 20 64" fill="none" stroke="#174962" stroke-width="3" opacity=".45"/></g></svg>
           <canvas class="route-stage__canvas" aria-hidden="true"></canvas>
+          <div class="stage-tag stage-tag--first" aria-hidden="true"><span class="stage-tag__icon">✳</span><span><small>INPUT</small><b>ANTIGRAVITY</b></span></div>
+          <div class="stage-tag stage-tag--second" aria-hidden="true"><span class="stage-tag__icon">↗</span><span><small>ROUTE</small><b>YOUR MODELS</b></span></div>
         </div>
         <div class="route-stage__bottom">
           <div><span class="route-stage__label">{T('Your models. Your route.', 'مدل‌های شما. مسیر شما.')}</span><small><span class="stage-hint-closed">{T('A conceptual illustration', 'یک تصویر مفهومی')}</span><span class="stage-hint-open">{T('Models · routes · guards', 'مدل‌ها · مسیرها · محافظ‌ها')}</span></small></div>
@@ -219,20 +224,54 @@ def build(lang):
     </div></div>
   </section>
 
+  <div class="product-rail" aria-label="{T('Product highlights', 'ویژگی‌های محصول')}"><div class="wrap product-rail__inner">
+    <span><b>✳</b> {T('Your model providers', 'سرویس‌دهنده‌های دلخواه')}</span><span><b>↗</b> {T('Smart routing', 'مسیریابی هوشمند')}</span><span><b>◇</b> {T('Built-in guards', 'محافظ‌های داخلی')}</span><span><b>⌘</b> {T('Runs locally', 'اجرا روی دستگاه')}</span>
+  </div></div>
+
+  <section class="section workspace-section" id="workspace" aria-labelledby="workspace-h"><div class="wrap">
+    <div class="workspace-heading"><div><p class="micro-label">{T('ONE WORKSPACE, MORE CONTROL', 'یک فضای کار، کنترل بیشتر')}</p><h2 id="workspace-h">{T('Everything between<br>you and your models.', 'هر آنچه بین شما<br>و مدل‌هایتان است.')}</h2></div><p>{T('Bring your own models into Antigravity, decide how requests move, and keep the controls close at hand.', 'مدل‌های خودتان را به Antigravity بیاورید، مسیر درخواست‌ها را انتخاب کنید و همه‌چیز را یک‌جا زیر نظر داشته باشید.')}</p></div>
+    <div class="feature-grid">
+      <article class="feature feature--models"><div class="feature__top"><span class="feature__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span><span class="feature__index">01 / MODELS</span></div><h3>{T('Your models, together.', 'مدل‌های شما، یک‌جا.')}</h3><p>{T('Add hosted or local providers to the model picker you already use.', 'مدل‌های ابری یا محلی را به همان فهرستی اضافه کنید که هر روز استفاده می‌کنید.')}</p><div class="model-stack" aria-hidden="true"><div><span class="model-avatar">K</span><b>Kimi</b><small>MODEL</small><i>↗</i></div><div><span class="model-avatar model-avatar--blue">D</span><b>DeepSeek</b><small>MODEL</small><i>↗</i></div><div><span class="model-avatar model-avatar--slate">O</span><b>Ollama</b><small>LOCAL</small><i>↗</i></div></div><a href="#demo" class="feature__link">{T('Open the dashboard', 'باز کردن پنل')} <span aria-hidden="true">↗</span></a></article>
+      <article class="feature feature--route"><div class="feature__top"><span class="feature__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="6" r="2"/><circle cx="19" cy="18" r="2"/><path d="M7 6h8a3 3 0 0 1 0 6H9a3 3 0 0 0 0 6h8"/></svg></span><span class="feature__index">02 / ROUTING</span></div><h3>{T('The right route for the work.', 'مسیر مناسب هر کار.')}</h3><p>{T('Pin a model, set task routes or let the router pick from your models.', 'مدل را مشخص کنید، برای کارها مسیر بگذارید یا انتخاب را به روتر بسپارید.')}</p><div class="route-mini" aria-hidden="true"><span>REQUEST</span><i></i><strong>ARA</strong><i></i><span>MODEL</span></div><a href="#route-lab" class="feature__link">{T('Explore routing', 'دیدن مسیریابی')} <span aria-hidden="true">↗</span></a></article>
+      <article class="feature feature--guard"><div class="feature__top"><span class="feature__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11z"/><path d="m9 12 2 2 4-4"/></svg></span><span class="feature__index">03 / GUARDS</span></div><h3>{T('A little more peace of mind.', 'با خیال راحت‌تر کار کنید.')}</h3><p>{T('Put a brake on risky commands and configure the protections you need.', 'برای دستورهای خطرناک ترمز بگذارید و محافظ‌ها را مطابق نیازتان تنظیم کنید.')}</p><div class="guard-mini" aria-hidden="true"><span>git push --force</span><b>{T('ASK FIRST', 'اول تأیید')}</b></div><a href="#brake" class="feature__link">{T('Try the brake', 'امتحان ترمز')} <span aria-hidden="true">↗</span></a></article>
+      <article class="feature feature--local"><div class="feature__top"><span class="feature__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15h.01M7 9h10M10 15h7"/></svg></span><span class="feature__index">04 / LOCAL</span></div><h3>{T('Your setup stays yours.', 'تنظیمات، دست خودتان.')}</h3><p>{T('The gateway runs on your PC. Your provider keys are stored locally, encrypted.', 'گیت‌وی روی کامپیوتر شما اجرا می‌شود و کلیدهای سرویس‌دهنده به‌صورت رمزنگاری‌شده همان‌جا می‌مانند.')}</p><div class="local-mini" dir="ltr"><span>127.0.0.1</span><i></i><span>AES-256-GCM</span></div><a href="#faq" class="feature__link">{T('How it works', 'جزئیات بیشتر')} <span aria-hidden="true">↗</span></a></article>
+    </div>
+  </div></section>
+
   <section class="section product-tour" id="demo" aria-labelledby="demo-h">
     <div class="wrap">
       <div class="tour-intro">
         <div><p class="tour-eyebrow">01 / {T('THE PRODUCT', 'خود محصول')}</p><h2 id="demo-h">{T('Get a feel for the real dashboard.', 'خود پنل را از نزدیک ببینید.')}</h2></div>
         <div class="tour-copy"><p>{T('Search the sample models, try the switches or add a model. This is the actual dashboard interface, running entirely in your browser with simulated responses.', 'مدل‌های نمونه را جست‌وجو کنید، کلیدها را تغییر دهید یا یک مدل اضافه کنید. این خود رابط پنل است که با پاسخ‌های شبیه‌سازی‌شده در مرورگر اجرا می‌شود.')}</p><p class="tour-note">{T('Demo only · No account, API key, device changes or provider connection.', 'فقط نمایشی · بدون حساب، کلید API، تغییر دستگاه یا اتصال به سرویس‌دهنده.')}</p></div>
       </div>
+      <div class="demo-instructions"><span>{T('Try it:', 'امتحان کنید:')}</span><span>↳ {T('Search models', 'جست‌وجوی مدل')}</span><span>↳ {T('Add a sample', 'افزودن نمونه')}</span><span>↳ {T('Change a switch', 'تغییر کلیدها')}</span></div>
       <div class="demo-shell">
-        <div class="demo-shell__bar"><span><i></i> {T('INTERACTIVE PREVIEW', 'پیش‌نمایش تعاملی')}</span><span>{T('SAMPLE DATA', 'دادهٔ نمونه')}</span></div>
+        <div class="demo-shell__bar"><span><i></i> {T('INTERACTIVE PREVIEW', 'پیش‌نمایش تعاملی')}</span><span class="demo-shell__dots" aria-hidden="true"><b></b><b></b><b></b></span><span>{T('SAMPLE DATA', 'دادهٔ نمونه')}</span></div>
         <iframe class="demo-frame" src="{P}demo/?lang={'fa' if fa else 'en'}" title="{T('Interactive dashboard preview with sample data', 'پیش‌نمایش تعاملی پنل با دادهٔ نمونه')}" sandbox="allow-scripts allow-modals" loading="lazy"></iframe>
       </div>
       <div class="tour-foot"><span>{T('Preview reflects the current main source; the downloadable release may look different.', 'پیش‌نمایش مربوط به کد فعلی main است؛ نسخهٔ قابل دانلود ممکن است متفاوت باشد.')}</span><a class="link" href="{P}demo/?lang={'fa' if fa else 'en'}">{T('Open full-size preview ↗', 'نمایش تمام‌صفحه ↗')}</a></div>
       <noscript><p>{T('The interactive preview requires JavaScript.', 'برای پیش‌نمایش تعاملی، جاوااسکریپت لازم است.')}</p></noscript>
     </div>
   </section>
+
+  <section class="route-lab" id="route-lab" aria-labelledby="route-lab-h"><div class="wrap route-lab__wrap">
+    <div class="route-lab__intro"><p class="micro-label">{T('ROUTING, MADE VISIBLE', 'مسیریابی، روشن و قابل‌فهم')}</p><h2 id="route-lab-h">{T('A different route<br>for every kind of work.', 'برای هر کار،<br>یک مسیر متفاوت.')}</h2><p>{T('Choose a scenario to see how the gateway can route a request. These are illustrations, not live model responses.', 'یک سناریو را انتخاب کنید تا مسیر احتمالی درخواست را ببینید. این‌ها مثال تصویری هستند، نه پاسخ واقعی مدل.')}</p></div>
+    <div class="route-lab__surface">
+      <div class="route-lab__tabs" role="group" aria-label="{T('Routing examples', 'مثال‌های مسیریابی')}">
+        <button type="button" class="is-selected" aria-pressed="true" data-route="pin">{T('Pin a model', 'انتخاب مدل')}</button><button type="button" aria-pressed="false" data-route="task">{T('Route a task', 'مسیر کار')}</button><button type="button" aria-pressed="false" data-route="fallback">{T('Fallback', 'مدل جایگزین')}</button>
+      </div>
+      <div class="route-card" data-route-panel="pin" aria-live="polite"><div class="route-card__caption">{T('EXAMPLE REQUEST', 'درخواست نمونه')}</div><code dir="ltr">@ara:kimi-k2</code><p>{T('Pin this message to a model you have added.', 'این پیام را به مدلی که اضافه کرده‌اید بفرستید.')}</p><div class="route-path" dir="ltr"><span>Antigravity</span><i>→</i><span>ARA Gateway</span><i>→</i><strong>Kimi K2</strong></div></div>
+      <div class="route-card" data-route-panel="task" aria-live="polite" hidden><div class="route-card__caption">{T('EXAMPLE REQUEST', 'درخواست نمونه')}</div><code dir="ltr">ultrathink</code><p>{T('Send a hard-thinking task to the model you chose for it.', 'کار نیازمند فکر عمیق را به مدلی بفرستید که برای آن انتخاب کرده‌اید.')}</p><div class="route-path" dir="ltr"><span>Antigravity</span><i>→</i><span>Task route</span><i>→</i><strong>{T('Your model', 'مدل شما')}</strong></div></div>
+      <div class="route-card" data-route-panel="fallback" aria-live="polite" hidden><div class="route-card__caption">{T('EXAMPLE ROUTE', 'مسیر نمونه')}</div><code dir="ltr">model A → model B</code><p>{T('When a request fails, the router can move to another configured model.', 'اگر درخواست شکست بخورد، روتر می‌تواند به مدل تنظیم‌شدهٔ دیگری برود.')}</p><div class="route-path" dir="ltr"><span>Model A</span><i>→</i><span>Router</span><i>→</i><strong>Model B</strong></div></div>
+      <noscript><p class="route-lab__noscript">{T('Enable JavaScript to explore the other examples.', 'برای دیدن مثال‌های دیگر جاوااسکریپت را فعال کنید.')}</p></noscript>
+    </div>
+  </div></section>
+
+  <section class="section architecture-section" id="how-it-works" aria-labelledby="architecture-h"><div class="wrap">
+    <div class="architecture-heading"><div><p class="micro-label">{T('THE BIG PICTURE', 'نمای کلی')}</p><h2 id="architecture-h">{T('A clear path from<br>prompt to model.', 'مسیر روشن از<br>پرامپت تا مدل.')}</h2></div><p>{T('One local gateway brings your providers into the workflow you already know.', 'یک گیت‌وی محلی، سرویس‌دهنده‌های شما را به محیط کاری آشنایتان می‌آورد.')}</p></div>
+    <div class="architecture-board"><div class="arch-node"><span class="arch-node__icon">A</span><div><strong>Antigravity</strong><small>{T('Your workspace', 'محیط کاری شما')}</small></div></div><span class="arch-line" aria-hidden="true"><i></i></span><div class="arch-node arch-node--gateway"><img src="{P}assets/branding/gateway.svg" alt="" width="45" height="45"><div><strong>ARA Gateway</strong><small>{T('Runs on your PC', 'اجرا روی کامپیوتر شما')}</small></div></div><span class="arch-line" aria-hidden="true"><i></i></span><div class="arch-node"><span class="arch-node__icon arch-node__icon--models">✳</span><div><strong>{T('Your models', 'مدل‌های شما')}</strong><small>{T('Local or hosted', 'محلی یا ابری')}</small></div></div></div>
+    <div class="architecture-notes"><div><span class="note-icon">◇</span><p><b>{T('Built for your setup', 'برای تنظیمات خودتان')}</b><br>{T('Add your own providers and configure the routes and guards you want.', 'سرویس‌دهنده‌ها را اضافه کنید و مسیرها و محافظ‌های دلخواهتان را تنظیم کنید.')}</p></div><div><span class="note-icon">↗</span><p><b>{T('Google models stay Google models', 'مدل‌های گوگل دست‌نخورده می‌مانند')}</b><br>{T('Gemini requests are passed through unchanged; guards apply to the models you add.', 'درخواست‌های Gemini بدون تغییر عبور می‌کنند؛ محافظ‌ها برای مدل‌های افزوده‌شدهٔ شما هستند.')}</p></div><div><span class="note-icon">!</span><p><b>{T('Know before you install', 'پیش از نصب بدانید')}</b><br>{T('ARA modifies Antigravity runtime files, which may conflict with its terms.', 'ARA فایل‌های اجرایی Antigravity را تغییر می‌دهد و این ممکن است با قوانین آن ناسازگار باشد.')} <a href="#faq">{T('Read more', 'بیشتر بخوانید')}</a></p></div></div>
+  </div></section>
 
   <section class="section ground-surface" id="guards" aria-labelledby="guards-h">
     <div class="wrap">
@@ -243,7 +282,7 @@ def build(lang):
 {guard_rows}
           </ul>
         </div>
-        <div class="guard-story span-6 start-7"><p class="tour-eyebrow">02 / {T('GUARDS', 'محافظ‌ها')}</p><div class="guard-story__mark" aria-hidden="true">✳</div><p class="guard-story__statement">{T('More control.<br>Less busywork.', 'کنترل بیشتر.<br>دردسر کمتر.')}</p><p>{T('Explore every switch in the interactive preview above. The real gateway applies your choices locally.', 'کلیدها را در پیش‌نمایش بالا ببینید. گیت‌وی واقعی انتخاب‌های شما را روی دستگاه خودتان اعمال می‌کند.')}</p><a class="link" href="#demo">{T('Explore the panel ↑', 'رفتن به پنل ↑')}</a></div>
+        <div class="guard-story span-6 start-7"><p class="tour-eyebrow">02 / {T('GUARDS', 'محافظ‌ها')}</p><div class="guard-visual" aria-hidden="true"><div class="guard-visual__bar"><span>ARA / GUARDS</span><span>{T('ILLUSTRATION', 'تصویر نمونه')}</span></div><div class="guard-visual__title"><span>◇</span><div><b>{T('Review before running', 'پیش از اجرا بررسی کنید')}</b><small>{T('Command brake', 'ترمز دستور')}</small></div></div><code dir="ltr">git push --force origin main</code><div class="guard-visual__result"><span>✳</span><b>{T('Confirmation required', 'نیاز به تأیید')}</b><i>↗</i></div></div><p class="guard-story__statement">{T('More control.<br>Less busywork.', 'کنترل بیشتر.<br>دردسر کمتر.')}</p><p>{T('Explore every switch in the interactive preview above. The real gateway applies your choices locally.', 'کلیدها را در پیش‌نمایش بالا ببینید. گیت‌وی واقعی انتخاب‌های شما را روی دستگاه خودتان اعمال می‌کند.')}</p><a class="link" href="#demo">{T('Explore the panel ↑', 'رفتن به پنل ↑')}</a></div>
       </div>
     </div>
   </section>
@@ -394,6 +433,7 @@ def build(lang):
 
 <script src="{P}assets/brake-rules.js"></script>
 <script src="{P}assets/site.js"></script>
+<script src="{P}assets/experience.js"></script>
 <script type="module" src="{P}assets/hero-3d.js"></script>
 <script type="module" src="{P}assets/kit/system.js"></script>
 <script type="module" src="{P}assets/kit/motion/motion.js"></script>

@@ -322,3 +322,6 @@ main > section.route-lab > .route-lab__wrap:not(.grid){display:grid;grid-templat
 #workspace>.wrap,#demo>.wrap,#route-lab>.wrap,#how-it-works>.wrap{height:auto}
 #workspace .feature-grid,#demo .demo-shell,#demo .tour-intro,#demo .demo-instructions,#demo .tour-foot{flex:0 0 auto}
 #route-lab{padding:0}
+/* The expanded trust FAQ must not overlap the next section on short desktop screens. */
+#faq{height:auto;min-height:100svh}
+#faq>.wrap{height:auto}

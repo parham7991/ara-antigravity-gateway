@@ -8,7 +8,7 @@
 <p align="center">
   <b>Any model inside Google Antigravity, with a seatbelt.</b><br/>
   OpenAI, Claude, DeepSeek, Kimi, GLM, OpenRouter, Groq, Ollama or anything OpenAI-compatible, in Antigravity's own model picker.<br/>
-  Smart routing, failover, a command brake, a language guard, prompt caching and a daily budget. All local, all on <code>127.0.0.1</code>.
+  Smart routing, failover, a command brake, a language guard, prompt caching and a daily budget. The gateway runs on <code>127.0.0.1</code>; hosted models receive the requests you send them.
 </p>
 
 <p align="center">
@@ -34,13 +34,13 @@
 
 > [!WARNING]
 > **Please read before you install: Antigravity terms, December 1, 2026.**
-> Google changed the Antigravity terms on December 1, 2026. According to the new terms and community reports, these are **allowed**: other models through ACP, the Antigravity CLI, MCP servers, hooks, skills and custom agents. These are **not allowed**: modifying or bypassing the Antigravity runtime, raw model proxying, extracting OAuth tokens and pooling accounts. The reported penalty is a suspension of Antigravity access (with an appeal), not of your Google account.
+> Read the [official Antigravity terms](https://antigravity.google/terms/) before installing. Google changed the Antigravity terms on December 1, 2026. According to the new terms and community reports, these are **allowed**: other models through ACP, the Antigravity CLI, MCP servers, hooks, skills and custom agents. These are **not allowed**: modifying or bypassing the Antigravity runtime, raw model proxying, extracting OAuth tokens and pooling accounts. The reported penalty is a suspension of Antigravity access (with an appeal), not of your Google account.
 >
 > ARA changes two small spots in the desktop app so it talks to the local gateway, so it counts as **modifying the runtime**. Use it knowing that. ARA never reads or exports your Google sign-in, never pools accounts, and sends Gemini traffic only to Google, untouched. `uninstall.bat` puts the original files back in seconds. The guards that run as Antigravity hooks (command brake, phone, chat memory) use the official hook system.
 
 ## Why
 
-Antigravity only talks to Google's models. ARA puts a small gateway on `127.0.0.1` between Antigravity and the internet, and your own models appear in the model picker next to Gemini.
+Antigravity offers built-in model choices that vary by version and plan. ARA puts a small gateway on `127.0.0.1` between Antigravity and your configured providers, so you can add your own models to its picker. Hosted providers receive the prompts and context sent to them; a local gateway does not make a cloud model private.
 
 Getting a model to *answer* is the easy part. What breaks in real use is everything around it: tool calls with the wrong arguments, Linux commands on Windows, a free model that answers in Arabic, loops on `command status`, a 65K-character system prompt resent on every turn, a "cleanup" that runs `kubectl delete`. ARA was built from those failures, one real chat log at a time.
 
@@ -70,7 +70,7 @@ Getting a model to *answer* is the easy part. What breaks in real use is everyth
 
 <img src="assets/guards.png" alt="Guards panel in the main source preview with sample data" width="330" align="right" />
 
-Six switches in the **Guards** panel of the dashboard. All are on by default, all apply only to models you added (Google's own models go to Google untouched), and each can be turned off on its own.
+The **Guards** panel controls protections for added models. Google model requests pass through unchanged; the optional Antigravity hook operates at the tool layer and can apply to any model. Check each setting before use.
 
 ### Command brake
 
@@ -196,7 +196,7 @@ flowchart LR
 - **ARA Mode context compaction.** When a chat outgrows a model's window, a judge model decides which old tool results can go. Everything that stays is kept word for word.
 - **Dashboard** at `http://127.0.0.1:50999/dashboard`: live stats (requests, success rate, latency), one-click provider picker, per-model health, bulk test/disable, live routing feed. English and Persian (RTL). Works offline; no external fonts or scripts.
 - **Unified API key.** An Anthropic-compatible `/v1/messages` endpoint, so Claude Code and similar tools can use all your models too.
-- **Safe by default.** Listens on localhost only and rejects foreign `Host`/`Origin` headers, which blocks DNS rebinding and drive-by requests from web pages. API keys are encrypted at rest (AES-256-GCM).
+- **Safe by default.** Listens on localhost only and rejects foreign `Host`/`Origin` headers, which blocks DNS rebinding and drive-by requests from web pages. API keys are normally encrypted at rest with AES-256-GCM; if encryption is unavailable, the current version falls back to reversible Base64 encoding. The keyring is stored locally and does not protect against malware running as the same user.
 - **Survives updates.** Optional auto-repair re-applies the patch after Antigravity updates itself.
 - **Clear logs.** Every reply shows which upstream model really answered, with time to first token and total time. Handy with combos and auto routers.
 - **`ara doctor`** finds out what's wrong and tells you how to fix it.
@@ -291,14 +291,14 @@ More detail is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 |---|---|
 | `%LOCALAPPDATA%\ARA\gateway` | Installed runtime |
 | `%LOCALAPPDATA%\ARA\state.json` | Install state (port, version, options) |
-| `~/.ara/gateway/custom_models.json` | Your models (keys encrypted) |
+| `~/.ara/gateway/custom_models.json` | Your models (keys normally encrypted; reversible fallback if encryption fails) |
 | `~/.ara/gateway/logs/gateway.log` | Log (rotates at 5 MB) |
 | `…\antigravity\resources\app.asar.ara-orig` | Original archive backup |
 | `~/.gemini/config/mcp_config.json`, `skills/`, `agents/` | Antigravity's global MCP servers, skills and agents (managed on the *MCP · Skills · Agents* page) |
 | `<project>/.agents/` | The same, for one project |
 | `~/.ara/gateway/customize.json`, `trash/` | Remembered project folders; deleted skills and agents |
 | `~/.ara/gateway/chats/<id>/` | Chat backups: `transcript.jsonl`, `chat.md`, `summary.md` |
-| `~/.ara/gateway/phone.json`, `usage.json` | Telegram settings (token encrypted); token counts |
+| `~/.ara/gateway/phone.json`, `usage.json` | Telegram settings (same encryption fallback applies); token counts |
 | `~/.gemini/config/hooks.json` (entry `ara-tm`), `~/.gemini/config/ara/` | Hook bridge for phone control, chat memory and the command brake |
 | `~/.ara/gateway/guards.json` | Guard settings: brake rules, routes, budget |
 | `<project>/.agents/ara-guard.txt` | Brake rules for one project |

@@ -40,6 +40,8 @@ Open Antigravity, look for the enabled model in its model picker, select it if p
 
 Keep these milestones distinct: **saved configuration → provider test → model visible and selected → real answer in Antigravity**. A passing earlier step does not prove a later one. If the model is missing or no response arrives, stop and use the checks below rather than assuming success.
 
+For detailed, version-scoped behavior, see [engine compatibility and troubleshooting](ENGINE-COMPATIBILITY.md).
+
 ## If something fails
 
 | Symptom | Check / next step |

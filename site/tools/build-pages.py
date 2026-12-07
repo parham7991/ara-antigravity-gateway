@@ -1,0 +1,408 @@
+#!/usr/bin/env python3
+"""Builds site/index.html (English) and site/fa/index.html (Persian, RTL) from one template.
+
+Run from the repo root:  python3 site/tools/build-pages.py
+The layout system comes from tasteskill (site/assets/kit); page CSS is site/assets/site.css.
+Every number on the page comes from README.md / CHANGELOG.md; nothing here is invented.
+"""
+import html
+import os
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+REPO = "https://github.com/parham7991/ara-antigravity-gateway"
+DL = REPO + "/releases/latest"
+VERSION = "3.7.0"
+
+ARROW = ('<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/>'
+         '<path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg>')
+
+
+def build(lang):
+    fa = lang == "fa"
+    P = "../" if fa else ""
+
+    def T(en, f):
+        return f if fa else en
+
+    def code(s):
+        return '<code dir="ltr">' + html.escape(s) + "</code>"
+
+    main_action = T("Download for Windows", "دانلود برای ویندوز")
+    title = T("ARA Gateway: your own AI models inside Google Antigravity",
+              "ARA Gateway: مدل‌های هوش مصنوعی خودتان داخل Google Antigravity")
+    desc = T("A free gateway for Windows that adds Claude, DeepSeek, Kimi, Groq, Ollama and any OpenAI-compatible model to Antigravity's model picker, with a command brake and a daily budget.",
+             "یک گیت‌وی رایگان برای ویندوز که Claude، DeepSeek، Kimi، Groq، Ollama و هر مدل سازگار با OpenAI را به فهرست مدل‌های Antigravity اضافه می‌کند؛ با ترمز دستور و سقف مصرف روزانه.")
+    url = "https://gateway.aratm.tech/" + ("fa/" if fa else "")
+
+    guards = [
+        ("brake", T("Command brake", "ترمز دستور"),
+         T("Antigravity's Accept box opens before rm -rf, force pushes or kubectl delete, even in auto-run.",
+           "پیش از rm -rf، force push یا kubectl delete، پنجرهٔ تأیید خود Antigravity باز می‌شود؛ حتی در اجرای خودکار.")),
+        ("lang", T("Language guard", "محافظ زبان"),
+         T("A Persian question that gets an Arabic answer is asked again before you see it.",
+           "اگر سؤال فارسی جواب عربی بگیرد، پیش از اینکه ببینید دوباره پرسیده می‌شود.")),
+        ("slim", T("Slim prompt", "پرامپت سبک"),
+         T("Antigravity's 65,567 characters of instructions go out as 34,339. Names and paths stay.",
+           "۶۵٬۵۶۷ کاراکتر دستورالعمل Antigravity با ۳۴٬۳۳۹ کاراکتر فرستاده می‌شود. اسم‌ها و مسیرها می‌مانند.")),
+        ("cache", T("Prompt cache", "کش پرامپت"),
+         T("The fixed part of each request is marked, so cached input costs up to 90% less.",
+           "بخش ثابت هر درخواست علامت می‌خورد تا ورودی کش‌شده تا ۹۰٪ ارزان‌تر حساب شود.")),
+        ("routes", T("Task routes", "مسیر کارها"),
+         T("One model for hard thinking, one for long chats, one for sub-agents.",
+           "یک مدل برای فکر سنگین، یکی برای چت‌های طولانی، یکی برای زیرعامل‌ها.")),
+        ("budget", T("Daily budget", "سقف روزانه"),
+         T("One Telegram message at 80%, then work moves to a free model.",
+           "در ۸۰٪ یک پیام تلگرامی می‌آید و بعد کار به یک مدل رایگان می‌رود.")),
+    ]
+    guard_rows = "\n".join(
+        f'            <li><span class="rows__name">{n}</span><p>{html.escape(d)}</p></li>' for _, n, d in guards)
+
+    faq = [
+        (T("Is it free?", "رایگان است؟"),
+         T("Yes. ARA is open source under Apache-2.0. You pay your model providers, or nothing with free models such as Groq, Kimi free or a local Ollama.",
+           "بله. ARA متن‌باز و با مجوز Apache-2.0 است. فقط هزینهٔ سرویس‌دهندهٔ مدل را می‌دهید، یا با مدل‌های رایگان مثل Groq، Kimi رایگان یا Ollama روی کامپیوتر خودتان هیچ.")),
+        (T("Does it change how Gemini works?", "روی کار Gemini اثری دارد؟"),
+         T("No. Requests for Google's models go to Google untouched. The guards apply only to models you add.",
+           "نه. درخواست‌های مدل‌های گوگل بدون تغییر به گوگل می‌روند. محافظ‌ها فقط روی مدل‌هایی کار می‌کنند که خودتان اضافه کرده‌اید.")),
+        (T("Is it allowed by Antigravity's terms?", "با قوانین Antigravity مشکلی ندارد؟"),
+         T("Not fully. Since 1 December 2026 the terms count ARA's two small patches as modifying the runtime. The reported penalty is a suspension of Antigravity access. uninstall.bat restores the original files.",
+           "نه کاملاً. از ۱ دسامبر ۲۰۲۶ قوانین، دو وصلهٔ کوچک ARA را «تغییر در runtime» حساب می‌کنند. جریمهٔ گزارش‌شده تعلیق دسترسی به Antigravity است. uninstall.bat فایل‌های اصلی را برمی‌گرداند.")),
+        (T("Where are my API keys stored?", "کلیدهای API کجا ذخیره می‌شوند؟"),
+         T("On your PC only, in ~/.ara, encrypted with AES-256-GCM. The gateway listens on 127.0.0.1 and refuses other machines.",
+           "فقط روی کامپیوتر خودتان، در ‎~/.ara‎ و رمزشده با AES-256-GCM. گیت‌وی فقط روی 127.0.0.1 گوش می‌دهد و درخواست دستگاه‌های دیگر را رد می‌کند.")),
+        (T("What happens when Antigravity updates?", "وقتی Antigravity به‌روز شود چه می‌شود؟"),
+         T("The update replaces the patched files. Run install.bat again, or install once with --auto-repair. Models and settings are kept.",
+           "به‌روزرسانی فایل‌های وصله‌شده را عوض می‌کند. دوباره install.bat را اجرا کنید یا یک بار با ‎--auto-repair‎ نصب کنید. مدل‌ها و تنظیمات می‌مانند.")),
+    ]
+    faq_html = "\n".join(
+        f'            <div class="faq__item"><h3>{q}</h3><p>{html.escape(a)}</p></div>' for q, a in faq)
+
+    other_lang = T('<a class="nav__link" href="fa/" hreflang="fa" lang="fa" data-lang="fa">فارسی</a>',
+                   '<a class="nav__link" href="../?lang=en" hreflang="en" lang="en" data-lang="en">English</a>')
+
+    head_lang_script = "" if fa else """<script>
+  // Persian visitors land on /fa/: ?lang=fa, a saved choice, or a Persian browser
+  (function () {
+    try {
+      var q = new URLSearchParams(location.search).get('lang');
+      if (q) localStorage.setItem('ara-lang', q === 'fa' ? 'fa' : 'en');
+      var l = q || localStorage.getItem('ara-lang') || ((navigator.language || '').toLowerCase().indexOf('fa') === 0 ? 'fa' : 'en');
+      if (l === 'fa') location.replace('fa/' + location.hash);
+    } catch (e) {}
+  })();
+</script>
+"""
+
+    return f"""<!doctype html>
+<!-- Built by site/tools/build-pages.py. Edit the script, not this file. -->
+<html lang="{lang}" dir="{'rtl' if fa else 'ltr'}" data-type="software" data-radius="sharp" data-buttons="tonal" data-motion>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{title}</title>
+<meta name="description" content="{desc}">
+<link rel="canonical" href="{url}">
+<link rel="alternate" hreflang="en" href="https://gateway.aratm.tech/">
+<link rel="alternate" hreflang="fa" href="https://gateway.aratm.tech/fa/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="{url}">
+<meta property="og:title" content="{T('ARA Gateway: your own models in Google Antigravity', 'ARA Gateway: مدل‌های خودتان در Google Antigravity')}">
+<meta property="og:description" content="{T('Claude, DeepSeek, Kimi, Groq or Ollama in Antigravity, with a brake for risky commands. Free for Windows.', 'Claude، DeepSeek، Kimi، Groq یا Ollama داخل Antigravity، با ترمز برای دستورهای خطرناک. رایگان برای ویندوز.')}">
+<meta property="og:image" content="https://gateway.aratm.tech/assets/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="{P}assets/logo.svg" type="image/svg+xml">
+<meta name="theme-color" content="#ffffff">
+<meta name="site-kind" content="software">
+<meta name="page-type" content="software">
+{head_lang_script}<link rel="preload" href="{P}assets/fonts/onest.woff2" as="font" type="font/woff2" crossorigin>
+{'<link rel="preload" href="../assets/fonts/vazirmatn.woff2" as="font" type="font/woff2" crossorigin>' if fa else ''}
+<link rel="stylesheet" href="{P}assets/kit/system.css">
+<link rel="stylesheet" href="{P}assets/kit/ui/cards.css">
+<link rel="stylesheet" href="{P}assets/kit/motion/motion.css">
+<link rel="stylesheet" href="{P}assets/kit/layout/layout.css">
+<link rel="stylesheet" href="{P}assets/kit/icons/icon.css">
+<style>
+:root {{
+  --p-bg: #ffffff; --p-surface: #f3f3f3; --p-ink: #232323; --p-muted: #686868;
+  --p-accent: #a1ffcb; --p-accent-ink: #232323; --p-action: #232323; --p-action-ink: #ffffff;
+  --p-inv-bg: #232323; --p-inv-surface: #303030; --p-inv-ink: #ffffff; --p-inv-muted: #a4a4a4;
+  --p-inv-accent: #a1ffcb; --p-inv-accent-ink: #232323; --p-inv-action: #a1ffcb; --p-inv-action-ink: #232323;
+  --font-display: "Onest", "Vazirmatn", system-ui, sans-serif;
+  --font-text: "Onest", "Vazirmatn", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --display-weight: 400;
+  --display-tracking: -0.035em;
+  --display-tracking-xl: -0.04em;
+}}
+</style>
+<link rel="stylesheet" href="{P}assets/site.css">
+<script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
+<script>document.documentElement.classList.add('mo-js');setTimeout(()=>document.documentElement.classList.add('mo-safe'),2500)</script>
+<link rel="modulepreload" href="{P}assets/kit/moments/moments.js">
+<link rel="modulepreload" href="{P}assets/kit/moments/lib.js">
+<link rel="modulepreload" href="{P}assets/kit/moments/letters-assemble/moment.js">
+<script type="application/ld+json">
+{{"@context":"https://schema.org","@type":"SoftwareApplication","name":"ARA Antigravity Gateway","operatingSystem":"Windows 10, Windows 11","applicationCategory":"DeveloperApplication","softwareVersion":"{VERSION}","offers":{{"@type":"Offer","price":"0","priceCurrency":"USD"}},"license":"https://www.apache.org/licenses/LICENSE-2.0","url":"https://gateway.aratm.tech/","downloadUrl":"{DL}"}}
+</script>
+</head>
+<body>
+<!-- type: software
+     deal: hero split, nav nav-mega, close close-type, footer footer-dark, rhythm space, buttons tonal,
+           mark: the client's logo, palette white-mint-tiles, type onest (+ Vazirmatn for Persian), radius sharp
+     moments: letters-assemble in #tested (English only: Persian letters must stay joined, so the fa page shows it still) -->
+<header class="nav">
+  <div class="wrap nav__bar">
+    <a class="skip-link" href="#top">{T('Skip to content', 'رفتن به محتوا')}</a>
+    <a class="nav__logo" href="#top"><img src="{P}assets/logo.svg" alt="" width="28" height="28">ARA Gateway</a>
+    <nav class="nav__links" aria-label="{T('Main', 'اصلی')}">
+      <div class="nav__item">
+        <a class="nav__link" href="#guards">{T('Guards', 'محافظ‌ها')} <svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+        <div class="nav__menu">
+          <div class="wrap grid">
+            <div class="menu-col span-3">
+              <p class="t-label">{T('Safety', 'ایمنی')}</p>
+              <a href="#brake">{T('Command brake', 'ترمز دستور')}<span>{T('Asks before risky commands', 'پیش از دستور خطرناک می‌پرسد')}</span></a>
+              <a href="#guards">{T('Language guard', 'محافظ زبان')}<span>{T('No Arabic answers to Persian', 'جواب عربی به سؤال فارسی نه')}</span></a>
+              <a href="#guards">{T('Daily budget', 'سقف روزانه')}<span>{T('Stops spend at your limit', 'مصرف را سر سقف نگه می‌دارد')}</span></a>
+            </div>
+            <div class="menu-col span-3">
+              <p class="t-label">{T('Cost and speed', 'هزینه و سرعت')}</p>
+              <a href="#guards">{T('Slim prompt', 'پرامپت سبک')}<span>{T('48% smaller instructions', 'دستورالعمل ۴۸٪ کوتاه‌تر')}</span></a>
+              <a href="#guards">{T('Prompt cache', 'کش پرامپت')}<span>{T('Cached input up to 90% off', 'ورودی کش‌شده تا ۹۰٪ ارزان‌تر')}</span></a>
+              <a href="#steering">{T('Task routes', 'مسیر کارها')}<span>{T('A model for each kind of work', 'برای هر نوع کار یک مدل')}</span></a>
+            </div>
+            <a class="menu-card span-3 start-10" href="#guards">
+              <div class="panel"><img class="frame__img" src="{P}assets/guards{'-fa' if fa else ''}.webp" alt="{T('The Guards panel in the ARA dashboard', 'بخش محافظ‌ها در داشبورد ARA')}" loading="lazy"></div>
+              <span class="t-card">{T('New in 3.7', 'تازهٔ ۳.۷')}</span>
+              <span class="t-small muted">{T('Six guards, each with its own switch', 'شش محافظ، هر کدام با کلید خودش')}</span>
+            </a>
+          </div>
+        </div>
+      </div>
+      <div class="nav__item"><a class="nav__link" href="#brake">{T('Brake', 'ترمز')}</a></div>
+      <div class="nav__item"><a class="nav__link" href="#steering">{T('Steering', 'انتخاب‌مدل')}</a></div>
+      <div class="nav__item"><a class="nav__link" href="#install">{T('Install', 'نصب')}</a></div>
+      <div class="nav__item"><a class="nav__link" href="#faq">{T('Questions', 'پرسش‌ها')}</a></div>
+    </nav>
+    <div class="nav__actions">
+      {other_lang}
+      <a class="btn btn--primary" href="{DL}">{main_action}</a>
+    </div>
+    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="{T('Menu', 'منو')}">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero hero--split" data-enter aria-labelledby="hero-h">
+    <div class="wrap"><div class="hero-text grid hero__grid">
+      <div class="hero__text span-5">
+        <p class="hero__kicker"><span class="dot" aria-hidden="true"></span>{T('Version 3.7.0 adds six guards', 'نسخهٔ ۳.۷.۰ با شش محافظ تازه')}</p>
+        <h1 id="hero-h">{T('Your own AI models inside Google Antigravity', 'مدل‌های هوش مصنوعی خودتان، داخل Google Antigravity')}</h1>
+        <p class="hero__lead">{T("A small gateway on your PC puts Claude, DeepSeek, Kimi, Groq or Ollama in Antigravity's model picker and stops risky commands before they run. Free for Windows 10 and 11.",
+                                 "یک گیت‌وی کوچک روی کامپیوتر شما، Claude، DeepSeek، Kimi، Groq یا Ollama را به فهرست مدل‌های Antigravity می‌آورد و جلوی دستورهای خطرناک را پیش از اجرا می‌گیرد. رایگان برای ویندوز ۱۰ و ۱۱.")}</p>
+        <div class="btn-row"><a class="btn btn--primary" href="{DL}">{main_action}{ARROW}</a><a class="btn btn--secondary" href="#brake">{T('Try the command brake', 'ترمز دستور را امتحان کنید')}</a></div>
+      </div>
+      <div class="hero__media span-6 start-7 agent" role="img" aria-label="{T('Illustration of an agent chat where ARA asks before kubectl delete runs', 'نمایش نمونه از چت عاملی که ARA پیش از اجرای kubectl delete اجازه می‌گیرد')}">
+        <div class="agent__bar"><span class="agent__dots" aria-hidden="true"><i></i><i></i><i></i></span><span>{T('Agent', 'عامل')}</span><span class="agent__model" dir="ltr">Kimi K2 <em>via ARA</em></span></div>
+        <div class="agent__body">
+          <p class="agent__me">{T('Clean up the old staging resources on the cluster.', 'منابع قدیمی staging را از کلاستر پاک کن.')}</p>
+          <p class="agent__say">{T("I'll check what is left in staging, then remove the namespace.", 'اول می‌بینم چه چیزی در staging مانده، بعد namespace را حذف می‌کنم.')}</p>
+          <div class="agent__tool is-done" dir="ltr"><span class="agent__tag">run_command</span><code>kubectl get all -n staging</code><span class="agent__ok">{T('Ran', 'اجرا شد')}</span></div>
+          <div class="agent__tool is-ask">
+            <div class="agent__toolhead" dir="ltr"><span class="agent__tag">run_command</span><code>kubectl delete namespace staging</code></div>
+            <p class="agent__why"><b>{T('ARA asked first.', 'ARA اول پرسید.')}</b> {T('This deletes cluster resources.', 'این دستور منابع کلاستر را پاک می‌کند.')}</p>
+            <div class="agent__btns"><span>{T('Reject', 'رد')}</span><span class="is-yes">{T('Accept', 'تأیید')}</span></div>
+          </div>
+        </div>
+        <div class="ly-float">
+          <div class="ly-float__row"><span class="ly-live">{T('Command brake', 'ترمز دستور')}</span><span>{T('built-in rule', 'قانون پیش‌فرض')}</span></div>
+          <div class="ly-float__title">{T('Caught kubectl delete 12 times in 1,476 real commands', 'در ۱٬۴۷۶ دستور واقعی، ۱۲ بار kubectl delete را گرفت')}</div>
+        </div>
+      </div>
+    </div></div>
+  </section>
+
+  <section class="section" id="models" aria-labelledby="models-h">
+    <div class="wrap">
+      <div class="grid">
+        <h2 class="span-5" id="models-h">{T('Models you add sit next to Gemini', 'مدل‌های شما کنار Gemini می‌نشینند')}</h2>
+        <div class="span-6 start-7 stack-4">
+          <p class="t-lead">{T("Pick a provider in the local dashboard, paste a key and press Test. The model appears in Antigravity's picker at once. Keys stay on your PC, encrypted with AES-256-GCM.",
+                              "در داشبورد محلی سرویس‌دهنده را انتخاب کنید، کلید را بچسبانید و Test را بزنید. مدل همان لحظه در فهرست Antigravity ظاهر می‌شود. کلیدها رمزشده با AES-256-GCM روی کامپیوتر خودتان می‌مانند.")}</p>
+          <p><a class="link" href="{REPO}#{'readme' if not fa else 'readme'}">{T('Read the README', 'راهنما را بخوانید')}</a></p>
+        </div>
+      </div>
+      <div class="shot fill"><img src="{P}assets/dashboard{'-fa' if fa else ''}.webp" alt="{T('The ARA dashboard with seven models, the router and live routing activity', 'داشبورد ARA با هفت مدل، روتر و فعالیت مسیریابی')}" width="1440" height="1560" loading="lazy"></div>
+    </div>
+  </section>
+
+  <section class="section" id="guards" aria-labelledby="guards-h">
+    <div class="wrap">
+      <div class="grid grid--top fill">
+        <div class="span-6 stack-6">
+          <h2 id="guards-h">{T('Six guards for models that are not Gemini.', 'شش محافظ برای مدل‌های غیرگوگلی.')} <span class="muted">{T('Each has its own switch.', 'هر کدام کلید خودش را دارد.')}</span></h2>
+          <ul class="rows guards">
+{guard_rows}
+          </ul>
+        </div>
+        <div class="frame frame--photo frame--fill span-6 start-7 tall-shot"><img class="frame__img" src="{P}assets/guards{'-fa' if fa else ''}.webp" alt="{T('The Guards panel: command brake, language guard, slim prompt, prompt cache, your brake rules and task routes', 'بخش محافظ‌ها: ترمز دستور، محافظ زبان، پرامپت سبک، کش پرامپت، قانون‌های ترمز و مسیر کارها')}" loading="lazy"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="brake" aria-labelledby="brake-h">
+    <div class="wrap">
+      <div class="grid grid--top">
+        <div class="span-5 stack-6">
+          <h2 id="brake-h">{T('Test a command against the brake', 'یک دستور را با ترمز امتحان کنید')}</h2>
+          <p class="t-lead">{T("This box runs the gateway's 25 built-in rules, copied from its source code each time the site is built.",
+                              "این جعبه همان ۲۵ قانون پیش‌فرض گیت‌وی را اجرا می‌کند که هر بار موقع ساخت سایت از کد برداشته می‌شوند.")}</p>
+          <div class="guardfile" dir="ltr">
+            <p class="guardfile__name">.agents/ara-guard.txt</p>
+<pre><span class="c"># {T('your own rules, one per line', 'قانون‌های خودتان، هر خط یکی')}</span>
+<span class="k">ask</span> git push origin production
+<span class="k">deny:</span> npm install <span class="c">=&gt; no installs here</span>
+<span class="k">deny path:</span> billing/</pre>
+          </div>
+        </div>
+        <div class="span-6 start-7 tester" id="tester">
+          <div class="tester__tabs" role="group" aria-label="{T('What the agent does', 'کاری که عامل می‌کند')}">
+            <button type="button" class="is-on" aria-pressed="true" data-kind="cmd">{T('Run a command', 'اجرای دستور')}</button>
+            <button type="button" aria-pressed="false" data-kind="path">{T('Edit a file', 'ویرایش فایل')}</button>
+          </div>
+          <label class="tester__label" for="cmdIn" id="cmdLabel">{T('Command the agent wants to run', 'دستوری که عامل می‌خواهد اجرا کند')}</label>
+          <div class="tester__field" dir="ltr"><span id="prompt">PS&gt;</span><input id="cmdIn" autocomplete="off" spellcheck="false" value="git push --force origin main"></div>
+          <p class="tester__label">{T('Or pick one', 'یا یکی را انتخاب کنید')}</p>
+          <div class="tester__chips" id="chips" dir="ltr"></div>
+          <div class="verdict" id="verdict" aria-live="polite">
+            <p class="verdict__title" id="vTitle"></p>
+            <p class="verdict__why" id="vWhy"></p>
+            <p class="verdict__rule" id="vRule" dir="ltr"></p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section statement" id="tested" aria-labelledby="tested-h"{'' if fa else ' data-moment="letters-assemble"'}>
+    <div class="wrap">
+      <h2 class="mo-la__type" id="tested-h">{T('Tested on real chat logs', 'آزموده روی لاگ‌های واقعی')}</h2>
+      <p class="mo-la__sub">{T("We replayed 1,476 commands from real Antigravity sessions through the brake. It stopped kubectl delete 12 times, gitlab-runner install 10 times and curl | sudo bash 3 times. Logs, grep and builds went through.",
+                              "۱٬۴۷۶ دستور از کارهای واقعی Antigravity را دوباره از ترمز رد کردیم. ۱۲ بار kubectl delete، ۱۰ بار نصب gitlab-runner و ۳ بار curl | sudo bash را نگه داشت. خواندن لاگ، grep و build بدون توقف رد شدند.")}</p>
+    </div>
+  </section>
+
+  <section class="section" id="steering" aria-labelledby="steering-h">
+    <div class="wrap">
+      <div class="grid grid--top">
+        <div class="span-5 stack-6">
+          <h2 id="steering-h">{T('Pick the model from the chat', 'مدل را از داخل چت انتخاب کنید')}</h2>
+          <p class="t-lead">{T('Pin a model for one message, give a custom agent its own model, or let Auto choose for each request.',
+                              'برای یک پیام مدل را مشخص کنید، به هر عامل سفارشی مدل خودش را بدهید، یا بگذارید Auto برای هر درخواست انتخاب کند.')}</p>
+          <ul class="rows rows--spec steer">
+            <li><span class="rows__name">{code('@ara:kimi-k2')}</span><p>{T('This message goes to that model', 'همین پیام به آن مدل می‌رود')}</p></li>
+            <li><span class="rows__name">{code('<ARA-MODEL>')}</span><p>{T("In an agent's prompt, that agent keeps the model", 'در پرامپت یک عامل؛ آن عامل همیشه همین مدل را دارد')}</p></li>
+            <li><span class="rows__name">{code('ultrathink')}</span><p>{T('Goes to your hard-thinking model', 'به مدل فکر سنگین شما می‌رود')}</p></li>
+          </ul>
+        </div>
+        <div class="span-6 start-7 chat" role="img" aria-label="{T('A chat where one message is pinned to Kimi K2 and the next goes to DeepSeek for hard thinking', 'چتی که یک پیام به Kimi K2 و پیام بعدی برای فکر سنگین به DeepSeek می‌رود')}">
+          <p class="chat__me">{T('Refactor the checkout service and add tests', 'سرویس checkout را بازنویسی کن و تست بنویس')} <code dir="ltr">@ara:kimi-k2</code></p>
+          <p class="chat__route" dir="ltr">[Route] @ara pin → Kimi K2 (free)</p>
+          <p class="chat__bot">{T('Reading src/checkout/ first. There are 14 files and no tests yet.', 'اول src/checkout/ را می‌خوانم. ۱۴ فایل دارد و هنوز تستی ندارد.')}</p>
+          <p class="chat__me">{T('Now ultrathink: why does the cart total drift by one cent?', 'حالا عمیق فکر کن: چرا جمع سبد یک سنت جابه‌جا می‌شود؟')}</p>
+          <p class="chat__route" dir="ltr">[Route] think → DeepSeek V3.2</p>
+          <p class="chat__bot">{T('The discount is rounded per item, then summed. Round once, on the total.', 'تخفیف برای هر قلم جدا گرد می‌شود و بعد جمع می‌خورد. فقط یک بار، روی جمع کل، گرد کنید.')}</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="install" aria-labelledby="install-h">
+    <div class="wrap">
+      <div class="grid grid--top">
+        <div class="span-5 stack-6">
+          <h2 id="install-h">{T('Install in 3 steps', 'نصب در ۳ قدم')}</h2>
+          <ol class="steps">
+            <li><b>{T('Download the zip', 'فایل zip را دانلود کنید')}</b><span>{T('From the latest release on GitHub. Extract it anywhere.', 'از آخرین نسخه در GitHub. هر جا خواستید بازش کنید.')}</span></li>
+            <li><b>{T('Run install.bat', 'install.bat را اجرا کنید')}</b><span>{T('It backs up the original files, patches Antigravity and checks the result.', 'از فایل‌های اصلی پشتیبان می‌گیرد، Antigravity را وصله می‌کند و نتیجه را بررسی می‌کند.')}</span></li>
+            <li><b>{T('Add a model', 'یک مدل اضافه کنید')}</b><span>{T('Open 127.0.0.1:50999/dashboard, paste a key and pick the model in Antigravity.', '127.0.0.1:50999/dashboard را باز کنید، کلید را بچسبانید و مدل را در Antigravity انتخاب کنید.')}</span></li>
+          </ol>
+          <p class="t-small muted">{T('Needs Windows 10 or 11, Antigravity 2.36 to 2.38 and Node.js 18 or newer.', 'نیاز به ویندوز ۱۰ یا ۱۱، Antigravity نسخهٔ ۲.۳۶ تا ۲.۳۸ و Node.js نسخهٔ ۱۸ یا بالاتر.')}</p>
+        </div>
+        <div class="span-6 start-7 term" dir="ltr">
+          <div class="term__bar"><span>cmd</span><button class="term__copy" type="button" data-copy="install.bat --auto-repair" aria-label="{T('Copy the auto-repair command', 'کپی دستور تعمیر خودکار')}">{T('Copy', 'کپی')}</button></div>
+<pre><span class="k">install.bat</span> --auto-repair   <span class="c">:: re-apply after updates</span>
+<span class="k">install.bat</span> --port 51000    <span class="c">:: use another port</span>
+<span class="k">uninstall.bat</span>               <span class="c">:: original files back</span>
+<span class="k">node</span> bin/ara.js doctor      <span class="c">:: find what is wrong</span>
+
+<span class="c">ARA gateway listening on 127.0.0.1:50999</span>
+<span class="c">7 models ready, guards on</span></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="faq" aria-labelledby="faq-h">
+    <div class="wrap">
+      <div class="grid grid--top">
+        <div class="span-5 stack-4">
+          <h2 id="faq-h">{T('Questions', 'پرسش‌ها')}</h2>
+          <p class="t-lead">{T('Something else? Open an issue and the answer goes into this list.', 'سؤال دیگری دارید؟ یک issue باز کنید تا جوابش به این فهرست اضافه شود.')}</p>
+          <p><a class="link" href="{REPO}/issues">{T('Open an issue on GitHub', 'باز کردن issue در GitHub')}</a></p>
+        </div>
+        <div class="faq span-6 start-7">
+{faq_html}
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer closing footer--dark ground-inverse" id="contact" aria-labelledby="close-h">
+  <div class="wrap">
+    <div class="closing__cta close--type">
+      <div class="section-head">
+        <h2 id="close-h">{T('Add your first model', 'اولین مدل خودتان را اضافه کنید')}</h2>
+        <p>{T(f'Version {VERSION}, free and open source under Apache-2.0.', 'نسخهٔ ۳.۷.۰، رایگان و متن‌باز با مجوز Apache-2.0.')}</p>
+      </div>
+      <a class="btn btn--primary btn--xl btn--wide" href="{DL}">{main_action}{ARROW}</a>
+    </div>
+    <div class="closing__links">
+      <div class="grid">
+        <div class="span-4 stack-4">
+          <a class="nav__logo" href="#top"><img src="{P}assets/logo.svg" alt="" width="28" height="28">ARA Gateway</a>
+          <p class="footer__lede">{T('A local gateway for Google Antigravity.', 'یک گیت‌وی محلی برای Google Antigravity.')}</p>
+        </div>
+        <div class="span-2 footer__col"><h3>{T('Product', 'محصول')}</h3><ul><li><a href="#guards">{T('Guards', 'محافظ‌ها')}</a></li><li><a href="#brake">{T('Brake', 'ترمز')}</a></li><li><a href="#steering">{T('Steering', 'انتخاب مدل')}</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>{T('Project', 'پروژه')}</h3><ul><li><a href="{REPO}">GitHub</a></li><li><a href="{REPO}/releases">{T('Releases', 'نسخه‌ها')}</a></li><li><a href="{REPO}/blob/main/CHANGELOG.md">{T('Changelog', 'تغییرات')}</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>{T('Guides', 'راهنما')}</h3><ul><li><a href="{REPO}/blob/main/README.md">README</a></li><li><a href="{REPO}/blob/main/README.fa.md" lang="fa">راهنمای فارسی</a></li><li><a href="{REPO}/blob/main/docs/ARCHITECTURE.md">{T('Architecture', 'معماری')}</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>{T('Help', 'کمک')}</h3><ul><li><a href="#install">{T('Install', 'نصب')}</a></li><li><a href="#faq">{T('Questions', 'پرسش‌ها')}</a></li><li><a href="{REPO}/issues">{T('Report a bug', 'گزارش مشکل')}</a></li></ul></div>
+      </div>
+      <div class="footer__legal">
+        <span>&copy; 2026 ARA TM &nbsp; Apache-2.0</span>
+        <span>{T('Not affiliated with Google. Antigravity and Gemini are trademarks of Google LLC. Based on', 'وابسته به گوگل نیست. Antigravity و Gemini نشان‌های تجاری Google LLC هستند. بر پایهٔ')} <a href="https://github.com/trytotest13/Jev-AnityG-Mode-Antigravity-Custom-Model">Jev-AnityG-Mode</a>.</span>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script src="{P}assets/brake-rules.js"></script>
+<script src="{P}assets/site.js"></script>
+<script type="module" src="{P}assets/kit/system.js"></script>
+<script type="module" src="{P}assets/kit/motion/motion.js"></script>
+<script type="module" src="{P}assets/kit/layout/layout.js"></script>
+</body>
+</html>
+"""
+
+
+if __name__ == "__main__":
+    for lang, rel in (("en", "index.html"), ("fa", "fa/index.html")):
+        path = os.path.join(ROOT, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(build(lang))
+        print("wrote", rel)

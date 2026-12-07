@@ -27,6 +27,10 @@ jobs:
         with:
           node-version: 20
           cache: npm
+      - name: Check generated pages
+        run: |
+          python3 site/tools/build-pages.py
+          git diff --exit-code -- site/index.html site/fa/index.html
       - run: npm ci
       - run: npm run build
       # the "try the brake" box uses the gateway's real rules

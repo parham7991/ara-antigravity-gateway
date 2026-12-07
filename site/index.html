@@ -39,10 +39,10 @@
 <link rel="stylesheet" href="assets/kit/icons/icon.css">
 <style>
 :root {
-  --p-bg: #ffffff; --p-surface: #f3f3f3; --p-ink: #232323; --p-muted: #686868;
-  --p-accent: #a1ffcb; --p-accent-ink: #232323; --p-action: #232323; --p-action-ink: #ffffff;
-  --p-inv-bg: #232323; --p-inv-surface: #303030; --p-inv-ink: #ffffff; --p-inv-muted: #a4a4a4;
-  --p-inv-accent: #a1ffcb; --p-inv-accent-ink: #232323; --p-inv-action: #a1ffcb; --p-inv-action-ink: #232323;
+  --p-bg: #f8f7f2; --p-surface: #eeece5; --p-ink: #202927; --p-muted: #5d6662;
+  --p-accent: #b9e8d3; --p-accent-ink: #202927; --p-action: #202927; --p-action-ink: #ffffff;
+  --p-inv-bg: #202927; --p-inv-surface: #303a36; --p-inv-ink: #ffffff; --p-inv-muted: #a4a4a4;
+  --p-inv-accent: #b9e8d3; --p-inv-accent-ink: #232323; --p-inv-action: #b9e8d3; --p-inv-action-ink: #232323;
   --font-display: "Onest", "Vazirmatn", system-ui, sans-serif;
   --font-text: "Onest", "Vazirmatn", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
@@ -119,21 +119,15 @@
         <p class="hero__lead">A small gateway on your PC puts Claude, DeepSeek, Kimi, Groq or Ollama in Antigravity's model picker and stops risky commands before they run. Free for Windows 10 and 11.</p>
         <div class="btn-row"><a class="btn btn--primary" href="https://github.com/parham7991/ara-antigravity-gateway/releases/latest">Download for Windows<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a><a class="btn btn--secondary" href="#brake">Try the command brake</a></div>
       </div>
-      <div class="hero__media span-6 start-7 agent" role="img" aria-label="Illustration of an agent chat where ARA asks before kubectl delete runs">
-        <div class="agent__bar"><span class="agent__dots" aria-hidden="true"><i></i><i></i><i></i></span><span>Agent</span><span class="agent__model" dir="ltr">Kimi K2 <em>via ARA</em></span></div>
-        <div class="agent__body">
-          <p class="agent__me">Clean up the old staging resources on the cluster.</p>
-          <p class="agent__say">I'll check what is left in staging, then remove the namespace.</p>
-          <div class="agent__tool is-done" dir="ltr"><span class="agent__tag">run_command</span><code>kubectl get all -n staging</code><span class="agent__ok">Ran</span></div>
-          <div class="agent__tool is-ask">
-            <div class="agent__toolhead" dir="ltr"><span class="agent__tag">run_command</span><code>kubectl delete namespace staging</code></div>
-            <p class="agent__why"><b>ARA asked first.</b> This deletes cluster resources.</p>
-            <div class="agent__btns"><span>Reject</span><span class="is-yes">Accept</span></div>
-          </div>
+      <div class="hero__media span-6 start-7 route-stage" data-scene="loading">
+        <div class="route-stage__top"><span>A local gateway for Antigravity</span><span>ARA / 3.7</span></div>
+        <div class="route-stage__art" role="img" aria-label="Illustration of model routes passing through ARA Gateway">
+          <svg class="route-stage__fallback" viewBox="0 0 500 420" aria-hidden="true"><g transform="translate(250 210)"><path fill="#182b29" d="M-154 75 18 150 164 80 -9 5z"/><path fill="#b95437" d="M-154 39 18 114 164 44 -9 -31z"/><path fill="#e9d2a4" d="M-154 3 18 78 164 8 -9 -67z"/><path fill="#6fbfa8" d="M-154 -33 18 42 164 -28 -9 -103z"/><path fill="#f1ede2" d="M-154 -69 18 6 164 -64 -9 -139z"/><path d="M-113 -68 20 -9M-113 -31 20 28M-113 5 20 64" fill="none" stroke="#1c3934" stroke-width="3" opacity=".45"/></g></svg>
+          <canvas class="route-stage__canvas" aria-hidden="true"></canvas>
         </div>
-        <div class="ly-float">
-          <div class="ly-float__row"><span class="ly-live">Command brake</span><span>built-in rule</span></div>
-          <div class="ly-float__title">Caught kubectl delete 12 times in 1,476 real commands</div>
+        <div class="route-stage__bottom">
+          <div><span class="route-stage__label">Your models. Your route.</span><small><span class="stage-hint-closed">A conceptual illustration</span><span class="stage-hint-open">Models · routes · guards</span></small></div>
+          <button class="route-stage__action" type="button" aria-pressed="false" data-scene-toggle><span class="action-closed">Explore layers</span><span class="action-open">Bring together</span><span aria-hidden="true">↗</span></button>
         </div>
       </div>
     </div></div>
@@ -311,6 +305,7 @@
 
 <script src="assets/brake-rules.js"></script>
 <script src="assets/site.js"></script>
+<script type="module" src="assets/hero-3d.js"></script>
 <script type="module" src="assets/kit/system.js"></script>
 <script type="module" src="assets/kit/motion/motion.js"></script>
 <script type="module" src="assets/kit/layout/layout.js"></script>

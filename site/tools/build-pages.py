@@ -123,10 +123,10 @@ def build(lang):
 <link rel="stylesheet" href="{P}assets/kit/icons/icon.css">
 <style>
 :root {{
-  --p-bg: #ffffff; --p-surface: #f3f3f3; --p-ink: #232323; --p-muted: #686868;
-  --p-accent: #a1ffcb; --p-accent-ink: #232323; --p-action: #232323; --p-action-ink: #ffffff;
-  --p-inv-bg: #232323; --p-inv-surface: #303030; --p-inv-ink: #ffffff; --p-inv-muted: #a4a4a4;
-  --p-inv-accent: #a1ffcb; --p-inv-accent-ink: #232323; --p-inv-action: #a1ffcb; --p-inv-action-ink: #232323;
+  --p-bg: #f8f7f2; --p-surface: #eeece5; --p-ink: #202927; --p-muted: #5d6662;
+  --p-accent: #b9e8d3; --p-accent-ink: #202927; --p-action: #202927; --p-action-ink: #ffffff;
+  --p-inv-bg: #202927; --p-inv-surface: #303a36; --p-inv-ink: #ffffff; --p-inv-muted: #a4a4a4;
+  --p-inv-accent: #b9e8d3; --p-inv-accent-ink: #232323; --p-inv-action: #b9e8d3; --p-inv-action-ink: #232323;
   --font-display: "Onest", "Vazirmatn", system-ui, sans-serif;
   --font-text: "Onest", "Vazirmatn", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
@@ -199,26 +199,20 @@ def build(lang):
     <div class="wrap"><div class="hero-text grid hero__grid">
       <div class="hero__text span-5">
         <p class="hero__kicker"><span class="dot" aria-hidden="true"></span>{T('Version 3.7.0 adds six guards', 'نسخهٔ ۳.۷.۰ با شش محافظ تازه')}</p>
-        <h1 id="hero-h">{T('Your own AI models inside Google Antigravity', 'مدل‌های هوش مصنوعی خودتان، داخل Google Antigravity')}</h1>
+        <h1 id="hero-h">{T('Your own AI models inside Google Antigravity', 'مدل‌های هوش مصنوعی خودتان، داخل <bdi dir=ltr>Google Antigravity</bdi>')}</h1>
         <p class="hero__lead">{T("A small gateway on your PC puts Claude, DeepSeek, Kimi, Groq or Ollama in Antigravity's model picker and stops risky commands before they run. Free for Windows 10 and 11.",
-                                 "یک گیت‌وی کوچک روی کامپیوتر شما، Claude، DeepSeek، Kimi، Groq یا Ollama را به فهرست مدل‌های Antigravity می‌آورد و جلوی دستورهای خطرناک را پیش از اجرا می‌گیرد. رایگان برای ویندوز ۱۰ و ۱۱.")}</p>
+                                 "یک گیت‌وی کوچک روی کامپیوتر شما، <bdi dir=ltr>Claude, DeepSeek, Kimi, Groq</bdi> یا <bdi dir=ltr>Ollama</bdi> را به فهرست مدل‌های <bdi dir=ltr>Antigravity</bdi> می‌آورد و جلوی دستورهای خطرناک را پیش از اجرا می‌گیرد. رایگان برای ویندوز ۱۰ و ۱۱.")}</p>
         <div class="btn-row"><a class="btn btn--primary" href="{DL}">{main_action}{ARROW}</a><a class="btn btn--secondary" href="#brake">{T('Try the command brake', 'ترمز دستور را امتحان کنید')}</a></div>
       </div>
-      <div class="hero__media span-6 start-7 agent" role="img" aria-label="{T('Illustration of an agent chat where ARA asks before kubectl delete runs', 'نمایش نمونه از چت عاملی که ARA پیش از اجرای kubectl delete اجازه می‌گیرد')}">
-        <div class="agent__bar"><span class="agent__dots" aria-hidden="true"><i></i><i></i><i></i></span><span>{T('Agent', 'عامل')}</span><span class="agent__model" dir="ltr">Kimi K2 <em>via ARA</em></span></div>
-        <div class="agent__body">
-          <p class="agent__me">{T('Clean up the old staging resources on the cluster.', 'منابع قدیمی staging را از کلاستر پاک کن.')}</p>
-          <p class="agent__say">{T("I'll check what is left in staging, then remove the namespace.", 'اول می‌بینم چه چیزی در staging مانده، بعد namespace را حذف می‌کنم.')}</p>
-          <div class="agent__tool is-done" dir="ltr"><span class="agent__tag">run_command</span><code>kubectl get all -n staging</code><span class="agent__ok">{T('Ran', 'اجرا شد')}</span></div>
-          <div class="agent__tool is-ask">
-            <div class="agent__toolhead" dir="ltr"><span class="agent__tag">run_command</span><code>kubectl delete namespace staging</code></div>
-            <p class="agent__why"><b>{T('ARA asked first.', 'ARA اول پرسید.')}</b> {T('This deletes cluster resources.', 'این دستور منابع کلاستر را پاک می‌کند.')}</p>
-            <div class="agent__btns"><span>{T('Reject', 'رد')}</span><span class="is-yes">{T('Accept', 'تأیید')}</span></div>
-          </div>
+      <div class="hero__media span-6 start-7 route-stage" data-scene="loading">
+        <div class="route-stage__top"><span>{T('A local gateway for Antigravity', 'گیت‌وی محلی برای Antigravity')}</span><span>ARA / 3.7</span></div>
+        <div class="route-stage__art" role="img" aria-label="{T('Illustration of model routes passing through ARA Gateway', 'تصویر مسیر مدل‌ها از گیت‌وی ARA')}">
+          <svg class="route-stage__fallback" viewBox="0 0 500 420" aria-hidden="true"><g transform="translate(250 210)"><path fill="#182b29" d="M-154 75 18 150 164 80 -9 5z"/><path fill="#b95437" d="M-154 39 18 114 164 44 -9 -31z"/><path fill="#e9d2a4" d="M-154 3 18 78 164 8 -9 -67z"/><path fill="#6fbfa8" d="M-154 -33 18 42 164 -28 -9 -103z"/><path fill="#f1ede2" d="M-154 -69 18 6 164 -64 -9 -139z"/><path d="M-113 -68 20 -9M-113 -31 20 28M-113 5 20 64" fill="none" stroke="#1c3934" stroke-width="3" opacity=".45"/></g></svg>
+          <canvas class="route-stage__canvas" aria-hidden="true"></canvas>
         </div>
-        <div class="ly-float">
-          <div class="ly-float__row"><span class="ly-live">{T('Command brake', 'ترمز دستور')}</span><span>{T('built-in rule', 'قانون پیش‌فرض')}</span></div>
-          <div class="ly-float__title">{T('Caught kubectl delete 12 times in 1,476 real commands', 'در ۱٬۴۷۶ دستور واقعی، ۱۲ بار kubectl delete را گرفت')}</div>
+        <div class="route-stage__bottom">
+          <div><span class="route-stage__label">{T('Your models. Your route.', 'مدل‌های شما. مسیر شما.')}</span><small><span class="stage-hint-closed">{T('A conceptual illustration', 'یک تصویر مفهومی')}</span><span class="stage-hint-open">{T('Models · routes · guards', 'مدل‌ها · مسیرها · محافظ‌ها')}</span></small></div>
+          <button class="route-stage__action" type="button" aria-pressed="false" data-scene-toggle><span class="action-closed">{T('Explore layers', 'دیدن لایه‌ها')}</span><span class="action-open">{T('Bring together', 'بستن لایه‌ها')}</span><span aria-hidden="true">↗</span></button>
         </div>
       </div>
     </div></div>
@@ -391,6 +385,7 @@ def build(lang):
 
 <script src="{P}assets/brake-rules.js"></script>
 <script src="{P}assets/site.js"></script>
+<script type="module" src="{P}assets/hero-3d.js"></script>
 <script type="module" src="{P}assets/kit/system.js"></script>
 <script type="module" src="{P}assets/kit/motion/motion.js"></script>
 <script type="module" src="{P}assets/kit/layout/layout.js"></script>

@@ -1,0 +1,16 @@
+# Part 2 — first-run evidence baseline
+
+Source baseline: `main` at `748ffb4ca1487b67f441b6b8315f6685cef3ad31`; release tag `v3.7.0` resolves to `179211ec7b4aaba9e0354b09ea17cfd7780123b9`. The public release API identifies `ara-antigravity-gateway-3.7.0-win.zip` (519,547 bytes), SHA-256 `2461910038bcd24733d45ae9d424f1a2fd89cf12608465a02158cd446c1389bf`; downloaded to a temporary sandbox path, its SHA-256 matched the API's digest. Digest comparison is not a signature or a guarantee of trust. Archive listing was inspected without running it. The zip contains old README files; those cannot be updated in the existing zip without replacing/releasing an artifact. Current documentation and main UI are not part of that zip.
+
+| Step | Evidence | Boundary / finding |
+|---|---|---|
+| Choose release | release workflow and tag, GitHub release metadata | Prebuilt zip contains dist and dependencies; Node is still checked by `install.bat`. No new release was made. |
+| Decide / backup | `src/installer/classic.ts`, `ide.ts`, Google terms linked from trust page | App modifies runtime, IDE edits settings. Independent backups are important. No legal compliance guarantee. |
+| Install | `install.bat`, `src/cli.ts`, installer code and `test/installer.e2e.test.ts` | Fixture test operates on a fabricated app and asar; it is not a real Antigravity run. Installer can close app and language server. |
+| Occupied port | `src/installer/system.ts` `freePort`, installer | On Windows the existing implementation can terminate a listener named `node.exe` when freeing the chosen port, without proving it is ARA. Avoid an occupied port; this is a code-review finding requiring later safety remediation, not tested against a real user process. |
+| Add and test | `src/gateway/dashboardPage.ts` at tag and main; `src/gateway/dashboard.ts` `testModelConnection` | Test sends a real generation request with a small prompt; hosted service may charge. HTTP success is treated as connected even if the response has no recognized text. This does not prove a real reply, model picker integration, streaming or tools. |
+| Save | dashboard form and `/api/models` handler | Saving configuration is not successful connection, nor model selection or first reply. Key fallback remains reversible if encryption fails. |
+| First Antigravity reply | actual app/provider not available in this sandbox | Not tested. Presence of a model in a simulated interface does not establish picker compatibility or real generation. |
+| Uninstall | `src/installer/classic.ts`, `ide.ts`, `src/cli.ts`, `uninstall.bat` | Restore can warn if backup is absent, yet CLI prints a generic restored message afterward. Batch wrapper does not reliably propagate the inner result. Inspect individual steps and verify; do not rely on the final message. IDE backup may overwrite later settings. |
+
+Google/provider access, pricing, real Windows installation, version compatibility and a real first answer remain unverified. No user PC, real credential or provider was used in this review.

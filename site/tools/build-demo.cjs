@@ -11,11 +11,15 @@ page = page.replace(/localStorage/g, 'window.__demoStorage');
 for (const [from, to] of [
   ["testOk: 'Connection works'", "testOk: 'Simulated test complete'"],
   ["connected: 'Connected'", "connected: 'Simulated'"],
-  ["saved: 'Saved \"{0}\". It appears in Antigravity in a moment.'", "saved: 'Saved \"{0}\" in the demo only.'"],
+  ["Test sends a real request; saving does not prove a connection.", "In the product, test sends a request; here it is simulated."],
+  ["Testing sends a generation request and may cost money. An HTTP success without reply text is not proof of a working model. Saving does not test connectivity.", "Demo only: no request is sent. A real product test can incur provider charges."],
+  ["تست درخواست واقعی می‌فرستد؛ ذخیره اثبات اتصال نیست.", "در محصول تست درخواست واقعی می‌فرستد؛ اینجا شبیه‌سازی است."],
+  ["تست درخواست تولید پاسخ می‌فرستد و ممکن است هزینه داشته باشد. موفقیت HTTP بدون متن پاسخ، اثبات کارکرد مدل نیست. ذخیره اتصال را تست نمی‌کند.", "فقط دمو: درخواستی ارسال نمی‌شود. تست محصول واقعی ممکن است هزینه داشته باشد."],
+  ["saved: 'Saved \"{0}\". Check the model picker and try a reply in Antigravity.'", "saved: 'Saved \"{0}\" in the demo only.'"],
   ["testOk: 'اتصال برقرار است'", "testOk: 'تست شبیه‌سازی شد'"],
   ["connected: 'متصل شد'", "connected: 'شبیه‌سازی شد'"],
-  ["saved: '«{0}» ذخیره شد و تا لحظاتی دیگر در Antigravity نمایش داده می‌شود.'", "saved: '«{0}» فقط در دمو ذخیره شد.'"],
-]) { if (!page.includes(from)) throw new Error('Dashboard translation changed: ' + from); page = page.replace(from, to); }
+  ["saved: '«{0}» ذخیره شد. فهرست مدل‌ها و پاسخ را در Antigravity بررسی کنید.'", "saved: '«{0}» فقط در دمو ذخیره شد.'"],
+]) { if (!page.includes(from)) throw new Error('Dashboard translation changed: ' + from); page = page.split(from).join(to); }
 const csp = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'";
 page = page.replace('<head>', `<head>\n<meta http-equiv="Content-Security-Policy" content="${csp}">`);
 page = page.replace('<body>', `<body>\n<style>

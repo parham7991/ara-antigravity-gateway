@@ -363,6 +363,16 @@ body[dir=rtl] .side__intro{letter-spacing:0}
 @media(max-width:700px){.top-in--secondary{flex-wrap:wrap;row-gap:8px}.top-in--secondary .nav{order:3;width:100%;max-width:100%;overflow-x:auto;justify-content:flex-start;flex:none;scrollbar-width:thin}.top-in--secondary .nav a{flex:none}.top-in--secondary .grow{flex:1}}
 @media(max-width:640px){.top-in #custLink,.top-in #phoneLink{display:none}.side__link--external{display:flex}.brand__product{display:none}.top-in{gap:7px;padding-inline:12px}.brand{gap:7px}.brand__mark{width:36px;height:36px}.brand b{font-size:12px}.brand small{display:block;font-size:10px}.seg button{padding-inline:7px}.top-in #addBtn{width:36px}.workspace .wrap{padding-inline:14px}.stats{gap:8px}.stat{padding:14px}.hero h1{font-size:25px}}
 
+/* First-run guide is informational: no automatic tests or provider requests. */
+.first-run{border:1px solid var(--line2);border-radius:var(--r);padding:20px;margin:0 0 20px;background:#102c38}
+.first-run summary{cursor:pointer;color:#b6f5ef;font-size:15px;font-weight:700;list-style-position:inside}
+.first-run p{color:var(--dim);font-size:13px;margin:10px 0;line-height:1.6}
+.first-run ol{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;list-style:none;padding:0;margin:14px 0}
+.first-run li{border:1px solid var(--line);border-radius:9px;padding:12px;font-size:13px;line-height:1.5;min-width:0}
+.first-run li b{color:#b6f5ef;display:block;margin-bottom:4px}.first-run__actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.first-run a{color:#96eee6}
+.first-run__warning{border-inline-start:3px solid #e8bf72;padding-inline-start:10px}
+@media(max-width:900px){.first-run ol{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.first-run ol{grid-template-columns:1fr}}
 `;
 
 export const ICON: Record<string, string> = {
@@ -440,9 +450,22 @@ export function renderDashboardPage(providers: PageProvider[], version: string):
   <section class="hero">
     <div>
       <h1 data-i18n-html="heroTitle">Your models, <span>inside Antigravity</span></h1>
-      <p data-i18n="heroSub">Add a provider, test it, and pick it in Antigravity's model menu. Changes apply instantly — no restart.</p>
+      <p data-i18n="heroSub">Configure a provider, test it and look for the model in Antigravity. Compatibility varies.</p>
     </div>
   </section>
+
+  <details class="first-run" id="firstRun" open>
+    <summary data-i18n="firstTitle">First model: a practical checklist</summary>
+    <p data-i18n="firstIntro">Configuration, provider test, picker visibility and a reply are separate steps.</p>
+    <ol>
+      <li><b data-i18n="firstStep1">1 · Configure</b><span data-i18n="firstDesc1">Choose a provider and model ID; verify the endpoint and price.</span></li>
+      <li><b data-i18n="firstStep2">2 · Test and save</b><span data-i18n="firstDesc2">Test sends a real request; saving does not prove a connection.</span></li>
+      <li><b data-i18n="firstStep3">3 · Find in Antigravity</b><span data-i18n="firstDesc3">Look for the enabled model in the picker; compatibility varies.</span></li>
+      <li><b data-i18n="firstStep4">4 · Try a reply</b><span data-i18n="firstDesc4">Send a short non-sensitive message and inspect the result.</span></li>
+    </ol>
+    <p class="first-run__warning" data-i18n="firstWarning">Hosted providers receive the sent data and may charge for tests. Key storage can fall back to reversible Base64 if encryption fails.</p>
+    <div class="first-run__actions"><button type="button" class="btn sm primary" id="firstRunAdd" data-i18n="addModel">Add model</button><a id="firstRunGuide" href="https://github.com/parham7991/ara-antigravity-gateway/blob/main/docs/QUICKSTART.md" data-i18n="firstGuide">Read the guide and risks ↗</a></div>
+  </details>
 
   <section class="stats">
     <div class="stat"><div class="k">${icon('cube')}<span data-i18n="stModels">Models</span></div><div class="v" id="stModels">0</div><div class="s" id="stModelsSub">&nbsp;</div></div>
@@ -455,7 +478,7 @@ export function renderDashboardPage(providers: PageProvider[], version: string):
     <div class="col">
       <section class="panel" id="modelPanel">
         <div class="ph">${icon('boxes')}<h2 data-i18n="models">Models</h2><span class="tag" id="count"></span></div>
-        <p class="psub" data-i18n="modelsSub">Everything here shows up in Antigravity's model picker. Disabled models stay saved but hidden.</p>
+        <p class="psub" data-i18n="modelsSub">Enabled models may appear in Antigravity's picker depending on compatibility. Disabled models stay saved but hidden.</p>
         <div class="toolbar">
           <div class="search">${icon('search')}<input id="search" data-i18n-ph="searchPh" placeholder="Search models, providers, URLs…" autocomplete="off"></div>
           <button class="btn sm" id="testAllBtn">${icon('bolt')}<span data-i18n="testAll">Test all</span></button>
@@ -507,10 +530,10 @@ export function renderDashboardPage(providers: PageProvider[], version: string):
 
       <section class="panel" id="guardsPanel">
         <div class="ph">${icon('shield')}<h2 data-i18n="guards">Guards</h2><span class="tag">v3.7</span></div>
-        <p class="psub" data-i18n="guardsSub">Safety and savings for custom models. Requests to Google's own models are never touched.</p>
+        <p class="psub" data-i18n="guardsSub">Controls mainly for custom models. Some Google responses may be modified; the optional tool hook can affect Google models too.</p>
         <div class="opt">
           <div class="ot"><label class="check"><input type="checkbox" id="gBrake" checked><span data-i18n="gBrake">Command brake: ask before risky commands</span></label>
-            <p data-i18n="gBrakeSub">Force push, rm -rf, kubectl delete, DROP TABLE, curl | sh, edits in .ssh, .aws, .kube or .git… Antigravity shows its own Accept box first. Safe commands run as before.</p></div>
+            <p data-i18n="gBrakeSub">Matching rules can request approval for selected commands and edits. Behavior depends on settings and the optional hook; this is not a sandbox.</p></div>
           <span class="gstate" id="gHook" title="hook = Antigravity asks you · gateway layer = ARA asks in the chat">…</span>
         </div>
         <div class="opt">
@@ -523,7 +546,7 @@ export function renderDashboardPage(providers: PageProvider[], version: string):
         </div>
         <div class="opt">
           <div class="ot"><label class="check"><input type="checkbox" id="gCache" checked><span data-i18n="gCache">Prompt cache hints</span></label>
-            <p data-i18n="gCacheSub">Marks the fixed part of the prompt so Anthropic, OpenAI, DeepSeek and OpenRouter bill it as cached (up to 90% cheaper, faster first token).</p></div>
+            <p data-i18n="gCacheSub">Can add cache hints where supported; pricing and savings depend on the provider.</p></div>
         </div>
 
         <div class="gd">
@@ -626,6 +649,7 @@ export function renderDashboardPage(providers: PageProvider[], version: string):
     <label class="l" data-i18n="endpoint">Endpoint</label>
     <input id="apiUrl" placeholder="https://api.openai.com/v1/chat/completions" dir="ltr">
     <p class="hint" data-i18n="endpointHint">Filled in for each provider. Change it only for custom or self-hosted endpoints.</p>
+    <p class="hint" data-i18n="firstTestHint">Testing sends a generation request and may cost money. An HTTP success without reply text is not proof of a working model. Saving does not test connectivity.</p>
     <div id="testResult" aria-live="polite"></div>
   </div>
   <div class="df">
@@ -656,10 +680,13 @@ const CLIENT_JS = String.raw`
   // ── i18n ──
   var T = {
     en: {
+      firstTitle: 'First model: a practical checklist', firstIntro: 'Configuration, provider test, picker visibility and a reply are separate steps.',
+      firstStep1: '1 · Configure', firstDesc1: 'Choose a provider and model ID; verify the endpoint and price.', firstStep2: '2 · Test and save', firstDesc2: 'Test sends a real request; saving does not prove a connection.', firstStep3: '3 · Find in Antigravity', firstDesc3: 'Look for the enabled model in the picker; compatibility varies.', firstStep4: '4 · Try a reply', firstDesc4: 'Send a short non-sensitive message and inspect the result.',
+      firstWarning: 'Hosted providers receive the sent data and may charge for tests. Key storage can fall back to reversible Base64 if encryption fails.', firstGuide: 'Read the guide and risks ↗', firstTestHint: 'Testing sends a generation request and may cost money. An HTTP success without reply text is not proof of a working model. Saving does not test connectivity.',
       sideWorkspace: 'WORKSPACE', sideOverview: 'Overview', sideLocal: 'Runs on your device', navCustom: 'MCP · Skills · Agents', addModel: 'Add model', heroTitle: 'Your models, <span>inside Antigravity</span>',
-      heroSub: "Add a provider, test it, and pick it in Antigravity's model menu. Changes apply instantly — no restart.",
+      heroSub: "Configure a provider, test it and look for the model in Antigravity. Compatibility varies.",
       stModels: 'Models', stRequests: 'Requests', stRecent: 'recent', stSuccess: 'Success rate', stLatency: 'Avg. latency',
-      models: 'Models', modelsSub: "Everything here shows up in Antigravity's model picker. Disabled models stay saved but hidden.",
+      models: 'Models', modelsSub: "Enabled models may appear in Antigravity's picker depending on compatibility. Disabled models stay saved but hidden.",
       searchPh: 'Search models, providers, URLs…', testAll: 'Test all', refresh: 'Refresh',
       activity: 'Routing activity', live: 'live', activitySub: 'Who actually answered each request. Antigravity keeps showing the model you picked; switches happen here.',
       noActivity: 'No requests yet', noActivitySub: 'Send a message in Antigravity and it shows up here within a few seconds.',
@@ -671,11 +698,11 @@ const CLIENT_JS = String.raw`
       access: 'Sub-agents get full access (commands and file edits)', accessSub: 'A custom sub-agent without a "tools" list can only read and search. ARA gives it the main agent\'s working tools for its next start (backup kept) and tells a running one to hand its commands to the main agent instead of looping.',
       accessOn: 'Sub-agent access: ON', accessOff: 'Sub-agent access: OFF',
       loop: 'Loop guard: stop repeated tool calls', loopSub: 'When an agent repeats the same call and gets the same answer (status polling, the same failing command), ARA tells it to stop and change approach.',
-      gSave: 'Save guards', gSaved: 'Guards saved', guards: 'Guards', guardsSub: "Safety and savings for custom models. Requests to Google's own models are never touched.",
-      gBrake: 'Command brake: ask before risky commands', gBrakeSub: 'Force push, rm -rf, kubectl delete, DROP TABLE, curl | sh, edits in .ssh, .aws, .kube or .git… Antigravity shows its own Accept box first. Safe commands run as before.',
+      gSave: 'Save guards', gSaved: 'Guards saved', guards: 'Guards', guardsSub: "Controls mainly for custom models. Some Google responses may be modified; the optional tool hook can affect Google models too.",
+      gBrake: 'Command brake: ask before risky commands', gBrakeSub: 'Matching rules can request approval for selected commands and edits. Behavior depends on settings and the optional hook; this is not a sandbox.',
       gLang: 'Language guard: no Arabic answers to Persian', gLangSub: 'If a model answers in the wrong language, the answer is thrown away before you see it and asked again (or sent to the next model).',
       gSlimP: 'Slim prompt: shorter skill and agent lists', gSlimPSub: "Antigravity sends ~65K characters of instructions every turn; half is long skill descriptions. Names and paths stay, descriptions get one line. Your rules are never touched.",
-      gCache: 'Prompt cache hints', gCacheSub: 'Marks the fixed part of the prompt so Anthropic, OpenAI, DeepSeek and OpenRouter bill it as cached (up to 90% cheaper, faster first token).',
+      gCache: 'Prompt cache hints', gCacheSub: 'Can add cache hints where supported; pricing and savings depend on the provider.',
       gRules: 'Your brake rules', gRulesSub: 'One per line. <code>ask git push</code> · <code>deny: npm install =&gt; not on my PC</code> · <code>deny path: Modules/Billing</code>. A project can add its own in <code>.agents/ara-guard.txt</code>.',
       gBuilt: 'Built-in rules ({0})', gNoBrakes: 'No brakes yet. Risky steps show up here.', hookOn: 'hook live', hookOff: 'gateway layer',
       gRoutes: 'Task routes', gRoutesSub: 'Send each kind of work to the right model. Empty = the model you picked. In a chat, <code>@ara:model-name</code> picks the model for that turn.',
@@ -702,7 +729,7 @@ const CLIENT_JS = String.raw`
       confirmDisable: 'Disable {0} failed model(s)? They stay in the list; the router stops using them.',
       testOk: 'Connection works', testFailMsg: 'Connection failed: {0}', connected: 'Connected', failed: 'Failed',
       testAllDone: 'Test all: {0}/{1} healthy', disabledDone: 'Disabled {0}/{1} failed models', reenabled: '{0}/{1} disabled models came back and were re-enabled',
-      backOn: '"{0}" is back on', turnedOff: '"{0}" disabled', saved: 'Saved "{0}". It appears in Antigravity in a moment.',
+      backOn: '"{0}" is back on', turnedOff: '"{0}" disabled', saved: 'Saved "{0}". Check the model picker and try a reply in Antigravity.',
       netErr: 'Network error', copied: 'Copied', newKey: 'New key generated', confirmRegen: 'Regenerate the key? Tools using the old key must be updated.',
       reuseLoaded: 'Settings loaded — check and save', reuseNoKey: 'Settings loaded — enter the API key',
       routerOn: 'Smart router is ON', routerOff: 'Smart router is OFF', araOn: 'ARA Mode is ON', araOff: 'ARA Mode is OFF',
@@ -719,10 +746,13 @@ const CLIENT_JS = String.raw`
       sameOn: 'Sub-agents stay on the chat model', sameOff: 'Sub-agents may use other tiers'
     },
     fa: {
+      firstTitle: 'اولین مدل: راهنمای عملی', firstIntro: 'ذخیره، تست سرویس‌دهنده، دیدن مدل و دریافت پاسخ مراحل جداگانه‌اند.',
+      firstStep1: '۱ · تنظیم', firstDesc1: 'سرویس‌دهنده و شناسهٔ مدل را انتخاب و آدرس و قیمت را بررسی کنید.', firstStep2: '۲ · تست و ذخیره', firstDesc2: 'تست درخواست واقعی می‌فرستد؛ ذخیره اثبات اتصال نیست.', firstStep3: '۳ · پیدا کردن در Antigravity', firstDesc3: 'مدل فعال را در فهرست برنامه پیدا کنید؛ سازگاری متفاوت است.', firstStep4: '۴ · تلاش برای پاسخ', firstDesc4: 'یک پیام کوتاه بدون اطلاعات حساس بفرستید و نتیجه را بررسی کنید.',
+      firstWarning: 'سرویس‌دهندهٔ ابری دادهٔ ارسالی را دریافت می‌کند و تست ممکن است هزینه داشته باشد. در صورت شکست رمزنگاری، ذخیرهٔ کلید ممکن است به Base64 برگشت‌پذیر تغییر کند.', firstGuide: 'راهنما و ریسک‌ها ↗', firstTestHint: 'تست درخواست تولید پاسخ می‌فرستد و ممکن است هزینه داشته باشد. موفقیت HTTP بدون متن پاسخ، اثبات کارکرد مدل نیست. ذخیره اتصال را تست نمی‌کند.',
       sideWorkspace: 'محیط کار', sideOverview: 'نمای کلی', sideLocal: 'روی دستگاه شما اجرا می‌شود', navCustom: 'MCP · مهارت · ایجنت', addModel: 'افزودن مدل', heroTitle: 'مدل‌های خودتان، <span>داخل Antigravity</span>',
-      heroSub: 'سرویس‌دهنده را اضافه کنید، تست کنید و از منوی مدل Antigravity انتخابش کنید. تغییرات فوراً اعمال می‌شوند و نیازی به ری‌استارت نیست.',
+      heroSub: 'سرویس‌دهنده را تنظیم و تست کنید و مدل را در Antigravity پیدا کنید. سازگاری متفاوت است.',
       stModels: 'مدل‌ها', stRequests: 'درخواست‌ها', stRecent: 'اخیر', stSuccess: 'نرخ موفقیت', stLatency: 'میانگین تأخیر',
-      models: 'مدل‌ها', modelsSub: 'همهٔ مدل‌های این لیست در منوی مدل Antigravity دیده می‌شوند. مدل‌های غیرفعال ذخیره می‌مانند ولی نمایش داده نمی‌شوند.',
+      models: 'مدل‌ها', modelsSub: 'مدل‌های فعال بسته به سازگاری ممکن است در فهرست Antigravity دیده شوند. مدل‌های غیرفعال ذخیره می‌مانند ولی نمایش داده نمی‌شوند.',
       searchPh: 'جستجوی مدل، سرویس‌دهنده یا آدرس…', testAll: 'تست همه', refresh: 'بارگذاری دوباره',
       activity: 'فعالیت مسیریابی', live: 'زنده', activitySub: 'اینجا می‌بینید هر درخواست را واقعاً کدام مدل جواب داده است. Antigravity همان مدلی را نشان می‌دهد که انتخاب کرده‌اید؛ جابه‌جایی‌ها اینجا ثبت می‌شوند.',
       noActivity: 'هنوز درخواستی نیامده', noActivitySub: 'در Antigravity پیامی بفرستید؛ چند ثانیه بعد اینجا نمایش داده می‌شود.',
@@ -734,11 +764,11 @@ const CLIENT_JS = String.raw`
       access: 'دسترسی کامل ساب‌ایجنت‌ها (دستور و ویرایش فایل)', accessSub: 'ساب‌ایجنتی که فهرست tools ندارد فقط می‌تواند بخواند و جستجو کند. ARA برای اجرای بعدی همان ابزارهای ایجنت اصلی را به آن می‌دهد (با بکاپ) و به ساب‌ایجنتِ در حال کار می‌گوید به‌جای چرخیدن دور خودش، دستورها را به ایجنت اصلی بدهد.',
       accessOn: 'دسترسی ساب‌ایجنت: روشن', accessOff: 'دسترسی ساب‌ایجنت: خاموش',
       loop: 'محافظ لوپ: جلوی تکرار بی‌فایده ابزار را بگیر', loopSub: 'وقتی ایجنت یک کار را با همان ورودی تکرار می‌کند و همان جواب را می‌گیرد (مثلاً مدام وضعیت را چک می‌کند یا همان دستور خراب را می‌زند)، ARA به آن می‌گوید دست نگه دارد و راه دیگری برود.',
-      gSave: 'ذخیره محافظ‌ها', gSaved: 'محافظ‌ها ذخیره شد', guards: 'محافظ‌ها', guardsSub: 'امنیت و صرفه‌جویی برای مدل‌های خودت. درخواست‌های مدل‌های خود گوگل دست نمی‌خورند.',
-      gBrake: 'ترمز دستور: قبل از کار خطرناک بپرس', gBrakeSub: 'فورس‌پوش، rm -rf، kubectl delete، DROP TABLE، curl | sh، ویرایش داخل .ssh، .aws، .kube یا .git و… اول همان پنجره Accept خود Antigravity می‌آید. دستورهای بی‌خطر مثل قبل اجرا می‌شوند.',
+      gSave: 'ذخیره محافظ‌ها', gSaved: 'محافظ‌ها ذخیره شد', guards: 'محافظ‌ها', guardsSub: 'تنظیمات عمدتاً برای مدل‌های افزوده‌شده‌اند. بعضی پاسخ‌های گوگل ممکن است تغییر کنند؛ هوک اختیاری ابزار هم می‌تواند بر مدل‌های گوگل اثر بگذارد.',
+      gBrake: 'ترمز دستور: قبل از کار خطرناک بپرس', gBrakeSub: 'قوانین منطبق می‌توانند برای بعضی دستورها و ویرایش‌ها تأیید بخواهند. رفتار به تنظیمات و هوک اختیاری بستگی دارد؛ این قابلیت sandbox نیست.',
       gLang: 'محافظ زبان: جواب عربی به سؤال فارسی نه', gLangSub: 'اگر مدل به زبان اشتباه جواب بدهد، جواب قبل از اینکه ببینی دور ریخته می‌شود و دوباره پرسیده می‌شود (یا به مدل بعدی می‌رود).',
       gSlimP: 'پرامپت سبک: لیست کوتاه‌تر مهارت‌ها و ایجنت‌ها', gSlimPSub: 'Antigravity هر بار حدود ۶۵ هزار کاراکتر دستورالعمل می‌فرستد که نصفش توضیح طولانی مهارت‌هاست. اسم و مسیرها می‌مانند، توضیح‌ها یک‌خطی می‌شوند. قوانین خودت دست نمی‌خورند.',
-      gCache: 'کش پرامپت', gCacheSub: 'بخش ثابت پرامپت علامت می‌خورد تا Anthropic، OpenAI، DeepSeek و OpenRouter آن را کش‌شده حساب کنند (تا ۹۰٪ ارزان‌تر و شروع سریع‌تر).',
+      gCache: 'کش پرامپت', gCacheSub: 'در صورت پشتیبانی نشانهٔ کش می‌گذارد؛ قیمت و صرفه‌جویی به سرویس‌دهنده بستگی دارد.',
       gRules: 'قانون‌های ترمز خودت', gRulesSub: 'هر خط یک قانون. <code>ask git push</code> · <code>deny: npm install =&gt; روی کامپیوترم نه</code> · <code>deny path: Modules/Billing</code>. هر پروژه هم می‌تواند در <code>.agents/ara-guard.txt</code> قانون خودش را بگذارد.',
       gBuilt: 'قانون‌های آماده ({0})', gNoBrakes: 'هنوز ترمزی نخورده. کارهای خطرناک اینجا نشان داده می‌شوند.', hookOn: 'هوک فعال', hookOff: 'لایه گیت‌وی',
       gRoutes: 'مسیر کارها', gRoutesSub: 'هر نوع کار را به مدل مناسبش بفرست. خالی = همان مدلی که انتخاب کردی. در چت، <code>@ara:اسم-مدل</code> مدل همان پیام را عوض می‌کند.',
@@ -765,7 +795,7 @@ const CLIENT_JS = String.raw`
       confirmDisable: '{0} مدل ناموفق غیرفعال شود؟ در لیست می‌مانند ولی روتر دیگر از آن‌ها استفاده نمی‌کند.',
       testOk: 'اتصال برقرار است', testFailMsg: 'اتصال ناموفق: {0}', connected: 'متصل شد', failed: 'ناموفق',
       testAllDone: 'تست همه: {0} از {1} سالم', disabledDone: '{0} از {1} مدل ناموفق غیرفعال شدند', reenabled: '{0} از {1} مدل غیرفعال دوباره وصل و فعال شدند',
-      backOn: '«{0}» دوباره فعال شد', turnedOff: '«{0}» غیرفعال شد', saved: '«{0}» ذخیره شد و تا لحظاتی دیگر در Antigravity نمایش داده می‌شود.',
+      backOn: '«{0}» دوباره فعال شد', turnedOff: '«{0}» غیرفعال شد', saved: '«{0}» ذخیره شد. فهرست مدل‌ها و پاسخ را در Antigravity بررسی کنید.',
       netErr: 'خطای شبکه', copied: 'کپی شد', newKey: 'کلید جدید ساخته شد', confirmRegen: 'کلید جدید ساخته شود؟ ابزارهایی که از کلید قبلی استفاده می‌کنند باید به‌روز شوند.',
       reuseLoaded: 'تنظیمات بارگذاری شد؛ بررسی و ذخیره کنید', reuseNoKey: 'تنظیمات بارگذاری شد؛ کلید API را وارد کنید',
       routerOn: 'روتر هوشمند روشن شد', routerOff: 'روتر هوشمند خاموش شد', araOn: 'ARA Mode روشن شد', araOff: 'ARA Mode خاموش شد',
@@ -791,6 +821,7 @@ const CLIENT_JS = String.raw`
   }
   function applyLang() {
     document.documentElement.lang = lang;
+    $('firstRunGuide').href = 'https://github.com/parham7991/ara-antigravity-gateway/blob/main/docs/' + (lang === 'fa' ? 'QUICKSTART.fa.md' : 'QUICKSTART.md');
     document.body.dir = lang === 'fa' ? 'rtl' : 'ltr';
     [].forEach.call(document.querySelectorAll('[data-i18n]'), function (el) { el.textContent = t(el.getAttribute('data-i18n')); });
     [].forEach.call(document.querySelectorAll('[data-i18n-html]'), function (el) { el.innerHTML = t(el.getAttribute('data-i18n-html')); });
@@ -906,6 +937,7 @@ const CLIENT_JS = String.raw`
   }
   function closeAdd() { document.body.classList.remove('dr'); drawer.setAttribute('aria-hidden', 'true'); }
   $('addBtn').addEventListener('click', function () { openAdd(); });
+  $('firstRunAdd').addEventListener('click', function () { openAdd(); });
   $('closeAdd').addEventListener('click', closeAdd);
   $('scrim').addEventListener('click', closeAdd);
   document.addEventListener('keydown', function (e) {
@@ -1298,10 +1330,14 @@ const CLIENT_JS = String.raw`
   toggleVis($('keyToggle'), keyEl);
   function formBody() { return { provider: provider.value, id: idEl.value, apiKey: keyEl.value, apiUrl: urlEl.value, displayName: nameEl.value }; }
   $('testBtn').addEventListener('click', function () {
+    var btn = this;
+    if (btn.disabled) return;
+    btn.disabled = true;
     testResult.innerHTML = '<span class="spin"></span>';
     post('/api/models/test', formBody()).then(function (res) {
-      testResult.innerHTML = '<span class="' + (res.ok ? 'ok' : 'bad') + '">' + (res.ok ? '✓ ' + esc(t('connected')) : '✕ ' + esc(t('failed'))) + ' · ' + esc(res.message) + '</span>';
-    }).catch(function (e) { testResult.innerHTML = '<span class="bad">✕ ' + esc(t('netErr')) + ': ' + esc(e.message) + '</span>'; });
+      btn.disabled = false;
+      testResult.innerHTML = '<span class="' + (res.ok ? 'ok' : 'bad') + '">' + (res.ok ? '✓ ' + esc(t('connected')) : '✕ ' + esc(t('failed'))) + ' · ' + esc(res.message || res.error || t('failed')) + '</span>';
+    }).catch(function (e) { btn.disabled = false; testResult.innerHTML = '<span class="bad">✕ ' + esc(t('netErr')) + ': ' + esc(e.message) + '</span>'; });
   });
   // ── model list and local discovery ──
   var catBox = $('catBox'), catList = $('catList');

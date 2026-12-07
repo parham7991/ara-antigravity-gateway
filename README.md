@@ -7,7 +7,7 @@
   <a href="https://github.com/parham7991/ara-antigravity-gateway/releases/latest"><img src="https://img.shields.io/github/v/release/parham7991/ara-antigravity-gateway?color=0e7490" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/license-Apache--2.0-555" alt="License">
 </p>
-<p align="center"><a href="https://antigravity-gateway.aratm.tech">Website</a> · <b>English</b> · <a href="README.fa.md">فارسی</a> · <a href="https://github.com/parham7991/ara-antigravity-gateway/blob/main/docs/TRUST.md">Trust &amp; limitations</a> · <a href="#install">Install</a> · <a href="https://github.com/parham7991/ara-antigravity-gateway/blob/main/CHANGELOG.md">Changelog</a></p>
+<p align="center"><a href="https://antigravity-gateway.aratm.tech">Website</a> · <b>English</b> · <a href="README.fa.md">فارسی</a> · <a href="https://github.com/parham7991/ara-antigravity-gateway/blob/main/docs/TRUST.md">Trust &amp; limitations</a> · <a href="https://github.com/parham7991/ara-antigravity-gateway/blob/main/docs/QUICKSTART.md">Quickstart</a> · <a href="#install">Install</a> · <a href="https://github.com/parham7991/ara-antigravity-gateway/blob/main/CHANGELOG.md">Changelog</a></p>
 
 > [!WARNING]
 > **Read before installing.** The desktop installer modifies Antigravity runtime files. [Google's Antigravity terms](https://antigravity.google/terms/) prohibit modifying or bypassing that runtime; violations may result in suspension of Antigravity access, with an appeal path. The beta IDE installer modifies settings instead. Review the terms and [trust page](https://github.com/parham7991/ara-antigravity-gateway/blob/main/docs/TRUST.md) before deciding. ARA is independent and not affiliated with Google.
@@ -35,6 +35,8 @@ The downloadable installer targets Windows 10 or 11, an Antigravity desktop appl
 
 <a id="install"></a>
 ## Install
+
+For the full [step-by-step quickstart](https://github.com/parham7991/ara-antigravity-gateway/blob/main/docs/QUICKSTART.md), including backup, testing, troubleshooting and rollback, read the guide before proceeding.
 
 After reviewing the warning above:
 

@@ -2,7 +2,7 @@
 <h1 align="center">ARA Antigravity Gateway</h1>
 <p align="center"><img src="assets/branding/ara-team.svg" width="22" alt="ARA Team" /> &nbsp; <b>by ARA TM</b></p>
 <p align="center"><b>فراتر از جاذبه بساز؛ با مدل‌های خودت.</b><br/>گیت‌وی محلی برای تنظیم مدل‌های بیشتر در Antigravity.</p>
-<p align="center"><a href="https://antigravity-gateway.aratm.tech/fa/">سایت</a> · <a href="README.md">English</a> · <b>فارسی</b> · <a href="https://github.com/parham7991/ara-antigravity-gateway/blob/main/docs/TRUST.fa.md">اعتماد و محدودیت‌ها</a> · <a href="#install">نصب</a> · <a href="https://github.com/parham7991/ara-antigravity-gateway/blob/main/CHANGELOG.md">تغییرات</a></p>
+<p align="center"><a href="https://antigravity-gateway.aratm.tech/fa/">سایت</a> · <a href="README.md">English</a> · <b>فارسی</b> · <a href="https://github.com/parham7991/ara-antigravity-gateway/blob/main/docs/TRUST.fa.md">اعتماد و محدودیت‌ها</a> · <a href="https://github.com/parham7991/ara-antigravity-gateway/blob/main/docs/QUICKSTART.fa.md">شروع گام‌به‌گام</a> · <a href="#install">نصب</a> · <a href="https://github.com/parham7991/ara-antigravity-gateway/blob/main/CHANGELOG.md">تغییرات</a></p>
 
 > [!WARNING]
 > **پیش از نصب بخوانید.** نصاب دسکتاپ فایل‌های runtime آنتی‌گرویتی را تغییر می‌دهد. [قوانین Antigravity گوگل](https://antigravity.google/terms/) تغییر یا دور زدن runtime را ممنوع می‌دانند؛ نقض آن‌ها ممکن است به تعلیق دسترسی Antigravity منجر شود و مسیر اعتراض وجود دارد. نصاب بتای IDE به‌جای آن تنظیمات را تغییر می‌دهد. پیش از تصمیم، قوانین و [صفحهٔ اعتماد](https://github.com/parham7991/ara-antigravity-gateway/blob/main/docs/TRUST.fa.md) را بخوانید. ARA مستقل و غیر وابسته به گوگل است.
@@ -30,6 +30,8 @@
 
 <a id="install"></a>
 ## نصب
+
+پیش از ادامه [راهنمای کامل شروع](https://github.com/parham7991/ara-antigravity-gateway/blob/main/docs/QUICKSTART.fa.md)، شامل پشتیبان، تست، عیب‌یابی و بازیابی را بخوانید.
 
 پس از مطالعهٔ هشدار بالا:
 

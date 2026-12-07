@@ -1,22 +1,48 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
+const read = (path: string) => readFileSync(path, 'utf8');
+
 describe('public trust disclosures', () => {
   it('distinguishes a local gateway from hosted inference', () => {
-    const readme = readFileSync('README.md', 'utf8');
-    expect(readme).toContain('Hosted providers receive the prompts and context');
-    expect(readme).not.toContain("Antigravity only talks to Google's models");
-    const persian = readFileSync('README.fa.md', 'utf8');
-    expect(persian).toContain('سرویس‌دهندهٔ ابری، پرامپت و محتوای ارسالی');
-  });
-  it('discloses the reversible key-store fallback on both website pages', () => {
-    expect(readFileSync('src/platform/keystore.ts', 'utf8')).toContain("return 'fallback:'");
-    expect(readFileSync('site/index.html', 'utf8')).toContain('reversible Base64');
-    expect(readFileSync('site/fa/index.html', 'utf8')).toContain('Base64 برگشت‌پذیر');
-  });
-  it('links to the actual Antigravity terms in both languages', () => {
-    for (const file of ['README.md', 'README.fa.md', 'site/index.html', 'site/fa/index.html']) {
-      expect(readFileSync(file, 'utf8')).toContain('https://antigravity.google/terms/');
+    expect(read('README.md')).toContain('hosted providers receive the prompts and context');
+    expect(read('README.fa.md')).toContain('سرویس‌دهندهٔ ابری، پرامپت و محتوای ارسالی');
+    for (const file of ['docs/TRUST.md', 'docs/TRUST.fa.md']) {
+      expect(read(file)).toContain('https://antigravity.google/terms/');
+      expect(read(file)).toContain('v3.7.0');
+      expect(read(file)).toContain('127.0.0.1');
     }
+  });
+  it('keeps both trust pages linked and the release/preview distinction visible', () => {
+    expect(read('README.md')).toContain('docs/TRUST.md');
+    expect(read('README.fa.md')).toContain('docs/TRUST.fa.md');
+    expect(read('site/index.html')).toContain('href="trust/"');
+    expect(read('site/fa/index.html')).toContain('href="trust/"');
+    expect(read('site/index.html')).toContain('downloadable release may look different');
+    expect(read('site/fa/index.html')).toContain('نسخهٔ قابل دانلود ممکن است متفاوت باشد');
+  });
+  it('discloses current key limitations without requiring the implementation to remain vulnerable', () => {
+    for (const file of ['README.md', 'docs/TRUST.md', 'site/index.html', 'site/trust/index.html']) {
+      expect(read(file)).toContain('reversible Base64');
+    }
+    for (const file of ['README.fa.md', 'docs/TRUST.fa.md', 'site/fa/index.html', 'site/fa/trust/index.html']) {
+      expect(read(file)).toContain('Base64 برگشت‌پذیر');
+    }
+    // When the implementation is fixed, update these disclosures and expectations together.
+  });
+  it('warns about modification and optional budget limitations in both languages', () => {
+    expect(read('README.md')).toContain('Disabled by default');
+    expect(read('README.fa.md')).toContain('به‌صورت پیش‌فرض خاموش');
+    expect(read('site/trust/index.html')).toContain('off by default');
+    expect(read('site/fa/trust/index.html')).toContain('پیش‌فرض خاموش');
+    for (const file of ['README.md', 'README.fa.md', 'site/index.html', 'site/fa/index.html']) {
+      expect(read(file)).toContain('https://antigravity.google/terms/');
+    }
+  });
+  it('does not reintroduce high-impact unsupported guarantees', () => {
+    const en = read('README.md') + read('site/index.html');
+    const fa = read('README.fa.md') + read('site/fa/index.html');
+    for (const claim of ['Any model inside', '800+ tests', 'passes through unchanged', 'never makes things worse', '1,476 commands']) expect(en).not.toContain(claim);
+    for (const claim of ['هر مدلی داخل', 'بدون تغییر عبور می‌کند', 'در چند ثانیه فایل‌های اصلی را برمی‌گرداند']) expect(fa).not.toContain(claim);
   });
 });

@@ -1,0 +1,20 @@
+# Part 1 evidence register
+
+Review baseline: source commit `626077b95b5a6c9fbb663a09f24325cfd9edda24` plus this documentation change; release `v3.7.0` tag commit `179211ec7b4aaba9e0354b09ea17cfd7780123b9`. Evidence means source inspection or automated tests, not a clean-device certification. Dates, terms and release claims require rechecking when changed.
+
+| Claim / decision | Evidence | Status / boundary |
+|---|---|---|
+| Current app installer patches runtime files; IDE changes settings | `src/installer/classic.ts`, `patches.ts`, `binaryPatch.ts`, `ide.ts`, `test/installer.e2e.test.ts`; compared tag and main | Implemented, fixture tests; no real installation performed |
+| Runtime modification risks Google terms | https://antigravity.google/terms/ section 6; sections 3 and 5 for Google data | Official terms checked; not legal advice; unmodified supported interfaces do not prove native custom provider support |
+| Loopback and Host/Origin checks | `src/gateway/server.ts`, `localGuard.ts`, relevant tests | Implemented; not a local malware defense or complete audit |
+| Encryption can degrade to reversible encoding | `src/platform/keystore.ts` at both refs, `test/keystore.test.ts` | Code finding; remains unfixed; AES keyring is local |
+| Hosted models receive context; Google traffic not always unchanged | `src/gateway/server.ts` provider and `proxyToGoogle` paths | Code indicates data paths and some response rewriting; provider retention and full Google interactions are governed by their policies and settings |
+| File references read local files and fetch remote URLs | `resolveFileData` in `src/gateway/server.ts` at main and tag | Code inspection; security review needed; no live leak established |
+| Hook covers defined tool events only | `src/gateway/phone/install.ts`, `hub.ts`, `commandGuard.ts` | Rule-based; not a sandbox; interception depends on setup and matching |
+| Budget is optional, token-based and may allow requests through | `src/gateway/budget.ts`, `guardSettings.ts`, `test/budget.test.ts` | Default `dailyTokens: 0`, `hardStop: false`; not a provider bill cap |
+| Restore has caveats | `src/installer/classic.ts`, `ide.ts` | App backup may be missing; IDE backup restore can overwrite later settings. No guarantee of recovery |
+| Main UI differs from release | `git diff v3.7.0 HEAD -- src/gateway/{dashboardPage,phonePage,customizePage}.ts`; `.github/workflows/release.yml` | Release packages tag, not main; website demo simulated |
+| Historical replay and compatibility numbers | `CHANGELOG.md`, earlier README | Historical reports only; replay dataset / clean-device compatibility evidence not available in repository. Removed as current marketing proof |
+| Automated regression | `test/website-trust.test.ts`, `test/website-demo.test.ts`, `test/website-experience.test.ts`, suite | Automated coverage only; see final report for actual executed tests and skipped environments |
+
+Maintenance: review both trust languages and generated Pages together when runtime, security posture, release tag, or terms change. Never add real secrets or user transcripts as evidence.

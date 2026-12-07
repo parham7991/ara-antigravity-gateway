@@ -3,7 +3,7 @@
 
 Run from the repo root:  python3 site/tools/build-pages.py
 The layout system comes from tasteskill (site/assets/kit); page CSS is site/assets/site.css.
-Every number on the page comes from README.md / CHANGELOG.md; nothing here is invented.
+Trust pages are generated from docs/TRUST*.md; preserve their evidence and limitations.
 """
 import html
 import os
@@ -30,40 +30,40 @@ def build(lang):
     main_action = T("Download for Windows", "دانلود برای ویندوز")
     title = T("ARA Gateway: your own AI models inside Google Antigravity",
               "ARA Gateway: مدل‌های هوش مصنوعی خودتان داخل Google Antigravity")
-    desc = T("A free gateway for Windows that adds Claude, DeepSeek, Kimi, Groq, Ollama and any OpenAI-compatible model to Antigravity's model picker, with a command brake and a daily budget.",
-             "یک گیت‌وی رایگان برای ویندوز که Claude، DeepSeek، Kimi، Groq، Ollama و هر مدل سازگار با OpenAI را به فهرست مدل‌های Antigravity اضافه می‌کند؛ با ترمز دستور و سقف مصرف روزانه.")
+    desc = T("A free gateway for Windows that adds Claude, DeepSeek, Kimi, Groq, Ollama and selected OpenAI-compatible models to Antigravity's model picker, with a command brake and a daily budget.",
+             "یک گیت‌وی رایگان برای ویندوز که Claude، DeepSeek، Kimi، Groq، Ollama و برخی مدل‌های سازگار با OpenAI را به فهرست مدل‌های Antigravity اضافه می‌کند؛ با ترمز دستور و سقف مصرف روزانه.")
     url = "https://antigravity-gateway.aratm.tech/" + ("fa/" if fa else "")
 
     guards = [
         ("brake", T("Command brake", "ترمز دستور"),
-         T("Antigravity's Accept box opens before rm -rf, force pushes or kubectl delete, even in auto-run.",
-           "پیش از rm -rf، force push یا kubectl delete، پنجرهٔ تأیید خود Antigravity باز می‌شود؛ حتی در اجرای خودکار.")),
+         T("With the optional hook, matching risky commands can prompt for approval. It is not a sandbox.",
+           "با هوک اختیاری، بعضی دستورهای منطبق ممکن است نیاز به تأیید داشته باشند. این قابلیت sandbox نیست.")),
         ("lang", T("Language guard", "محافظ زبان"),
-         T("A Persian question that gets an Arabic answer is asked again before you see it.",
-           "اگر سؤال فارسی جواب عربی بگیرد، پیش از اینکه ببینید دوباره پرسیده می‌شود.")),
+         T("The language guard can retry some answers in an unexpected script.",
+           "محافظ زبان می‌تواند برای بعضی پاسخ‌ها با خط نامنتظر دوباره تلاش کند.")),
         ("slim", T("Slim prompt", "پرامپت سبک"),
-         T("Antigravity's 65,567 characters of instructions go out as 34,339. Names and paths stay.",
-           "۶۵٬۵۶۷ کاراکتر دستورالعمل Antigravity با ۳۴٬۳۳۹ کاراکتر فرستاده می‌شود. اسم‌ها و مسیرها می‌مانند.")),
+         T("Can shorten selected instruction blocks; the reduction varies by request.",
+           "می‌تواند برخی بلوک‌های دستورالعمل را کوتاه کند؛ میزان کاهش به درخواست بستگی دارد.")),
         ("cache", T("Prompt cache", "کش پرامپت"),
-         T("The fixed part of each request is marked, so cached input costs up to 90% less.",
-           "بخش ثابت هر درخواست علامت می‌خورد تا ورودی کش‌شده تا ۹۰٪ ارزان‌تر حساب شود.")),
+         T("Can add cache hints where supported; savings and pricing depend on the provider.",
+           "در صورت پشتیبانی نشانهٔ کش می‌گذارد؛ قیمت و صرفه‌جویی به سرویس‌دهنده وابسته است.")),
         ("routes", T("Task routes", "مسیر کارها"),
          T("One model for hard thinking, one for long chats, one for sub-agents.",
            "یک مدل برای فکر سنگین، یکی برای چت‌های طولانی، یکی برای زیرعامل‌ها.")),
         ("budget", T("Daily budget", "سقف روزانه"),
-         T("One Telegram message at 80%, then work moves to a free model.",
-           "در ۸۰٪ یک پیام تلگرامی می‌آید و بعد کار به یک مدل رایگان می‌رود.")),
+         T("Optional token limits are off by default; fallback and Telegram alerts require configuration. Not a billing guarantee.",
+           "سقف اختیاری توکن پیش‌فرض خاموش است؛ جایگزین و اعلان تلگرام به تنظیمات نیاز دارند. تضمین هزینه نیست.")),
     ]
     guard_rows = "\n".join(
         f'            <li><span class="rows__name">{n}</span><p>{html.escape(d)}</p></li>' for _, n, d in guards)
 
     faq = [
         (T("Is it free?", "رایگان است؟"),
-         T("Yes. ARA is open source under Apache-2.0. You pay your model providers, or nothing with free models such as Groq, Kimi free or a local Ollama.",
-           "بله. ARA متن‌باز و با مجوز Apache-2.0 است. فقط هزینهٔ سرویس‌دهندهٔ مدل را می‌دهید، یا با مدل‌های رایگان مثل Groq، Kimi رایگان یا Ollama روی کامپیوتر خودتان هیچ.")),
+         T("ARA is open source under Apache-2.0. Providers set their own prices and limits; verify current charges with them.",
+           "ARA متن‌باز و با مجوز Apache-2.0 است. قیمت و محدودیت هر سرویس‌دهنده را جداگانه بررسی کنید.")),
         (T("Does it change how Gemini works?", "روی کار Gemini اثری دارد؟"),
-         T("Google model requests pass through unchanged. Gateway-level guards apply to added models; the optional tool hook can apply to any model.",
-           "درخواست مدل‌های گوگل بدون تغییر عبور می‌کند. محافظ‌های لایهٔ گیت‌وی برای مدل‌های افزوده‌شده‌اند؛ هوک اختیاری ابزار می‌تواند برای هر مدلی فعال باشد.")),
+         T("Google traffic is forwarded to Google, but some responses can be modified. Gateway guards mainly target added models; the optional tool hook can affect any model.",
+           "ترافیک گوگل به گوگل فرستاده می‌شود، اما برخی پاسخ‌ها ممکن است تغییر کنند. محافظ‌های گیت‌وی عمدتاً برای مدل‌های افزوده‌شده‌اند؛ هوک اختیاری می‌تواند بر هر مدلی اثر بگذارد.")),
         (T("Is it allowed by Antigravity's terms?", "با قوانین Antigravity مشکلی ندارد؟"),
          T("Google's terms prohibit modifying or bypassing the Antigravity runtime. ARA currently modifies its files. Violations may suspend Antigravity access, with an appeal path. Read the official terms before installing.",
            "قوانین گوگل تغییر یا دور زدن runtime آنتی‌گرویتی را ممنوع می‌دانند و ARA فعلاً فایل‌های آن را تغییر می‌دهد. نقض قوانین ممکن است به تعلیق دسترسی Antigravity منجر شود؛ امکان اعتراض وجود دارد. پیش از نصب متن رسمی را بخوانید.")),
@@ -71,11 +71,11 @@ def build(lang):
          T("Keys are stored in ~/.ara and normally encrypted with AES-256-GCM. If encryption is unavailable, the current version falls back to reversible Base64. The local keyring does not protect against malware running as your user.",
            "کلیدها در ‎~/.ara‎ ذخیره و معمولاً با AES-256-GCM رمز می‌شوند. اگر رمزنگاری در دسترس نباشد، نسخهٔ فعلی از Base64 برگشت‌پذیر استفاده می‌کند. کلید محلی در برابر بدافزار با دسترسی کاربر شما محافظت نمی‌کند.")),
         (T("Does my data stay on my PC?", "آیا داده‌ها روی کامپیوتر می‌مانند؟"),
-         T("The gateway runs locally, but a hosted model receives the prompts and context you send to it. Data handling depends on the chosen provider; a local model can keep inference on your device.",
-           "گیت‌وی محلی اجرا می‌شود، اما مدل ابری پرامپت و محتوای ارسالی را دریافت می‌کند. نحوهٔ نگهداری داده به سرویس‌دهنده بستگی دارد؛ با مدل محلی پردازش می‌تواند روی دستگاه بماند.")),
+         T("The gateway runs locally, but a hosted model receives the prompts and context you send to it. Data handling depends on the provider; a local model can keep inference on your device, but other Antigravity interactions may reach Google. Review Google settings and terms.",
+           "گیت‌وی محلی اجرا می‌شود، اما مدل ابری پرامپت و محتوای ارسالی را دریافت می‌کند. نحوهٔ نگهداری داده به سرویس‌دهنده بستگی دارد؛ مدل محلی می‌تواند پردازش را روی دستگاه انجام دهد، اما تعاملات دیگر Antigravity ممکن است به گوگل برسند. تنظیمات و قوانین گوگل را بررسی کنید.")),
         (T("What happens when Antigravity updates?", "وقتی Antigravity به‌روز شود چه می‌شود؟"),
-         T("The update replaces the patched files. Run install.bat again, or install once with --auto-repair. Models and settings are kept.",
-           "به‌روزرسانی فایل‌های وصله‌شده را عوض می‌کند. دوباره install.bat را اجرا کنید یا یک بار با ‎--auto-repair‎ نصب کنید. مدل‌ها و تنظیمات می‌مانند.")),
+         T("An update can replace patched files. Repair may reapply them, but compatibility and restoration are not guaranteed; check backups and output.",
+           "به‌روزرسانی ممکن است فایل‌های وصله‌شده را جایگزین کند. تعمیر ممکن است وصله را بازگرداند، اما سازگاری و بازیابی تضمین نیست؛ پشتیبان و خروجی را بررسی کنید.")),
     ]
     faq_html = "\n".join(
         f'            <div class="faq__item"><h3>{q}</h3><p>{html.escape(a)}</p></div>' for q, a in faq)
@@ -205,8 +205,8 @@ def build(lang):
       <div class="hero__text span-5">
         <p class="hero__kicker"><span class="dot" aria-hidden="true"></span>{T('A local gateway by ARA Team', 'گیت‌وی محلی از تیم ARA')}</p>
         <h1 id="hero-h">{T('Your models.<br><span class=hero-accent>Your rules.</span><br>Inside Antigravity.', 'مدل شما.<br><span class=hero-accent>قانون شما.</span><br>در <bdi dir=ltr>Antigravity</bdi>')}</h1>
-        <p class="hero__lead">{T("A small gateway on your PC puts Claude, DeepSeek, Kimi, Groq or Ollama in Antigravity's model picker and can ask before certain risky commands run. Free for Windows 10 and 11.",
-                                 "یک گیت‌وی کوچک روی کامپیوتر شما، <bdi dir=ltr>Claude, DeepSeek, Kimi, Groq</bdi> یا <bdi dir=ltr>Ollama</bdi> را به فهرست مدل‌های <bdi dir=ltr>Antigravity</bdi> می‌آورد و می‌تواند پیش از اجرای برخی دستورهای خطرناک تأیید بگیرد. رایگان برای ویندوز ۱۰ و ۱۱.")}</p>
+        <p class="hero__lead">{T("A local gateway can add configured providers to Antigravity and ask before some risky commands. Compatibility varies by version, provider and model.",
+                                 "گیت‌وی محلی می‌تواند سرویس‌دهنده‌های تنظیم‌شده را به Antigravity اضافه کند و پیش از برخی دستورها تأیید بخواهد. سازگاری به نسخه، سرویس‌دهنده و مدل بستگی دارد.")}</p>
         <div class="btn-row"><a class="btn btn--primary" href="{DL}">{main_action}{ARROW}</a><a class="btn btn--secondary" href="#demo">{T('Explore the dashboard', 'پنل را امتحان کنید')}</a></div>
         <div class="hero-providers" aria-label="{T('Example providers', 'نمونهٔ سرویس‌دهنده‌ها')}"><span>Claude</span><span>DeepSeek</span><span>Kimi</span><span>Ollama</span><span>+ API</span></div>
         <div class="hero__signature"><span>{T('LOCAL FIRST', 'روی دستگاه شما')}</span><i></i><span>{T('OPEN SOURCE', 'متن‌باز')}</span><i></i><span>{T('WINDOWS', 'ویندوز')}</span></div>
@@ -273,7 +273,7 @@ def build(lang):
   <section class="section architecture-section" id="how-it-works" aria-labelledby="architecture-h"><div class="wrap">
     <div class="architecture-heading"><div><p class="micro-label">{T('THE BIG PICTURE', 'نمای کلی')}</p><h2 id="architecture-h">{T('A clear path from<br>prompt to model.', 'مسیر روشن از<br>پرامپت تا مدل.')}</h2></div><p>{T('One local gateway brings your providers into the workflow you already know.', 'یک گیت‌وی محلی، سرویس‌دهنده‌های شما را به محیط کاری آشنایتان می‌آورد.')}</p></div>
     <div class="architecture-board"><div class="arch-node"><span class="arch-node__icon">A</span><div><strong>Antigravity</strong><small>{T('Your workspace', 'محیط کاری شما')}</small></div></div><span class="arch-line" aria-hidden="true"><i></i></span><div class="arch-node arch-node--gateway"><img src="{P}assets/branding/gateway.svg" alt="" width="45" height="45"><div><strong>ARA Gateway</strong><small>{T('Runs on your PC', 'اجرا روی کامپیوتر شما')}</small></div></div><span class="arch-line" aria-hidden="true"><i></i></span><div class="arch-node"><span class="arch-node__icon arch-node__icon--models">✳</span><div><strong>{T('Your models', 'مدل‌های شما')}</strong><small>{T('Local or hosted', 'محلی یا ابری')}</small></div></div></div>
-    <div class="architecture-notes"><div><span class="note-icon">◇</span><p><b>{T('Built for your setup', 'برای تنظیمات خودتان')}</b><br>{T('Add your own providers and configure the routes and guards you want.', 'سرویس‌دهنده‌ها را اضافه کنید و مسیرها و محافظ‌های دلخواهتان را تنظیم کنید.')}</p></div><div><span class="note-icon">↗</span><p><b>{T('Google models stay Google models', 'مدل‌های گوگل دست‌نخورده می‌مانند')}</b><br>{T('Gemini requests pass through unchanged. The optional tool hook can also apply to Google models.', 'درخواست‌های Gemini بدون تغییر عبور می‌کنند. هوک اختیاری ابزار می‌تواند برای مدل‌های گوگل هم فعال باشد.')}</p></div><div><span class="note-icon">!</span><p><b>{T('Know before you install', 'پیش از نصب بدانید')}</b><br>{T('ARA modifies Antigravity runtime files. Google terms prohibit modifying or bypassing the runtime.', 'ARA فایل‌های اجرایی Antigravity را تغییر می‌دهد؛ قوانین گوگل تغییر یا دور زدن runtime را ممنوع می‌دانند.')} <a href="#faq">{T('Read more', 'بیشتر بخوانید')}</a></p></div></div>
+    <div class="architecture-notes"><div><span class="note-icon">◇</span><p><b>{T('Built for your setup', 'برای تنظیمات خودتان')}</b><br>{T('Add your own providers and configure the routes and guards you want.', 'سرویس‌دهنده‌ها را اضافه کنید و مسیرها و محافظ‌های دلخواهتان را تنظیم کنید.')}</p></div><div><span class="note-icon">↗</span><p><b>{T('Google requests and tools', 'درخواست‌ها و ابزارهای گوگل')}</b><br>{T('Google traffic is forwarded to Google; some responses can be modified. The optional tool hook can affect Google models too.', 'ترافیک گوگل به گوگل می‌رود؛ بعضی پاسخ‌ها ممکن است تغییر کنند. هوک اختیاری می‌تواند بر مدل‌های گوگل هم اثر بگذارد.')}</p></div><div><span class="note-icon">!</span><p><b>{T('Know before you install', 'پیش از نصب بدانید')}</b><br>{T('ARA modifies Antigravity runtime files. Google terms prohibit modifying or bypassing the runtime.', 'ARA فایل‌های اجرایی Antigravity را تغییر می‌دهد؛ قوانین گوگل تغییر یا دور زدن runtime را ممنوع می‌دانند.')} <a href="#faq">{T('Read more', 'بیشتر بخوانید')}</a></p></div></div>
   </div></section>
 
   <section class="section ground-surface" id="guards" aria-labelledby="guards-h">
@@ -324,17 +324,10 @@ def build(lang):
     </div>
   </section>
 
-  <section class="section statement ground-inverse" id="tested" aria-labelledby="tested-h"{'' if fa else ' data-moment="letters-assemble"'}>
-    <div class="wrap">
-      <h2 class="mo-la__type" id="tested-h">{T('Tested on real chat logs', 'آزموده روی لاگ‌های واقعی')}</h2>
-      <p class="mo-la__sub">{T("We replayed 1,476 commands from real Antigravity sessions through the brake. It stopped kubectl delete 12 times, gitlab-runner install 10 times and curl | sudo bash 3 times. Logs, grep and builds went through.",
-                              "۱٬۴۷۶ دستور از کارهای واقعی Antigravity را دوباره از ترمز رد کردیم. ۱۲ بار kubectl delete، ۱۰ بار نصب gitlab-runner و ۳ بار curl | sudo bash را نگه داشت. خواندن لاگ، grep و build بدون توقف رد شدند.")}</p>
-      <div class="test-numbers" aria-label="{T('Replay results', 'نتایج بازآزمایی')}">
-        <div><strong>{T('1,476', '۱٬۴۷۶')}</strong><span>{T('commands replayed', 'دستور بازآزمایی‌شده')}</span></div>
-        <div><strong>{T('12', '۱۲')}</strong><span dir="ltr">kubectl delete</span></div>
-        <div><strong>{T('10', '۱۰')}</strong><span dir="ltr">gitlab-runner install</span></div>
-        <div><strong>{T('3', '۳')}</strong><span dir="ltr">curl | sudo bash</span></div>
-      </div>
+  <section class="section statement ground-inverse" id="tested" aria-labelledby="tested-h">
+    <div class="wrap"><h2 id="tested-h">{T('Know what the demo tests', 'محدودهٔ آزمون دمو')}</h2>
+      <p class="mo-la__sub">{T('The rule tester uses rules exported from the current source. It is a simulation, not proof that every command will be caught or that the release behaves identically. Historical replay numbers cannot be independently reproduced from this repository.', 'آزمونگر از قوانین خروجی‌گرفته‌شده از سورس فعلی استفاده می‌کند. شبیه‌سازی است، نه اثبات گرفتن همهٔ دستورها یا یکسان بودن رفتار نسخهٔ منتشرشده. آمار بازپخش تاریخی از این مخزن به‌طور مستقل بازتولید نمی‌شود.')}</p>
+      <p><a href="trust/">{T('Read the evidence and limitations →', 'شواهد و محدودیت‌ها ←')}</a></p>
     </div>
   </section>
 
@@ -347,7 +340,7 @@ def build(lang):
                               'برای یک پیام مدل را مشخص کنید، به هر عامل سفارشی مدل خودش را بدهید، یا بگذارید Auto برای هر درخواست انتخاب کند.')}</p>
           <ul class="rows rows--spec steer">
             <li><span class="rows__name">{code('@ara:kimi-k2')}</span><p>{T('This message goes to that model', 'همین پیام به آن مدل می‌رود')}</p></li>
-            <li><span class="rows__name">{code('<ARA-MODEL>')}</span><p>{T("In an agent's prompt, that agent keeps the model", 'در پرامپت یک عامل؛ آن عامل همیشه همین مدل را دارد')}</p></li>
+            <li><span class="rows__name">{code('<ARA-MODEL>')}</span><p>{T("In an agent's prompt, request a model for that agent", 'در پرامپت عامل؛ مدلی برای آن عامل درخواست کنید')}</p></li>
             <li><span class="rows__name">{code('ultrathink')}</span><p>{T('Goes to your hard-thinking model', 'به مدل فکر سنگین شما می‌رود')}</p></li>
           </ul>
         </div>
@@ -368,18 +361,19 @@ def build(lang):
       <div class="grid grid--top">
         <div class="span-5 stack-6">
           <h2 id="install-h">{T('Install in 3 steps', 'نصب در ۳ قدم')}</h2>
+          <p class="t-small">{T("Desktop installation modifies the Antigravity runtime, which Google terms prohibit. Restoration can fail. Read the terms and trust page before installing.", "نصب دسکتاپ runtime آنتی‌گرویتی را تغییر می‌دهد که قوانین گوگل ممنوع می‌دانند. بازیابی ممکن است ناموفق باشد. پیش از نصب قوانین و صفحهٔ اعتماد را بخوانید.")} <a href="trust/">{T("Risks and evidence", "ریسک‌ها و شواهد")}</a></p>
           <ol class="steps">
             <li><b>{T('Download the zip', 'فایل zip را دانلود کنید')}</b><span>{T('From the latest release on GitHub. Extract it anywhere.', 'از آخرین نسخه در GitHub. هر جا خواستید بازش کنید.')}</span></li>
-            <li><b>{T('Run install.bat', 'install.bat را اجرا کنید')}</b><span>{T('It backs up the original files, patches Antigravity and checks the result.', 'از فایل‌های اصلی پشتیبان می‌گیرد، Antigravity را وصله می‌کند و نتیجه را بررسی می‌کند.')}</span></li>
+            <li><b>{T('Run install.bat', 'install.bat را اجرا کنید')}</b><span>{T('It attempts to back up and patch Antigravity; review the output and risks.', 'تلاش می‌کند از فایل‌ها پشتیبان بگیرد و Antigravity را وصله کند؛ خروجی و ریسک‌ها را بررسی کنید.')}</span></li>
             <li><b>{T('Add a model', 'یک مدل اضافه کنید')}</b><span>{T('Open 127.0.0.1:50999/dashboard, paste a key and pick the model in Antigravity.', '127.0.0.1:50999/dashboard را باز کنید، کلید را بچسبانید و مدل را در Antigravity انتخاب کنید.')}</span></li>
           </ol>
-          <p class="t-small muted">{T('Needs Windows 10 or 11, Antigravity 2.36 to 2.38 and Node.js 18 or newer.', 'نیاز به ویندوز ۱۰ یا ۱۱، Antigravity نسخهٔ ۲.۳۶ تا ۲.۳۸ و Node.js نسخهٔ ۱۸ یا بالاتر.')}</p>
+          <p class="t-small muted">{T('Targets Windows 10 or 11 and Node.js 18 or newer. Compatibility depends on the Antigravity version; review the trust page before installing.', 'برای ویندوز ۱۰ یا ۱۱ و Node.js نسخهٔ ۱۸ یا بالاتر است. سازگاری به نسخهٔ Antigravity بستگی دارد؛ پیش از نصب صفحهٔ اعتماد را بخوانید.')}</p>
         </div>
         <div class="span-6 start-7 term" dir="ltr">
           <div class="term__bar"><span>cmd</span><button class="term__copy" type="button" data-copy="install.bat --auto-repair" aria-label="{T('Copy the auto-repair command', 'کپی دستور تعمیر خودکار')}">{T('Copy', 'کپی')}</button></div>
 <pre><span class="k">install.bat</span> --auto-repair   <span class="c">:: re-apply after updates</span>
 <span class="k">install.bat</span> --port 51000    <span class="c">:: use another port</span>
-<span class="k">uninstall.bat</span>               <span class="c">:: original files back</span>
+<span class="k">uninstall.bat</span>               <span class="c">:: attempt restoration</span>
 <span class="k">node</span> bin/ara.js doctor      <span class="c">:: find what is wrong</span>
 
 <span class="c">ARA gateway listening on 127.0.0.1:50999</span>
@@ -395,6 +389,7 @@ def build(lang):
         <div class="span-5 stack-4">
           <h2 id="faq-h">{T('Questions', 'پرسش‌ها')}</h2>
           <p class="t-lead">{T('Something else? Open an issue and the answer goes into this list.', 'سؤال دیگری دارید؟ یک issue باز کنید تا جوابش به این فهرست اضافه شود.')}</p>
+          <p><a class="link" href="trust/">{T("Trust, data and limitations", "اعتماد، داده و محدودیت‌ها")}</a></p>
           <p><a class="link" href="https://antigravity.google/terms/">{T('Read the official Antigravity terms', 'متن رسمی قوانین Antigravity')}</a></p>
           <p><a class="link" href="{REPO}/issues">{T('Open an issue on GitHub', 'باز کردن issue در GitHub')}</a></p>
         </div>
@@ -447,10 +442,56 @@ def build(lang):
 """
 
 
+def trust_page(lang):
+    # Render the small, controlled Markdown subset used in docs/TRUST*.md.
+    # Relative code links point to GitHub; the two trust pages stay on Pages.
+    import re
+    import posixpath
+    fa = lang == "fa"
+    file = "TRUST.fa.md" if fa else "TRUST.md"
+    with open(os.path.join(ROOT, "..", "docs", file), encoding="utf-8") as src:
+        lines = src.read().splitlines()
+    def inline(text):
+        text = html.escape(text)
+        def link(m):
+            label, href = m.group(1), html.unescape(m.group(2))
+            if href in ("TRUST.md", "TRUST.fa.md"):
+                href = "../../trust/" if href == "TRUST.md" else "../../fa/trust/"
+            elif not href.startswith("https://"):
+                href = REPO + "/blob/main/" + posixpath.normpath(posixpath.join("docs", href))
+            return '<a href="' + html.escape(href, quote=True) + '">' + label + '</a>'
+        text = re.sub(r'\[([^]]+)\]\(([^)]+)\)', link, text)
+        text = re.sub(r'`([^`]+)`', r'<code dir="ltr">\1</code>', text)
+        text = re.sub(r'\*\*(.+?)\*\*', r'<strong>\1</strong>', text)
+        return text
+    body, listing = [], False
+    for line in lines:
+        if listing and not line.startswith('- '):
+            body.append('</ul>'); listing = False
+        if not line.strip(): continue
+        if line.startswith('- '):
+            if not listing: body.append('<ul>'); listing = True
+            body.append('<li>' + inline(line[2:]) + '</li>')
+        elif line.startswith('## '): body.append('<h2>' + inline(line[3:]) + '</h2>')
+        elif line.startswith('# '): body.append('<h1>' + inline(line[2:]) + '</h1>')
+        else: body.append('<p>' + inline(line) + '</p>')
+    if listing: body.append('</ul>')
+    return """<!doctype html><html lang="%s" dir="%s"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>%s | ARA Gateway</title><style>
+:root{color-scheme:light;--ink:#112531;--teal:#086e78}*{box-sizing:border-box}body{margin:0;background:#f5f8fa;color:var(--ink);font:17px/1.8 system-ui,sans-serif}header{background:#091621;color:#fff;padding:1.3rem max(1.25rem,calc((100vw - 980px)/2))}header a{color:#63e5da}header img{vertical-align:middle;margin-inline-end:.6rem}main{max-width:980px;margin:auto;padding:2rem 1.25rem 5rem}article{background:white;border:1px solid #dbe6e8;border-radius:20px;padding:clamp(1.3rem,4vw,3.5rem);box-shadow:0 16px 45px #0916210d}h1,h2{line-height:1.3}h1{font-size:clamp(2rem,5vw,3.3rem);margin-top:0}h2{margin-top:2.3rem;font-size:1.45rem}a{color:var(--teal);overflow-wrap:anywhere}li{margin-block:.75rem}code{background:#eaf3f3;border-radius:4px;padding:.1rem .25rem;overflow-wrap:anywhere;font-size:.9em}a:focus-visible{outline:3px solid #0c9992;outline-offset:3px}
+</style></head><body><header><a href="%s"><img src="%sassets/branding/gateway.svg" alt="" width="32" height="32">ARA Gateway</a></header><main><article>%s</article></main></body></html>""" % (lang, "rtl" if fa else "ltr", "اعتماد و محدودیت‌ها" if fa else "Trust and limitations", "../" if not fa else "../", "../../" if fa else "../", "\n".join(body))
+
+
 if __name__ == "__main__":
     for lang, rel in (("en", "index.html"), ("fa", "fa/index.html")):
         path = os.path.join(ROOT, rel)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w", encoding="utf-8") as f:
             f.write(build(lang))
+        print("wrote", rel)
+
+    for lang, rel in (("en", "trust/index.html"), ("fa", "fa/trust/index.html")):
+        path = os.path.join(ROOT, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(trust_page(lang))
         print("wrote", rel)

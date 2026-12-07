@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ARA Gateway: مدل‌های هوش مصنوعی خودتان داخل Google Antigravity</title>
-<meta name="description" content="یک گیت‌وی رایگان برای ویندوز که Claude، DeepSeek، Kimi، Groq، Ollama و هر مدل سازگار با OpenAI را به فهرست مدل‌های Antigravity اضافه می‌کند؛ با ترمز دستور و سقف مصرف روزانه.">
+<meta name="description" content="یک گیت‌وی رایگان برای ویندوز که Claude، DeepSeek، Kimi، Groq، Ollama و برخی مدل‌های سازگار با OpenAI را به فهرست مدل‌های Antigravity اضافه می‌کند؛ با ترمز دستور و سقف مصرف روزانه.">
 <link rel="canonical" href="https://antigravity-gateway.aratm.tech/fa/">
 <link rel="alternate" hreflang="en" href="https://antigravity-gateway.aratm.tech/">
 <link rel="alternate" hreflang="fa" href="https://antigravity-gateway.aratm.tech/fa/">
@@ -107,7 +107,7 @@
       <div class="hero__text span-5">
         <p class="hero__kicker"><span class="dot" aria-hidden="true"></span>گیت‌وی محلی از تیم ARA</p>
         <h1 id="hero-h">مدل شما.<br><span class=hero-accent>قانون شما.</span><br>در <bdi dir=ltr>Antigravity</bdi></h1>
-        <p class="hero__lead">یک گیت‌وی کوچک روی کامپیوتر شما، <bdi dir=ltr>Claude, DeepSeek, Kimi, Groq</bdi> یا <bdi dir=ltr>Ollama</bdi> را به فهرست مدل‌های <bdi dir=ltr>Antigravity</bdi> می‌آورد و می‌تواند پیش از اجرای برخی دستورهای خطرناک تأیید بگیرد. رایگان برای ویندوز ۱۰ و ۱۱.</p>
+        <p class="hero__lead">گیت‌وی محلی می‌تواند سرویس‌دهنده‌های تنظیم‌شده را به Antigravity اضافه کند و پیش از برخی دستورها تأیید بخواهد. سازگاری به نسخه، سرویس‌دهنده و مدل بستگی دارد.</p>
         <div class="btn-row"><a class="btn btn--primary" href="https://github.com/parham7991/ara-antigravity-gateway/releases/latest">دانلود برای ویندوز<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a><a class="btn btn--secondary" href="#demo">پنل را امتحان کنید</a></div>
         <div class="hero-providers" aria-label="نمونهٔ سرویس‌دهنده‌ها"><span>Claude</span><span>DeepSeek</span><span>Kimi</span><span>Ollama</span><span>+ API</span></div>
         <div class="hero__signature"><span>روی دستگاه شما</span><i></i><span>متن‌باز</span><i></i><span>ویندوز</span></div>
@@ -174,7 +174,7 @@
   <section class="section architecture-section" id="how-it-works" aria-labelledby="architecture-h"><div class="wrap">
     <div class="architecture-heading"><div><p class="micro-label">نمای کلی</p><h2 id="architecture-h">مسیر روشن از<br>پرامپت تا مدل.</h2></div><p>یک گیت‌وی محلی، سرویس‌دهنده‌های شما را به محیط کاری آشنایتان می‌آورد.</p></div>
     <div class="architecture-board"><div class="arch-node"><span class="arch-node__icon">A</span><div><strong>Antigravity</strong><small>محیط کاری شما</small></div></div><span class="arch-line" aria-hidden="true"><i></i></span><div class="arch-node arch-node--gateway"><img src="../assets/branding/gateway.svg" alt="" width="45" height="45"><div><strong>ARA Gateway</strong><small>اجرا روی کامپیوتر شما</small></div></div><span class="arch-line" aria-hidden="true"><i></i></span><div class="arch-node"><span class="arch-node__icon arch-node__icon--models">✳</span><div><strong>مدل‌های شما</strong><small>محلی یا ابری</small></div></div></div>
-    <div class="architecture-notes"><div><span class="note-icon">◇</span><p><b>برای تنظیمات خودتان</b><br>سرویس‌دهنده‌ها را اضافه کنید و مسیرها و محافظ‌های دلخواهتان را تنظیم کنید.</p></div><div><span class="note-icon">↗</span><p><b>مدل‌های گوگل دست‌نخورده می‌مانند</b><br>درخواست‌های Gemini بدون تغییر عبور می‌کنند. هوک اختیاری ابزار می‌تواند برای مدل‌های گوگل هم فعال باشد.</p></div><div><span class="note-icon">!</span><p><b>پیش از نصب بدانید</b><br>ARA فایل‌های اجرایی Antigravity را تغییر می‌دهد؛ قوانین گوگل تغییر یا دور زدن runtime را ممنوع می‌دانند. <a href="#faq">بیشتر بخوانید</a></p></div></div>
+    <div class="architecture-notes"><div><span class="note-icon">◇</span><p><b>برای تنظیمات خودتان</b><br>سرویس‌دهنده‌ها را اضافه کنید و مسیرها و محافظ‌های دلخواهتان را تنظیم کنید.</p></div><div><span class="note-icon">↗</span><p><b>درخواست‌ها و ابزارهای گوگل</b><br>ترافیک گوگل به گوگل می‌رود؛ بعضی پاسخ‌ها ممکن است تغییر کنند. هوک اختیاری می‌تواند بر مدل‌های گوگل هم اثر بگذارد.</p></div><div><span class="note-icon">!</span><p><b>پیش از نصب بدانید</b><br>ARA فایل‌های اجرایی Antigravity را تغییر می‌دهد؛ قوانین گوگل تغییر یا دور زدن runtime را ممنوع می‌دانند. <a href="#faq">بیشتر بخوانید</a></p></div></div>
   </div></section>
 
   <section class="section ground-surface" id="guards" aria-labelledby="guards-h">
@@ -183,12 +183,12 @@
         <div class="span-6 stack-6">
           <h2 id="guards-h"><svg class="feature-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" /> <path d="m9 12 2 2 4-4" /></svg><br>شش محافظ برای مدل‌های غیرگوگلی. <span class="muted">هر کدام کلید خودش را دارد.</span></h2>
           <ul class="rows guards">
-            <li><span class="rows__name">ترمز دستور</span><p>پیش از rm -rf، force push یا kubectl delete، پنجرهٔ تأیید خود Antigravity باز می‌شود؛ حتی در اجرای خودکار.</p></li>
-            <li><span class="rows__name">محافظ زبان</span><p>اگر سؤال فارسی جواب عربی بگیرد، پیش از اینکه ببینید دوباره پرسیده می‌شود.</p></li>
-            <li><span class="rows__name">پرامپت سبک</span><p>۶۵٬۵۶۷ کاراکتر دستورالعمل Antigravity با ۳۴٬۳۳۹ کاراکتر فرستاده می‌شود. اسم‌ها و مسیرها می‌مانند.</p></li>
-            <li><span class="rows__name">کش پرامپت</span><p>بخش ثابت هر درخواست علامت می‌خورد تا ورودی کش‌شده تا ۹۰٪ ارزان‌تر حساب شود.</p></li>
+            <li><span class="rows__name">ترمز دستور</span><p>با هوک اختیاری، بعضی دستورهای منطبق ممکن است نیاز به تأیید داشته باشند. این قابلیت sandbox نیست.</p></li>
+            <li><span class="rows__name">محافظ زبان</span><p>محافظ زبان می‌تواند برای بعضی پاسخ‌ها با خط نامنتظر دوباره تلاش کند.</p></li>
+            <li><span class="rows__name">پرامپت سبک</span><p>می‌تواند برخی بلوک‌های دستورالعمل را کوتاه کند؛ میزان کاهش به درخواست بستگی دارد.</p></li>
+            <li><span class="rows__name">کش پرامپت</span><p>در صورت پشتیبانی نشانهٔ کش می‌گذارد؛ قیمت و صرفه‌جویی به سرویس‌دهنده وابسته است.</p></li>
             <li><span class="rows__name">مسیر کارها</span><p>یک مدل برای فکر سنگین، یکی برای چت‌های طولانی، یکی برای زیرعامل‌ها.</p></li>
-            <li><span class="rows__name">سقف روزانه</span><p>در ۸۰٪ یک پیام تلگرامی می‌آید و بعد کار به یک مدل رایگان می‌رود.</p></li>
+            <li><span class="rows__name">سقف روزانه</span><p>سقف اختیاری توکن پیش‌فرض خاموش است؛ جایگزین و اعلان تلگرام به تنظیمات نیاز دارند. تضمین هزینه نیست.</p></li>
           </ul>
         </div>
         <div class="guard-story span-6 start-7"><p class="tour-eyebrow">02 / محافظ‌ها</p><div class="guard-visual" aria-hidden="true"><div class="guard-visual__bar"><span>ARA / GUARDS</span><span>تصویر نمونه</span></div><div class="guard-visual__title"><span>◇</span><div><b>پیش از اجرا بررسی کنید</b><small>ترمز دستور</small></div></div><code dir="ltr">git push --force origin main</code><div class="guard-visual__result"><span>✳</span><b>نیاز به تأیید</b><i>↗</i></div></div><p class="guard-story__statement">کنترل بیشتر.<br>دردسر کمتر.</p><p>کلیدها را در پیش‌نمایش بالا ببینید. گیت‌وی واقعی انتخاب‌های شما را روی دستگاه خودتان اعمال می‌کند.</p><a class="link" href="#demo">رفتن به پنل ↑</a></div>
@@ -230,15 +230,9 @@
   </section>
 
   <section class="section statement ground-inverse" id="tested" aria-labelledby="tested-h">
-    <div class="wrap">
-      <h2 class="mo-la__type" id="tested-h">آزموده روی لاگ‌های واقعی</h2>
-      <p class="mo-la__sub">۱٬۴۷۶ دستور از کارهای واقعی Antigravity را دوباره از ترمز رد کردیم. ۱۲ بار kubectl delete، ۱۰ بار نصب gitlab-runner و ۳ بار curl | sudo bash را نگه داشت. خواندن لاگ، grep و build بدون توقف رد شدند.</p>
-      <div class="test-numbers" aria-label="نتایج بازآزمایی">
-        <div><strong>۱٬۴۷۶</strong><span>دستور بازآزمایی‌شده</span></div>
-        <div><strong>۱۲</strong><span dir="ltr">kubectl delete</span></div>
-        <div><strong>۱۰</strong><span dir="ltr">gitlab-runner install</span></div>
-        <div><strong>۳</strong><span dir="ltr">curl | sudo bash</span></div>
-      </div>
+    <div class="wrap"><h2 id="tested-h">محدودهٔ آزمون دمو</h2>
+      <p class="mo-la__sub">آزمونگر از قوانین خروجی‌گرفته‌شده از سورس فعلی استفاده می‌کند. شبیه‌سازی است، نه اثبات گرفتن همهٔ دستورها یا یکسان بودن رفتار نسخهٔ منتشرشده. آمار بازپخش تاریخی از این مخزن به‌طور مستقل بازتولید نمی‌شود.</p>
+      <p><a href="trust/">شواهد و محدودیت‌ها ←</a></p>
     </div>
   </section>
 
@@ -250,7 +244,7 @@
           <p class="t-lead">برای یک پیام مدل را مشخص کنید، به هر عامل سفارشی مدل خودش را بدهید، یا بگذارید Auto برای هر درخواست انتخاب کند.</p>
           <ul class="rows rows--spec steer">
             <li><span class="rows__name"><code dir="ltr">@ara:kimi-k2</code></span><p>همین پیام به آن مدل می‌رود</p></li>
-            <li><span class="rows__name"><code dir="ltr">&lt;ARA-MODEL&gt;</code></span><p>در پرامپت یک عامل؛ آن عامل همیشه همین مدل را دارد</p></li>
+            <li><span class="rows__name"><code dir="ltr">&lt;ARA-MODEL&gt;</code></span><p>در پرامپت عامل؛ مدلی برای آن عامل درخواست کنید</p></li>
             <li><span class="rows__name"><code dir="ltr">ultrathink</code></span><p>به مدل فکر سنگین شما می‌رود</p></li>
           </ul>
         </div>
@@ -271,18 +265,19 @@
       <div class="grid grid--top">
         <div class="span-5 stack-6">
           <h2 id="install-h">نصب در ۳ قدم</h2>
+          <p class="t-small">نصب دسکتاپ runtime آنتی‌گرویتی را تغییر می‌دهد که قوانین گوگل ممنوع می‌دانند. بازیابی ممکن است ناموفق باشد. پیش از نصب قوانین و صفحهٔ اعتماد را بخوانید. <a href="trust/">ریسک‌ها و شواهد</a></p>
           <ol class="steps">
             <li><b>فایل zip را دانلود کنید</b><span>از آخرین نسخه در GitHub. هر جا خواستید بازش کنید.</span></li>
-            <li><b>install.bat را اجرا کنید</b><span>از فایل‌های اصلی پشتیبان می‌گیرد، Antigravity را وصله می‌کند و نتیجه را بررسی می‌کند.</span></li>
+            <li><b>install.bat را اجرا کنید</b><span>تلاش می‌کند از فایل‌ها پشتیبان بگیرد و Antigravity را وصله کند؛ خروجی و ریسک‌ها را بررسی کنید.</span></li>
             <li><b>یک مدل اضافه کنید</b><span>127.0.0.1:50999/dashboard را باز کنید، کلید را بچسبانید و مدل را در Antigravity انتخاب کنید.</span></li>
           </ol>
-          <p class="t-small muted">نیاز به ویندوز ۱۰ یا ۱۱، Antigravity نسخهٔ ۲.۳۶ تا ۲.۳۸ و Node.js نسخهٔ ۱۸ یا بالاتر.</p>
+          <p class="t-small muted">برای ویندوز ۱۰ یا ۱۱ و Node.js نسخهٔ ۱۸ یا بالاتر است. سازگاری به نسخهٔ Antigravity بستگی دارد؛ پیش از نصب صفحهٔ اعتماد را بخوانید.</p>
         </div>
         <div class="span-6 start-7 term" dir="ltr">
           <div class="term__bar"><span>cmd</span><button class="term__copy" type="button" data-copy="install.bat --auto-repair" aria-label="کپی دستور تعمیر خودکار">کپی</button></div>
 <pre><span class="k">install.bat</span> --auto-repair   <span class="c">:: re-apply after updates</span>
 <span class="k">install.bat</span> --port 51000    <span class="c">:: use another port</span>
-<span class="k">uninstall.bat</span>               <span class="c">:: original files back</span>
+<span class="k">uninstall.bat</span>               <span class="c">:: attempt restoration</span>
 <span class="k">node</span> bin/ara.js doctor      <span class="c">:: find what is wrong</span>
 
 <span class="c">ARA gateway listening on 127.0.0.1:50999</span>
@@ -298,16 +293,17 @@
         <div class="span-5 stack-4">
           <h2 id="faq-h">پرسش‌ها</h2>
           <p class="t-lead">سؤال دیگری دارید؟ یک issue باز کنید تا جوابش به این فهرست اضافه شود.</p>
+          <p><a class="link" href="trust/">اعتماد، داده و محدودیت‌ها</a></p>
           <p><a class="link" href="https://antigravity.google/terms/">متن رسمی قوانین Antigravity</a></p>
           <p><a class="link" href="https://github.com/parham7991/ara-antigravity-gateway/issues">باز کردن issue در GitHub</a></p>
         </div>
         <div class="faq span-6 start-7">
-            <div class="faq__item"><h3>رایگان است؟</h3><p>بله. ARA متن‌باز و با مجوز Apache-2.0 است. فقط هزینهٔ سرویس‌دهندهٔ مدل را می‌دهید، یا با مدل‌های رایگان مثل Groq، Kimi رایگان یا Ollama روی کامپیوتر خودتان هیچ.</p></div>
-            <div class="faq__item"><h3>روی کار Gemini اثری دارد؟</h3><p>درخواست مدل‌های گوگل بدون تغییر عبور می‌کند. محافظ‌های لایهٔ گیت‌وی برای مدل‌های افزوده‌شده‌اند؛ هوک اختیاری ابزار می‌تواند برای هر مدلی فعال باشد.</p></div>
+            <div class="faq__item"><h3>رایگان است؟</h3><p>ARA متن‌باز و با مجوز Apache-2.0 است. قیمت و محدودیت هر سرویس‌دهنده را جداگانه بررسی کنید.</p></div>
+            <div class="faq__item"><h3>روی کار Gemini اثری دارد؟</h3><p>ترافیک گوگل به گوگل فرستاده می‌شود، اما برخی پاسخ‌ها ممکن است تغییر کنند. محافظ‌های گیت‌وی عمدتاً برای مدل‌های افزوده‌شده‌اند؛ هوک اختیاری می‌تواند بر هر مدلی اثر بگذارد.</p></div>
             <div class="faq__item"><h3>با قوانین Antigravity مشکلی ندارد؟</h3><p>قوانین گوگل تغییر یا دور زدن runtime آنتی‌گرویتی را ممنوع می‌دانند و ARA فعلاً فایل‌های آن را تغییر می‌دهد. نقض قوانین ممکن است به تعلیق دسترسی Antigravity منجر شود؛ امکان اعتراض وجود دارد. پیش از نصب متن رسمی را بخوانید.</p></div>
             <div class="faq__item"><h3>کلیدهای API کجا ذخیره می‌شوند؟</h3><p>کلیدها در ‎~/.ara‎ ذخیره و معمولاً با AES-256-GCM رمز می‌شوند. اگر رمزنگاری در دسترس نباشد، نسخهٔ فعلی از Base64 برگشت‌پذیر استفاده می‌کند. کلید محلی در برابر بدافزار با دسترسی کاربر شما محافظت نمی‌کند.</p></div>
-            <div class="faq__item"><h3>آیا داده‌ها روی کامپیوتر می‌مانند؟</h3><p>گیت‌وی محلی اجرا می‌شود، اما مدل ابری پرامپت و محتوای ارسالی را دریافت می‌کند. نحوهٔ نگهداری داده به سرویس‌دهنده بستگی دارد؛ با مدل محلی پردازش می‌تواند روی دستگاه بماند.</p></div>
-            <div class="faq__item"><h3>وقتی Antigravity به‌روز شود چه می‌شود؟</h3><p>به‌روزرسانی فایل‌های وصله‌شده را عوض می‌کند. دوباره install.bat را اجرا کنید یا یک بار با ‎--auto-repair‎ نصب کنید. مدل‌ها و تنظیمات می‌مانند.</p></div>
+            <div class="faq__item"><h3>آیا داده‌ها روی کامپیوتر می‌مانند؟</h3><p>گیت‌وی محلی اجرا می‌شود، اما مدل ابری پرامپت و محتوای ارسالی را دریافت می‌کند. نحوهٔ نگهداری داده به سرویس‌دهنده بستگی دارد؛ مدل محلی می‌تواند پردازش را روی دستگاه انجام دهد، اما تعاملات دیگر Antigravity ممکن است به گوگل برسند. تنظیمات و قوانین گوگل را بررسی کنید.</p></div>
+            <div class="faq__item"><h3>وقتی Antigravity به‌روز شود چه می‌شود؟</h3><p>به‌روزرسانی ممکن است فایل‌های وصله‌شده را جایگزین کند. تعمیر ممکن است وصله را بازگرداند، اما سازگاری و بازیابی تضمین نیست؛ پشتیبان و خروجی را بررسی کنید.</p></div>
         </div>
       </div>
     </div>

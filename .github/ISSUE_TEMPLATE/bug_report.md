@@ -4,6 +4,8 @@ about: Something is not working
 labels: bug
 ---
 
+> This issue is public. Remove API keys, tokens, private paths, chat content, and other sensitive details before posting. Do not include security exploit details here.
+
 **What happened**
 
 **Steps to reproduce**

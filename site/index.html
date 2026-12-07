@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ARA Gateway: your own AI models inside Google Antigravity</title>
-<meta name="description" content="A free gateway for Windows that adds Claude, DeepSeek, Kimi, Groq, Ollama and any OpenAI-compatible model to Antigravity's model picker, with a command brake and a daily budget.">
+<meta name="description" content="A free gateway for Windows that adds Claude, DeepSeek, Kimi, Groq, Ollama and selected OpenAI-compatible models to Antigravity's model picker, with a command brake and a daily budget.">
 <link rel="canonical" href="https://antigravity-gateway.aratm.tech/">
 <link rel="alternate" hreflang="en" href="https://antigravity-gateway.aratm.tech/">
 <link rel="alternate" hreflang="fa" href="https://antigravity-gateway.aratm.tech/fa/">
@@ -118,7 +118,7 @@
       <div class="hero__text span-5">
         <p class="hero__kicker"><span class="dot" aria-hidden="true"></span>A local gateway by ARA Team</p>
         <h1 id="hero-h">Your models.<br><span class=hero-accent>Your rules.</span><br>Inside Antigravity.</h1>
-        <p class="hero__lead">A small gateway on your PC puts Claude, DeepSeek, Kimi, Groq or Ollama in Antigravity's model picker and can ask before certain risky commands run. Free for Windows 10 and 11.</p>
+        <p class="hero__lead">A local gateway can add configured providers to Antigravity and ask before some risky commands. Compatibility varies by version, provider and model.</p>
         <div class="btn-row"><a class="btn btn--primary" href="https://github.com/parham7991/ara-antigravity-gateway/releases/latest">Download for Windows<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a><a class="btn btn--secondary" href="#demo">Explore the dashboard</a></div>
         <div class="hero-providers" aria-label="Example providers"><span>Claude</span><span>DeepSeek</span><span>Kimi</span><span>Ollama</span><span>+ API</span></div>
         <div class="hero__signature"><span>LOCAL FIRST</span><i></i><span>OPEN SOURCE</span><i></i><span>WINDOWS</span></div>
@@ -185,7 +185,7 @@
   <section class="section architecture-section" id="how-it-works" aria-labelledby="architecture-h"><div class="wrap">
     <div class="architecture-heading"><div><p class="micro-label">THE BIG PICTURE</p><h2 id="architecture-h">A clear path from<br>prompt to model.</h2></div><p>One local gateway brings your providers into the workflow you already know.</p></div>
     <div class="architecture-board"><div class="arch-node"><span class="arch-node__icon">A</span><div><strong>Antigravity</strong><small>Your workspace</small></div></div><span class="arch-line" aria-hidden="true"><i></i></span><div class="arch-node arch-node--gateway"><img src="assets/branding/gateway.svg" alt="" width="45" height="45"><div><strong>ARA Gateway</strong><small>Runs on your PC</small></div></div><span class="arch-line" aria-hidden="true"><i></i></span><div class="arch-node"><span class="arch-node__icon arch-node__icon--models">✳</span><div><strong>Your models</strong><small>Local or hosted</small></div></div></div>
-    <div class="architecture-notes"><div><span class="note-icon">◇</span><p><b>Built for your setup</b><br>Add your own providers and configure the routes and guards you want.</p></div><div><span class="note-icon">↗</span><p><b>Google models stay Google models</b><br>Gemini requests pass through unchanged. The optional tool hook can also apply to Google models.</p></div><div><span class="note-icon">!</span><p><b>Know before you install</b><br>ARA modifies Antigravity runtime files. Google terms prohibit modifying or bypassing the runtime. <a href="#faq">Read more</a></p></div></div>
+    <div class="architecture-notes"><div><span class="note-icon">◇</span><p><b>Built for your setup</b><br>Add your own providers and configure the routes and guards you want.</p></div><div><span class="note-icon">↗</span><p><b>Google requests and tools</b><br>Google traffic is forwarded to Google; some responses can be modified. The optional tool hook can affect Google models too.</p></div><div><span class="note-icon">!</span><p><b>Know before you install</b><br>ARA modifies Antigravity runtime files. Google terms prohibit modifying or bypassing the runtime. <a href="#faq">Read more</a></p></div></div>
   </div></section>
 
   <section class="section ground-surface" id="guards" aria-labelledby="guards-h">
@@ -194,12 +194,12 @@
         <div class="span-6 stack-6">
           <h2 id="guards-h"><svg class="feature-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" /> <path d="m9 12 2 2 4-4" /></svg><br>Six guards for models that are not Gemini. <span class="muted">Each has its own switch.</span></h2>
           <ul class="rows guards">
-            <li><span class="rows__name">Command brake</span><p>Antigravity&#x27;s Accept box opens before rm -rf, force pushes or kubectl delete, even in auto-run.</p></li>
-            <li><span class="rows__name">Language guard</span><p>A Persian question that gets an Arabic answer is asked again before you see it.</p></li>
-            <li><span class="rows__name">Slim prompt</span><p>Antigravity&#x27;s 65,567 characters of instructions go out as 34,339. Names and paths stay.</p></li>
-            <li><span class="rows__name">Prompt cache</span><p>The fixed part of each request is marked, so cached input costs up to 90% less.</p></li>
+            <li><span class="rows__name">Command brake</span><p>With the optional hook, matching risky commands can prompt for approval. It is not a sandbox.</p></li>
+            <li><span class="rows__name">Language guard</span><p>The language guard can retry some answers in an unexpected script.</p></li>
+            <li><span class="rows__name">Slim prompt</span><p>Can shorten selected instruction blocks; the reduction varies by request.</p></li>
+            <li><span class="rows__name">Prompt cache</span><p>Can add cache hints where supported; savings and pricing depend on the provider.</p></li>
             <li><span class="rows__name">Task routes</span><p>One model for hard thinking, one for long chats, one for sub-agents.</p></li>
-            <li><span class="rows__name">Daily budget</span><p>One Telegram message at 80%, then work moves to a free model.</p></li>
+            <li><span class="rows__name">Daily budget</span><p>Optional token limits are off by default; fallback and Telegram alerts require configuration. Not a billing guarantee.</p></li>
           </ul>
         </div>
         <div class="guard-story span-6 start-7"><p class="tour-eyebrow">02 / GUARDS</p><div class="guard-visual" aria-hidden="true"><div class="guard-visual__bar"><span>ARA / GUARDS</span><span>ILLUSTRATION</span></div><div class="guard-visual__title"><span>◇</span><div><b>Review before running</b><small>Command brake</small></div></div><code dir="ltr">git push --force origin main</code><div class="guard-visual__result"><span>✳</span><b>Confirmation required</b><i>↗</i></div></div><p class="guard-story__statement">More control.<br>Less busywork.</p><p>Explore every switch in the interactive preview above. The real gateway applies your choices locally.</p><a class="link" href="#demo">Explore the panel ↑</a></div>
@@ -240,16 +240,10 @@
     </div>
   </section>
 
-  <section class="section statement ground-inverse" id="tested" aria-labelledby="tested-h" data-moment="letters-assemble">
-    <div class="wrap">
-      <h2 class="mo-la__type" id="tested-h">Tested on real chat logs</h2>
-      <p class="mo-la__sub">We replayed 1,476 commands from real Antigravity sessions through the brake. It stopped kubectl delete 12 times, gitlab-runner install 10 times and curl | sudo bash 3 times. Logs, grep and builds went through.</p>
-      <div class="test-numbers" aria-label="Replay results">
-        <div><strong>1,476</strong><span>commands replayed</span></div>
-        <div><strong>12</strong><span dir="ltr">kubectl delete</span></div>
-        <div><strong>10</strong><span dir="ltr">gitlab-runner install</span></div>
-        <div><strong>3</strong><span dir="ltr">curl | sudo bash</span></div>
-      </div>
+  <section class="section statement ground-inverse" id="tested" aria-labelledby="tested-h">
+    <div class="wrap"><h2 id="tested-h">Know what the demo tests</h2>
+      <p class="mo-la__sub">The rule tester uses rules exported from the current source. It is a simulation, not proof that every command will be caught or that the release behaves identically. Historical replay numbers cannot be independently reproduced from this repository.</p>
+      <p><a href="trust/">Read the evidence and limitations →</a></p>
     </div>
   </section>
 
@@ -261,7 +255,7 @@
           <p class="t-lead">Pin a model for one message, give a custom agent its own model, or let Auto choose for each request.</p>
           <ul class="rows rows--spec steer">
             <li><span class="rows__name"><code dir="ltr">@ara:kimi-k2</code></span><p>This message goes to that model</p></li>
-            <li><span class="rows__name"><code dir="ltr">&lt;ARA-MODEL&gt;</code></span><p>In an agent's prompt, that agent keeps the model</p></li>
+            <li><span class="rows__name"><code dir="ltr">&lt;ARA-MODEL&gt;</code></span><p>In an agent's prompt, request a model for that agent</p></li>
             <li><span class="rows__name"><code dir="ltr">ultrathink</code></span><p>Goes to your hard-thinking model</p></li>
           </ul>
         </div>
@@ -282,18 +276,19 @@
       <div class="grid grid--top">
         <div class="span-5 stack-6">
           <h2 id="install-h">Install in 3 steps</h2>
+          <p class="t-small">Desktop installation modifies the Antigravity runtime, which Google terms prohibit. Restoration can fail. Read the terms and trust page before installing. <a href="trust/">Risks and evidence</a></p>
           <ol class="steps">
             <li><b>Download the zip</b><span>From the latest release on GitHub. Extract it anywhere.</span></li>
-            <li><b>Run install.bat</b><span>It backs up the original files, patches Antigravity and checks the result.</span></li>
+            <li><b>Run install.bat</b><span>It attempts to back up and patch Antigravity; review the output and risks.</span></li>
             <li><b>Add a model</b><span>Open 127.0.0.1:50999/dashboard, paste a key and pick the model in Antigravity.</span></li>
           </ol>
-          <p class="t-small muted">Needs Windows 10 or 11, Antigravity 2.36 to 2.38 and Node.js 18 or newer.</p>
+          <p class="t-small muted">Targets Windows 10 or 11 and Node.js 18 or newer. Compatibility depends on the Antigravity version; review the trust page before installing.</p>
         </div>
         <div class="span-6 start-7 term" dir="ltr">
           <div class="term__bar"><span>cmd</span><button class="term__copy" type="button" data-copy="install.bat --auto-repair" aria-label="Copy the auto-repair command">Copy</button></div>
 <pre><span class="k">install.bat</span> --auto-repair   <span class="c">:: re-apply after updates</span>
 <span class="k">install.bat</span> --port 51000    <span class="c">:: use another port</span>
-<span class="k">uninstall.bat</span>               <span class="c">:: original files back</span>
+<span class="k">uninstall.bat</span>               <span class="c">:: attempt restoration</span>
 <span class="k">node</span> bin/ara.js doctor      <span class="c">:: find what is wrong</span>
 
 <span class="c">ARA gateway listening on 127.0.0.1:50999</span>
@@ -309,16 +304,17 @@
         <div class="span-5 stack-4">
           <h2 id="faq-h">Questions</h2>
           <p class="t-lead">Something else? Open an issue and the answer goes into this list.</p>
+          <p><a class="link" href="trust/">Trust, data and limitations</a></p>
           <p><a class="link" href="https://antigravity.google/terms/">Read the official Antigravity terms</a></p>
           <p><a class="link" href="https://github.com/parham7991/ara-antigravity-gateway/issues">Open an issue on GitHub</a></p>
         </div>
         <div class="faq span-6 start-7">
-            <div class="faq__item"><h3>Is it free?</h3><p>Yes. ARA is open source under Apache-2.0. You pay your model providers, or nothing with free models such as Groq, Kimi free or a local Ollama.</p></div>
-            <div class="faq__item"><h3>Does it change how Gemini works?</h3><p>Google model requests pass through unchanged. Gateway-level guards apply to added models; the optional tool hook can apply to any model.</p></div>
+            <div class="faq__item"><h3>Is it free?</h3><p>ARA is open source under Apache-2.0. Providers set their own prices and limits; verify current charges with them.</p></div>
+            <div class="faq__item"><h3>Does it change how Gemini works?</h3><p>Google traffic is forwarded to Google, but some responses can be modified. Gateway guards mainly target added models; the optional tool hook can affect any model.</p></div>
             <div class="faq__item"><h3>Is it allowed by Antigravity's terms?</h3><p>Google&#x27;s terms prohibit modifying or bypassing the Antigravity runtime. ARA currently modifies its files. Violations may suspend Antigravity access, with an appeal path. Read the official terms before installing.</p></div>
             <div class="faq__item"><h3>Where are my API keys stored?</h3><p>Keys are stored in ~/.ara and normally encrypted with AES-256-GCM. If encryption is unavailable, the current version falls back to reversible Base64. The local keyring does not protect against malware running as your user.</p></div>
-            <div class="faq__item"><h3>Does my data stay on my PC?</h3><p>The gateway runs locally, but a hosted model receives the prompts and context you send to it. Data handling depends on the chosen provider; a local model can keep inference on your device.</p></div>
-            <div class="faq__item"><h3>What happens when Antigravity updates?</h3><p>The update replaces the patched files. Run install.bat again, or install once with --auto-repair. Models and settings are kept.</p></div>
+            <div class="faq__item"><h3>Does my data stay on my PC?</h3><p>The gateway runs locally, but a hosted model receives the prompts and context you send to it. Data handling depends on the provider; a local model can keep inference on your device, but other Antigravity interactions may reach Google. Review Google settings and terms.</p></div>
+            <div class="faq__item"><h3>What happens when Antigravity updates?</h3><p>An update can replace patched files. Repair may reapply them, but compatibility and restoration are not guaranteed; check backups and output.</p></div>
         </div>
       </div>
     </div>

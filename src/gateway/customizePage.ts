@@ -81,8 +81,8 @@ export function renderCustomizePage(version: string): string {
 <body>
 <div class="bg" aria-hidden="true"></div>
 <header class="top">
-  <div class="top-in">
-    <div class="brand">${LOGO_SVG}<div><b>ARA Gateway</b><small>by ARA TM · v${version}</small></div></div>
+  <div class="top-in top-in--secondary">
+    <div class="brand"><span class="brand__mark">${LOGO_SVG}</span><div><b dir="ltr"><span class="brand__product">Antigravity </span>Gateway</b><small>by ARA TM · v${version}</small></div></div>
     <div class="grow"></div>
     <nav class="nav"><a href="/dashboard" data-i18n="navModels">Models</a><a href="/dashboard/customize" class="on" data-i18n="navCustom">MCP · Skills · Agents</a><a href="/dashboard/phone" data-i18n="navPhone">Phone · Memory · Tokens</a></nav>
     <div class="seg" role="group" aria-label="Language"><button data-lang="en">EN</button><button data-lang="fa">فا</button></div>

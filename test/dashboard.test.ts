@@ -131,3 +131,16 @@ describe('dashboard presets and page', () => {
     expect(html).toContain('rel="icon"');
   });
 });
+
+describe('dashboard client integrity', () => {
+  it('renders a parseable client script and stable navigation targets', () => {
+    const html = buildDashboardHtml();
+    const scripts = Array.from(html.matchAll(/<script>([\s\S]*?)<\/script>/g), (match) => match[1]);
+    expect(scripts.length).toBeGreaterThanOrEqual(2);
+    for (const script of scripts) expect(() => new Function(script)).not.toThrow();
+    for (const target of ['overview', 'modelPanel', 'activityPanel', 'routerPanel', 'guardsPanel', 'teamPanel', 'gatewayPanel']) {
+      expect(html).toContain(`id="${target}"`);
+      expect(html).toContain(`href="#${target}"`);
+    }
+  });
+});

@@ -1,8 +1,9 @@
 <p align="center">
-  <img src="assets/logo.svg" width="96" alt="ARA" />
+  <img src="assets/branding/gateway.svg" width="96" alt="Antigravity Gateway by ARA" />
 </p>
 
 <h1 align="center">ARA Antigravity Gateway</h1>
+<p align="center"><img src="assets/branding/ara-team.svg" width="22" alt="ARA Team" /> &nbsp; <b>by ARA TM</b></p>
 
 <p align="center">
   <b>Any model inside Google Antigravity, with a seatbelt.</b><br/>

@@ -264,3 +264,14 @@ html[lang="fa"] .hero__signature { font-family: var(--font-text); font-size: 12p
 .test-numbers span { color: #b4c8d0; font-size: 14px; overflow-wrap: anywhere; }
 html[dir="rtl"] .test-numbers span[dir="ltr"] { text-align: right; }
 @media (max-width: 639px) { .test-numbers { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 22px 14px; margin-top: 48px; } .test-numbers > div { padding-top: 18px; } }
+/* Endorsed product identity: Gateway has its own mark; ARA TM remains the parent. */
+.nav__logo img { background:#e5f8f7; border-radius:6px; padding:3px; width:28px; height:28px; }
+.parent-brand { display:flex; align-items:center; gap:10px; margin-top:24px; }
+.parent-brand img { width:38px; height:38px; padding:5px; border-radius:9px; background:#e5f8f7; }
+.parent-brand div { display:grid; gap:2px; }
+.parent-brand strong { color:#f4fbfd; font-size:14px; }
+.parent-brand span { color:#b4c8d0; font-size:12px; }
+.feature-icon { display:inline-block; width:38px; height:38px; padding:8px; margin-bottom:14px; border:1px solid #9fc6c8; border-radius:10px; color:#087b80; vertical-align:middle; }
+/* Feature icons add height; let the guards section grow instead of clipping its last row. */
+#guards { height:auto; min-height:100svh; }
+#guards > .wrap { height:auto; }

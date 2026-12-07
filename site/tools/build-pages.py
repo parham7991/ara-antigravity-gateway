@@ -110,7 +110,7 @@ def build(lang):
 <meta property="og:description" content="{T('Claude, DeepSeek, Kimi, Groq or Ollama in Antigravity, with a brake for risky commands. Free for Windows.', 'Claude، DeepSeek، Kimi، Groq یا Ollama داخل Antigravity، با ترمز برای دستورهای خطرناک. رایگان برای ویندوز.')}">
 <meta property="og:image" content="https://antigravity-gateway.aratm.tech/assets/og.png">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="{P}assets/logo.svg" type="image/svg+xml">
+<link rel="icon" href="{P}assets/branding/gateway.svg" type="image/svg+xml">
 <meta name="theme-color" content="#091621">
 <meta name="site-kind" content="software">
 <meta name="page-type" content="software">
@@ -153,7 +153,7 @@ def build(lang):
 <header class="nav nav--tone">
   <div class="wrap nav__bar">
     <a class="skip-link" href="#top">{T('Skip to content', 'رفتن به محتوا')}</a>
-    <a class="nav__logo" href="#top"><img src="{P}assets/logo.svg" alt="" width="28" height="28">ARA Gateway</a>
+    <a class="nav__logo" href="#top"><img src="{P}assets/branding/gateway.svg" alt="" width="28" height="28">ARA Gateway</a>
     <nav class="nav__links" aria-label="{T('Main', 'اصلی')}">
       <div class="nav__item">
         <a class="nav__link" href="#guards">{T('Guards', 'محافظ‌ها')} <svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
@@ -222,7 +222,7 @@ def build(lang):
   <section class="section" id="models" aria-labelledby="models-h">
     <div class="wrap">
       <div class="grid">
-        <h2 class="span-5" id="models-h">{T('Models you add sit next to Gemini', 'مدل‌های شما کنار Gemini می‌نشینند')}</h2>
+        <h2 class="span-5" id="models-h"><svg class="feature-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.97 12.92A2 2 0 0 0 2 14.63v3.24a2 2 0 0 0 .97 1.71l3 1.8a2 2 0 0 0 2.06 0L12 19v-5.5l-5-3z" /> <path d="m7 16.5-4.74-2.85" /> <path d="m7 16.5 5-3" /> <path d="M7 16.5v5.17" /> <path d="M12 13.5V19l3.97 2.38a2 2 0 0 0 2.06 0l3-1.8a2 2 0 0 0 .97-1.71v-3.24a2 2 0 0 0-.97-1.71L17 10.5z" /> <path d="m17 16.5-5-3" /> <path d="m17 16.5 4.74-2.85" /> <path d="M17 16.5v5.17" /> <path d="M7.97 4.42A2 2 0 0 0 7 6.13v4.37l5 3 5-3V6.13a2 2 0 0 0-.97-1.71l-3-1.8a2 2 0 0 0-2.06 0z" /> <path d="M12 8 7.26 5.15" /> <path d="m12 8 4.74-2.85" /> <path d="M12 13.5V8" /></svg><br>{T('Models you add sit next to Gemini', 'مدل‌های شما کنار Gemini می‌نشینند')}</h2>
         <div class="span-6 start-7 stack-4">
           <p class="t-lead">{T("Pick a provider in the local dashboard, paste a key and press Test. The model appears in Antigravity's picker at once. Keys stay on your PC, encrypted with AES-256-GCM.",
                               "در داشبورد محلی سرویس‌دهنده را انتخاب کنید، کلید را بچسبانید و Test را بزنید. مدل همان لحظه در فهرست Antigravity ظاهر می‌شود. کلیدها رمزشده با AES-256-GCM روی کامپیوتر خودتان می‌مانند.")}</p>
@@ -237,7 +237,7 @@ def build(lang):
     <div class="wrap">
       <div class="grid grid--top fill">
         <div class="span-6 stack-6">
-          <h2 id="guards-h">{T('Six guards for models that are not Gemini.', 'شش محافظ برای مدل‌های غیرگوگلی.')} <span class="muted">{T('Each has its own switch.', 'هر کدام کلید خودش را دارد.')}</span></h2>
+          <h2 id="guards-h"><svg class="feature-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" /> <path d="m9 12 2 2 4-4" /></svg><br>{T('Six guards for models that are not Gemini.', 'شش محافظ برای مدل‌های غیرگوگلی.')} <span class="muted">{T('Each has its own switch.', 'هر کدام کلید خودش را دارد.')}</span></h2>
           <ul class="rows guards">
 {guard_rows}
           </ul>
@@ -299,7 +299,7 @@ def build(lang):
     <div class="wrap">
       <div class="grid grid--top">
         <div class="span-5 stack-6">
-          <h2 id="steering-h">{T('Pick the model from the chat', 'مدل را از داخل چت انتخاب کنید')}</h2>
+          <h2 id="steering-h"><svg class="feature-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5h8.5a1 1 0 0 1 0 7h-11a1 1 0 0 0 0 7H15" /> <circle cx="18" cy="19" r="3" /> <circle cx="6" cy="5" r="3" /></svg><br>{T('Pick the model from the chat', 'مدل را از داخل چت انتخاب کنید')}</h2>
           <p class="t-lead">{T('Pin a model for one message, give a custom agent its own model, or let Auto choose for each request.',
                               'برای یک پیام مدل را مشخص کنید، به هر عامل سفارشی مدل خودش را بدهید، یا بگذارید Auto برای هر درخواست انتخاب کند.')}</p>
           <ul class="rows rows--spec steer">
@@ -374,8 +374,9 @@ def build(lang):
     <div class="closing__links">
       <div class="grid">
         <div class="span-4 stack-4">
-          <a class="nav__logo" href="#top"><img src="{P}assets/logo.svg" alt="" width="28" height="28">ARA Gateway</a>
+          <a class="nav__logo" href="#top"><img src="{P}assets/branding/gateway.svg" alt="" width="28" height="28">ARA Gateway</a>
           <p class="footer__lede">{T('A local gateway for Google Antigravity.', 'یک گیت‌وی محلی برای Google Antigravity.')}</p>
+          <div class="parent-brand"><img src="{P}assets/branding/ara-team.svg" alt="" width="32" height="32"><div><strong>ARA TM</strong><span>{T('The team behind the gateway', 'تیم سازندهٔ گیت‌وی')}</span></div></div>
         </div>
         <div class="span-2 footer__col"><h3>{T('Product', 'محصول')}</h3><ul><li><a href="#guards">{T('Guards', 'محافظ‌ها')}</a></li><li><a href="#brake">{T('Brake', 'ترمز')}</a></li><li><a href="#steering">{T('Steering', 'انتخاب مدل')}</a></li></ul></div>
         <div class="span-2 footer__col"><h3>{T('Project', 'پروژه')}</h3><ul><li><a href="{REPO}">GitHub</a></li><li><a href="{REPO}/releases">{T('Releases', 'نسخه‌ها')}</a></li><li><a href="{REPO}/blob/main/CHANGELOG.md">{T('Changelog', 'تغییرات')}</a></li></ul></div>

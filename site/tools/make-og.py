@@ -12,10 +12,12 @@ def rect(box, color, radius=0, outline=None, width=1):
 def text(pos, label, size, color, bold=False):
     f='/usr/share/fonts/truetype/dejavu/DejaVuSans'+('-Bold' if bold else '')+'.ttf'
     d.text((pos[0]*S,pos[1]*S),label,font=ImageFont.truetype(f,size*S),fill=color)
-# Wordmark uses a rasterization of the existing ARA SVG.
+# Product mark and ARA parent endorsement.
+rect((56,44,98,86),'#e5f8f7',8)
 mark = Image.open(Path(__file__).with_name('brand-mark.png')).convert('RGBA').resize((34*S,34*S), Image.Resampling.LANCZOS)
 im.paste(mark, (60*S,48*S), mark)
-text((109,50),'ARA Gateway',23,'#f4fbfd',True)
+text((109,46),'Antigravity Gateway',22,'#f4fbfd',True)
+text((109,75),'by ARA TM',11,'#b4c8d0')
 text((60,147),'OPEN SOURCE   /   LOCAL FIRST',13,'#7fe4dd',True)
 text((55,190),'Your models.',62,'#f4fbfd',True)
 text((55,269),'Your rules.',62,'#63e5da',True)

@@ -15,17 +15,11 @@ export interface PageProvider {
   needsKey: boolean;
 }
 
-export const LOGO_SVG =
-  '<svg viewBox="0 0 128 128" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">' +
-  '<stop offset="0" stop-color="#2dd4bf"/><stop offset="1" stop-color="#0891b2"/></linearGradient></defs>' +
-  '<rect x="4" y="4" width="120" height="120" rx="30" fill="#0b1517"/>' +
-  '<rect x="4" y="4" width="120" height="120" rx="30" fill="none" stroke="url(#lg)" stroke-width="4"/>' +
-  '<path d="M34 92 L60 32 L68 32 L94 92 L82 92 L64 49 L46 92 Z" fill="url(#lg)"/>' +
-  '<rect x="50" y="70" width="28" height="9" rx="3" fill="#5eead4"/><circle cx="98" cy="34" r="6" fill="#5eead4"/></svg>';
+export const LOGO_SVG = '<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" viewBox="0 0 128 128">  <path fill="#0a3448" d="M5 119 64 5 123 119H101L64 40 27 119Z"/>  <path fill="#29cdc5" d="M64 5 101 119 74 100h12L64 40l-22 60h12l-27 19Z"/></svg>';
 
-export const FAVICON =
-  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='30' fill='%230b1517'/%3E" +
-  "%3Cpath d='M34 92 L60 32 L68 32 L94 92 L82 92 L64 49 L46 92 Z' fill='%232dd4bf'/%3E%3Crect x='50' y='70' width='28' height='9' rx='3' fill='%235eead4'/%3E%3C/svg%3E";
+export const TEAM_LOGO_SVG = '<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" viewBox="0 0 128 128">  <path fill="#4dd5cd" d="M6 37 55 8 43 24 21 36 29 55 21 70 6 51Z"/>  <path fill="#168b9b" d="m6 37 37-13-22 12 8 19-8 15L6 51Z"/>  <path fill="#103048" d="m6 37 15 33-1 8L6 51Z"/>  <path fill="#4dd5cd" d="m73 8 47 29-14 9-21-12Z"/>  <path fill="#168b9b" d="m73 8 12 26 21 12-12 7-12-7Z"/>  <path fill="#285670" d="M14 96 64 5l34 57-13 9-21-34-19 38Z"/>  <path fill="#103048" d="M25 88 64 21l26 46-12 8-14-27-18 29Z"/>  <path fill="#173b55" d="M6 108 14 96l43-17 27-13 36-27v19L86 82l-28 13-38 13-4 7H6Z"/>  <path fill="#285670" d="m15 97 41-17 28-14 36-27-8 14-29 21-27 13-47 19Z"/>  <path fill="#103048" d="m85 90 15-9 19 34h-20Z"/>  <path fill="#4dd5cd" d="m120 65-1 28-8-15Z"/>  <path fill="#168b9b" d="m120 65-9 13 8 15Z"/>  <path fill="#103048" d="m38 106 16-7 10 6 12-7 14 9-26 15Z"/>  <path fill="#1c7182" d="m54 99 10 6 12-7 7 4-19 10Z"/></svg>';
+
+export const FAVICON = 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20128%20128%22%3E%20%20%3Cpath%20fill%3D%22%230a3448%22%20d%3D%22M5%20119%2064%205%20123%20119H101L64%2040%2027%20119Z%22%2F%3E%20%20%3Cpath%20fill%3D%22%2329cdc5%22%20d%3D%22M64%205%20101%20119%2074%20100h12L64%2040l-22%2060h12l-27%2019Z%22%2F%3E%3C%2Fsvg%3E';
 
 export const CSS = `
 :root{
@@ -312,29 +306,88 @@ kbd{font:11px var(--mono);padding:1px 6px;border-radius:5px;border:1px solid var
 @media (max-width:640px){#custLink span{display:none}.wrap,.top-in{padding-left:16px;padding-right:16px}.top-in{gap:10px}.brand small{display:none}.brand b{white-space:nowrap}#addBtn{width:36px;padding:0}#addBtn span{display:none}.toolbar .search{flex-basis:100%}.hide-sm{display:none!important}.frow{grid-template-columns:1fr}
   .card{grid-template-columns:auto minmax(0,1fr)}.acts{grid-column:1/3;justify-content:flex-end}.provs{grid-template-columns:repeat(3,1fr)}.hero{flex-direction:column;align-items:flex-start}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ARA Gateway design system: product identity, compact workspace navigation. */
+:root{
+  --bg:#081721; --bg2:#0c202d; --panel:#102732; --panel2:#142f3b; --panel3:#193b47;
+  --line:rgba(176,216,222,.13); --line2:rgba(176,216,222,.23);
+  --ink:#f3fbfc; --text:#d2e3e6; --dim:#b0c8cd; --faint:#94b1b8;
+  --teal:#67e1d9; --teal2:#29c8c0; --cyan:#75d9ee; --teal-dim:rgba(75,211,204,.12);
+  --r:12px; --r-sm:8px; --r-lg:16px;
+}
+.bg{background:radial-gradient(900px 600px at 50% -20%,rgba(29,133,145,.13),transparent 65%)}
+.bg:after{display:none}
+.top{background:rgba(8,23,33,.96);border-color:var(--line2)}
+.top-in{max-width:none;min-height:74px;padding:10px 24px;gap:12px}
+.brand__mark{display:grid;place-items:center;width:42px;height:42px;padding:6px;flex:none;border-radius:11px;background:#e5f8f7}
+.brand__mark svg{width:100%;height:100%;filter:none}
+.brand b{font-size:15px;white-space:nowrap}
+.brand small{color:#a9c4cb;letter-spacing:0}
+.workspace{display:grid;grid-template-columns:230px minmax(0,1fr);max-width:1800px;margin:auto}
+.workspace .wrap{width:100%;max-width:none;margin:0;padding:30px clamp(22px,3vw,48px) 80px;min-width:0}
+.side{position:sticky;top:74px;height:calc(100vh - 74px);align-self:start;padding:28px 14px;display:flex;flex-direction:column;gap:4px;border-inline-end:1px solid var(--line);background:#0b1d27}
+.side__intro{display:grid;gap:4px;padding:0 12px 22px;color:var(--faint);font-size:11px;letter-spacing:.08em}
+.side__intro b{font-size:14px;letter-spacing:0;color:var(--ink)}
+.side__link{display:flex;align-items:center;gap:11px;min-height:42px;padding:0 12px;border-radius:9px;color:var(--dim);font-size:13px;font-weight:600}
+.side__link:hover,.side__link:focus-visible{background:var(--panel2);color:var(--ink)}
+.side__link--active{background:var(--teal-dim);color:var(--teal)}
+.side__link svg{width:18px;height:18px}
+.side__footer{margin-top:auto;padding:18px 12px 4px;border-top:1px solid var(--line);display:grid;gap:3px;color:var(--ink);font-size:12px;font-weight:700}
+.side__footer small{font-weight:400;color:var(--dim)}
+body[dir=rtl] .side__intro{letter-spacing:0}
+.workspace [id]{scroll-margin-top:92px}
+.hero{margin:2px 0 26px;padding:0 0 24px;border-bottom:1px solid var(--line)}
+.hero h1{font-size:clamp(25px,2.5vw,34px);font-weight:700}
+.hero h1 span{background:none;color:var(--teal)}
+.hero p{color:var(--dim);max-width:700px}
+.stats{gap:12px;margin-bottom:22px}
+.stat{background:#102b37;border-color:var(--line2);box-shadow:none;padding:17px 18px}
+.stat .k{color:var(--dim);letter-spacing:0;text-transform:none;font-size:13px}
+.stat .v{font-size:27px}.stat .s{color:var(--dim)}
+.panel{background:#0e2531;border-color:var(--line2);box-shadow:none}
+.ph{gap:10px}.ph>svg{width:19px;height:19px;color:var(--teal)}
+.ph h2{font-size:16px}.psub{color:var(--dim)}
+.card{background:#102c38;border-color:var(--line2);animation:none}
+.card:hover{border-color:rgba(99,229,218,.52);background:#143542;transform:none}
+.btn.primary{background:#68e2d9;color:#062b2e;box-shadow:none}
+.btn.primary:hover:not(:disabled){background:#9ef2ec;filter:none;box-shadow:none}
+.btn,.ib,.seg button{min-height:36px}
+:focus-visible{outline:3px solid #79ece2;outline-offset:2px}
+.switch input:focus-visible + .track{outline:3px solid #79ece2;outline-offset:3px}
+@media(max-width:1200px){.top-in{padding-inline:18px}.top-in #custLink span,.top-in #phoneLink span{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}.top-in #custLink,.top-in #phoneLink{width:36px;padding:0}}
+@media(max-width:1000px){.workspace{display:block}.side{position:relative;top:auto;height:auto;display:flex;flex-direction:row;overflow-x:auto;gap:4px;padding:10px 16px;border-inline-end:0;border-bottom:1px solid var(--line);scrollbar-width:thin}.side__intro,.side__footer{display:none}.side__link{flex:none;white-space:nowrap;padding-inline:12px}.workspace .wrap{padding:24px 20px 70px}}
+.side__footer { display:flex;align-items:center;gap:10px; }
+.side__footer>div{display:grid;gap:3px}.side__team-mark{width:34px;height:34px;display:grid;place-items:center;background:#e5f8f7;border-radius:8px;padding:5px;flex:none}.side__team-mark svg{width:100%;height:100%}
+.side__link--external{display:none}
+@media(max-width:1000px){.side__footer{display:none}}
+@media(max-width:700px){.top-in--secondary{flex-wrap:wrap;row-gap:8px}.top-in--secondary .nav{order:3;width:100%;max-width:100%;overflow-x:auto;justify-content:flex-start;flex:none;scrollbar-width:thin}.top-in--secondary .nav a{flex:none}.top-in--secondary .grow{flex:1}}
+@media(max-width:640px){.top-in #custLink,.top-in #phoneLink{display:none}.side__link--external{display:flex}.brand__product{display:none}.top-in{gap:7px;padding-inline:12px}.brand{gap:7px}.brand__mark{width:36px;height:36px}.brand b{font-size:12px}.brand small{display:block;font-size:10px}.seg button{padding-inline:7px}.top-in #addBtn{width:36px}.workspace .wrap{padding-inline:14px}.stats{gap:8px}.stat{padding:14px}.hero h1{font-size:25px}}
+
 `;
 
 export const ICON: Record<string, string> = {
-  plus: '<path d="M12 5v14M5 12h14"/>',
-  search: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
-  bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
-  copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
+  boxes: '<path d="M2.97 12.92A2 2 0 0 0 2 14.63v3.24a2 2 0 0 0 .97 1.71l3 1.8a2 2 0 0 0 2.06 0L12 19v-5.5l-5-3z" /> <path d="m7 16.5-4.74-2.85" /> <path d="m7 16.5 5-3" /> <path d="M7 16.5v5.17" /> <path d="M12 13.5V19l3.97 2.38a2 2 0 0 0 2.06 0l3-1.8a2 2 0 0 0 .97-1.71v-3.24a2 2 0 0 0-.97-1.71L17 10.5z" /> <path d="m17 16.5-5-3" /> <path d="m17 16.5 4.74-2.85" /> <path d="M17 16.5v5.17" /> <path d="M7.97 4.42A2 2 0 0 0 7 6.13v4.37l5 3 5-3V6.13a2 2 0 0 0-.97-1.71l-3-1.8a2 2 0 0 0-2.06 0z" /> <path d="M12 8 7.26 5.15" /> <path d="m12 8 4.74-2.85" /> <path d="M12 13.5V8" />',
+  home: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /> <path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />',
+  plus: '<path d="M5 12h14" /> <path d="M12 5v14" />',
+  search: '<path d="m21 21-4.34-4.34" /> <circle cx="11" cy="11" r="8" />',
+  bolt: '<path d="M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z" />',
+  copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2" /> <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />',
   trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',
-  refresh: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
-  x: '<path d="M18 6L6 18M6 6l12 12"/>',
+  refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /> <path d="M21 3v5h-5" /> <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /> <path d="M8 16H3v5" />',
+  x: '<path d="M18 6 6 18" /> <path d="m6 6 12 12" />',
   arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   cube: '<path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M12 22V12M21 7l-9 5-9-5"/>',
-  route: '<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h8a4 4 0 0 0 0-8H8a4 4 0 0 1 0-8h8"/>',
+  route: '<path d="M9 5h8.5a1 1 0 0 1 0 7h-11a1 1 0 0 0 0 7H15" /> <circle cx="18" cy="19" r="3" /> <circle cx="6" cy="5" r="3" />',
   check: '<path d="M20 6L9 17l-5-5"/>',
-  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-  key: '<circle cx="8" cy="15" r="4"/><path d="M10.8 12.2L20 3M16 7l3 3"/>',
+  clock: '<circle cx="12" cy="12" r="10" /> <path d="M12 6v6l4 2" />',
+  key: '<path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" /> <circle cx="16.5" cy="7.5" r=".5" fill="currentColor" />',
   link: '<path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>',
-  sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
-  pulse: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
-  shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
-  team: '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20a6 6 0 0 1 12 0M14.5 20a4.5 4.5 0 0 1 7-3.7"/>',
+  sliders: '<path d="M10 5H3" /> <path d="M12 19H3" /> <path d="M14 3v4" /> <path d="M16 17v4" /> <path d="M21 12h-9" /> <path d="M21 19h-5" /> <path d="M21 5h-7" /> <path d="M8 10v4" /> <path d="M8 12H3" />',
+  pulse: '<path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2" />',
+  shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" /> <path d="m9 12 2 2 4-4" />',
+  team: '<path d="M18 21a8 8 0 0 0-16 0" /> <circle cx="10" cy="8" r="5" /> <path d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3" />',
 };
-const icon = (n: string): string => `<svg class="i" viewBox="0 0 24 24">${ICON[n]}</svg>`;
+const icon = (n: string): string => `<svg class="i" aria-hidden="true" viewBox="0 0 24 24">${ICON[n]}</svg>`;
 
 export function renderDashboardPage(providers: PageProvider[], version: string): string {
   const providerOptions = providers.map((p) => `<option value="${p.id}">${p.label}</option>`).join('');
@@ -359,17 +412,31 @@ export function renderDashboardPage(providers: PageProvider[], version: string):
 
 <header class="top">
   <div class="top-in">
-    <div class="brand">${LOGO_SVG}<div><b>ARA Gateway</b><small>by ARA TM · v${version}</small></div></div>
+    <div class="brand"><span class="brand__mark">${LOGO_SVG}</span><div><b dir="ltr"><span class="brand__product">Antigravity </span>Gateway</b><small>by ARA TM · v${version}</small></div></div>
     <div class="grow"></div>
     <span class="pill hide-sm" id="health"><span class="dot"></span><span id="healthText">…</span></span>
     <a class="btn sm ghost" href="/dashboard/customize" id="custLink">${icon('link')}<span data-i18n="navCustom">MCP · Skills · Agents</span></a>
     <a class="btn sm ghost" href="/dashboard/phone" id="phoneLink">${icon('bolt')}<span data-i18n="navPhone">Phone · Memory · Tokens</span></a>
     <div class="seg" role="group" aria-label="Language"><button data-lang="en">EN</button><button data-lang="fa">فا</button></div>
-    <button id="addBtn" class="btn primary">${icon('plus')}<span data-i18n="addModel">Add model</span></button>
+    <button id="addBtn" class="btn primary" aria-label="Add model" data-i18n-aria="addModel">${icon('plus')}<span data-i18n="addModel">Add model</span></button>
   </div>
 </header>
 
-<main class="wrap">
+<div class="workspace">
+<nav class="side" aria-label="Gateway sections">
+  <div class="side__intro"><span data-i18n="sideWorkspace">WORKSPACE</span><b>ARA Gateway</b></div>
+  <a href="#overview" class="side__link">${icon('home')}<span data-i18n="sideOverview">Overview</span></a>
+  <a href="#modelPanel" class="side__link">${icon('boxes')}<span data-i18n="models">Models</span></a>
+  <a href="#activityPanel" class="side__link">${icon('pulse')}<span data-i18n="activity">Routing activity</span></a>
+  <a href="#routerPanel" class="side__link">${icon('route')}<span data-i18n="router">Router</span></a>
+  <a href="#guardsPanel" class="side__link">${icon('shield')}<span data-i18n="guards">Guards</span></a>
+  <a href="#teamPanel" class="side__link">${icon('team')}<span data-i18n="team">Team work</span></a>
+  <a href="#gatewayPanel" class="side__link">${icon('key')}<span data-i18n="unified">Unified API key</span></a>
+  <a href="/dashboard/customize" class="side__link side__link--external">${icon('link')}<span data-i18n="navCustom">MCP · Skills · Agents</span></a>
+  <a href="/dashboard/phone" class="side__link side__link--external">${icon('bolt')}<span data-i18n="navPhone">Phone · Memory · Tokens</span></a>
+  <div class="side__footer"><span class="side__team-mark">${TEAM_LOGO_SVG}</span><div><span>ARA TM</span><small data-i18n="sideLocal">Runs on your device</small></div></div>
+</nav>
+<main class="wrap" id="overview">
   <section class="hero">
     <div>
       <h1 data-i18n-html="heroTitle">Your models, <span>inside Antigravity</span></h1>
@@ -386,8 +453,8 @@ export function renderDashboardPage(providers: PageProvider[], version: string):
 
   <div class="grid">
     <div class="col">
-      <section class="panel">
-        <div class="ph"><h2 data-i18n="models">Models</h2><span class="tag" id="count"></span></div>
+      <section class="panel" id="modelPanel">
+        <div class="ph">${icon('boxes')}<h2 data-i18n="models">Models</h2><span class="tag" id="count"></span></div>
         <p class="psub" data-i18n="modelsSub">Everything here shows up in Antigravity's model picker. Disabled models stay saved but hidden.</p>
         <div class="toolbar">
           <div class="search">${icon('search')}<input id="search" data-i18n-ph="searchPh" placeholder="Search models, providers, URLs…" autocomplete="off"></div>
@@ -400,15 +467,15 @@ export function renderDashboardPage(providers: PageProvider[], version: string):
         <div id="list" class="models"><div class="empty"><span class="spin"></span></div></div>
       </section>
 
-      <section class="panel">
-        <div class="ph"><h2 data-i18n="activity">Routing activity</h2><span class="tag" data-i18n="live">live</span></div>
+      <section class="panel" id="activityPanel">
+        <div class="ph">${icon('pulse')}<h2 data-i18n="activity">Routing activity</h2><span class="tag" data-i18n="live">live</span></div>
         <p class="psub" data-i18n="activitySub">Who actually answered each request. Antigravity keeps showing the model you picked; switches happen here.</p>
         <div id="routingList" class="feed"><div class="empty">${icon('pulse')}<span data-i18n="noActivity">No requests yet</span><p data-i18n="noActivitySub">Send a message in Antigravity and it shows up here within a few seconds.</p></div></div>
       </section>
     </div>
 
     <div class="col">
-      <section class="panel">
+      <section class="panel" id="routerPanel">
         <div class="ph">${icon('sliders')}<h2 data-i18n="router">Router</h2></div>
         <div class="opt">
           <div class="ot"><b><span data-i18n="smartRouter">Smart router &amp; failover</span> <span class="state unknown" id="autoState">…</span></b>
@@ -536,6 +603,7 @@ export function renderDashboardPage(providers: PageProvider[], version: string):
     <span><kbd>N</kbd> <span data-i18n="kbdAdd">add model</span> · <kbd>/</kbd> <span data-i18n="kbdSearch">search</span></span>
   </footer>
 </main>
+</div>
 
 <div class="scrim" id="scrim"></div>
 <aside class="drawer" id="addPanel" aria-label="Add model" aria-hidden="true">
@@ -588,7 +656,7 @@ const CLIENT_JS = String.raw`
   // ── i18n ──
   var T = {
     en: {
-      navCustom: 'MCP · Skills · Agents', addModel: 'Add model', heroTitle: 'Your models, <span>inside Antigravity</span>',
+      sideWorkspace: 'WORKSPACE', sideOverview: 'Overview', sideLocal: 'Runs on your device', navCustom: 'MCP · Skills · Agents', addModel: 'Add model', heroTitle: 'Your models, <span>inside Antigravity</span>',
       heroSub: "Add a provider, test it, and pick it in Antigravity's model menu. Changes apply instantly — no restart.",
       stModels: 'Models', stRequests: 'Requests', stRecent: 'recent', stSuccess: 'Success rate', stLatency: 'Avg. latency',
       models: 'Models', modelsSub: "Everything here shows up in Antigravity's model picker. Disabled models stay saved but hidden.",
@@ -651,7 +719,7 @@ const CLIENT_JS = String.raw`
       sameOn: 'Sub-agents stay on the chat model', sameOff: 'Sub-agents may use other tiers'
     },
     fa: {
-      navCustom: 'MCP · مهارت · ایجنت', addModel: 'افزودن مدل', heroTitle: 'مدل‌های خودتان، <span>داخل Antigravity</span>',
+      sideWorkspace: 'محیط کار', sideOverview: 'نمای کلی', sideLocal: 'روی دستگاه شما اجرا می‌شود', navCustom: 'MCP · مهارت · ایجنت', addModel: 'افزودن مدل', heroTitle: 'مدل‌های خودتان، <span>داخل Antigravity</span>',
       heroSub: 'سرویس‌دهنده را اضافه کنید، تست کنید و از منوی مدل Antigravity انتخابش کنید. تغییرات فوراً اعمال می‌شوند و نیازی به ری‌استارت نیست.',
       stModels: 'مدل‌ها', stRequests: 'درخواست‌ها', stRecent: 'اخیر', stSuccess: 'نرخ موفقیت', stLatency: 'میانگین تأخیر',
       models: 'مدل‌ها', modelsSub: 'همهٔ مدل‌های این لیست در منوی مدل Antigravity دیده می‌شوند. مدل‌های غیرفعال ذخیره می‌مانند ولی نمایش داده نمی‌شوند.',
@@ -728,6 +796,7 @@ const CLIENT_JS = String.raw`
     [].forEach.call(document.querySelectorAll('[data-i18n-html]'), function (el) { el.innerHTML = t(el.getAttribute('data-i18n-html')); });
     [].forEach.call(document.querySelectorAll('[data-i18n-ph]'), function (el) { el.placeholder = t(el.getAttribute('data-i18n-ph')); });
     [].forEach.call(document.querySelectorAll('[data-i18n-title]'), function (el) { el.title = t(el.getAttribute('data-i18n-title')); });
+    [].forEach.call(document.querySelectorAll('[data-i18n-aria]'), function (el) { el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria'))); });
     [].forEach.call(document.querySelectorAll('[data-lang]'), function (b) { b.className = b.getAttribute('data-lang') === lang ? 'on' : ''; });
   }
   [].forEach.call(document.querySelectorAll('[data-lang]'), function (b) {
@@ -738,7 +807,7 @@ const CLIENT_JS = String.raw`
     });
   });
 
-  function ic(n) { return '<svg class="i" viewBox="0 0 24 24">' + B.icons[n] + '</svg>'; }
+  function ic(n) { return '<svg class="i" aria-hidden="true" viewBox="0 0 24 24">' + B.icons[n] + '</svg>'; }
   function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
   function attr(s) { return esc(s).replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
   function avatar(p, extra) {

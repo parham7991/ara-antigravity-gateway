@@ -1,4 +1,4 @@
-// gateway.aratm.tech: the brake tester (the gateway's real rules), the copy button, the language choice.
+// antigravity-gateway.aratm.tech: the brake tester (the gateway's real rules), the copy button, the language choice.
 // Layout, motion and the nav come from assets/kit (tasteskill).
 (function () {
   'use strict';

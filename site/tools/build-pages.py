@@ -32,7 +32,7 @@ def build(lang):
               "ARA Gateway: مدل‌های هوش مصنوعی خودتان داخل Google Antigravity")
     desc = T("A free gateway for Windows that adds Claude, DeepSeek, Kimi, Groq, Ollama and any OpenAI-compatible model to Antigravity's model picker, with a command brake and a daily budget.",
              "یک گیت‌وی رایگان برای ویندوز که Claude، DeepSeek، Kimi، Groq، Ollama و هر مدل سازگار با OpenAI را به فهرست مدل‌های Antigravity اضافه می‌کند؛ با ترمز دستور و سقف مصرف روزانه.")
-    url = "https://gateway.aratm.tech/" + ("fa/" if fa else "")
+    url = "https://antigravity-gateway.aratm.tech/" + ("fa/" if fa else "")
 
     guards = [
         ("brake", T("Command brake", "ترمز دستور"),
@@ -102,13 +102,13 @@ def build(lang):
 <title>{title}</title>
 <meta name="description" content="{desc}">
 <link rel="canonical" href="{url}">
-<link rel="alternate" hreflang="en" href="https://gateway.aratm.tech/">
-<link rel="alternate" hreflang="fa" href="https://gateway.aratm.tech/fa/">
+<link rel="alternate" hreflang="en" href="https://antigravity-gateway.aratm.tech/">
+<link rel="alternate" hreflang="fa" href="https://antigravity-gateway.aratm.tech/fa/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="{url}">
 <meta property="og:title" content="{T('ARA Gateway: your own models in Google Antigravity', 'ARA Gateway: مدل‌های خودتان در Google Antigravity')}">
 <meta property="og:description" content="{T('Claude, DeepSeek, Kimi, Groq or Ollama in Antigravity, with a brake for risky commands. Free for Windows.', 'Claude، DeepSeek، Kimi، Groq یا Ollama داخل Antigravity، با ترمز برای دستورهای خطرناک. رایگان برای ویندوز.')}">
-<meta property="og:image" content="https://gateway.aratm.tech/assets/og.png">
+<meta property="og:image" content="https://antigravity-gateway.aratm.tech/assets/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="{P}assets/logo.svg" type="image/svg+xml">
 <meta name="theme-color" content="#ffffff">
@@ -142,7 +142,7 @@ def build(lang):
 <link rel="modulepreload" href="{P}assets/kit/moments/lib.js">
 <link rel="modulepreload" href="{P}assets/kit/moments/letters-assemble/moment.js">
 <script type="application/ld+json">
-{{"@context":"https://schema.org","@type":"SoftwareApplication","name":"ARA Antigravity Gateway","operatingSystem":"Windows 10, Windows 11","applicationCategory":"DeveloperApplication","softwareVersion":"{VERSION}","offers":{{"@type":"Offer","price":"0","priceCurrency":"USD"}},"license":"https://www.apache.org/licenses/LICENSE-2.0","url":"https://gateway.aratm.tech/","downloadUrl":"{DL}"}}
+{{"@context":"https://schema.org","@type":"SoftwareApplication","name":"ARA Antigravity Gateway","operatingSystem":"Windows 10, Windows 11","applicationCategory":"DeveloperApplication","softwareVersion":"{VERSION}","offers":{{"@type":"Offer","price":"0","priceCurrency":"USD"}},"license":"https://www.apache.org/licenses/LICENSE-2.0","url":"https://antigravity-gateway.aratm.tech/","downloadUrl":"{DL}"}}
 </script>
 </head>
 <body>

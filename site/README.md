@@ -1,4 +1,4 @@
-# gateway.aratm.tech
+# antigravity-gateway.aratm.tech
 
 The project website. Static HTML, CSS and JavaScript with self-hosted fonts.
 

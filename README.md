@@ -20,6 +20,7 @@
 </p>
 
 <p align="center">
+  <a href="https://gateway.aratm.tech"><b>Website</b></a> ·
   <b>English</b> · <a href="README.fa.md">فارسی</a> ·
   <a href="#install">Install</a> ·
   <a href="#guards">Guards</a> ·

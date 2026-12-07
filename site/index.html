@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ARA Antigravity Gateway · Any model inside Google Antigravity, with a seatbelt</title>
+<meta name="description" content="Use OpenAI, Claude, DeepSeek, Kimi, GLM, OpenRouter, Groq, Ollama or any OpenAI-compatible model inside Google Antigravity. Command brake, language guard, slim prompt, prompt cache, task routes and a daily budget. Free, open source, runs on 127.0.0.1.">
+<meta name="theme-color" content="#04080a">
+<link rel="canonical" href="https://gateway.aratm.tech/">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="preload" href="assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://gateway.aratm.tech/">
+<meta property="og:title" content="ARA Antigravity Gateway">
+<meta property="og:description" content="Any model inside Google Antigravity, with a seatbelt. Command brake, language guard, slim prompt, task routes, daily budget. Free and open source.">
+<meta property="og:image" content="https://gateway.aratm.tech/assets/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="assets/site.css">
+<script>
+  // pick the language before first paint: ?lang= → saved choice → browser language
+  (function () {
+    var q = new URLSearchParams(location.search).get('lang');
+    var l = q || localStorage.getItem('ara-lang') || ((navigator.language || '').toLowerCase().indexOf('fa') === 0 ? 'fa' : 'en');
+    if (l !== 'fa') l = 'en';
+    document.documentElement.lang = l;
+    document.documentElement.dir = l === 'fa' ? 'rtl' : 'ltr';
+  })();
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"ARA Antigravity Gateway","operatingSystem":"Windows 10, Windows 11","applicationCategory":"DeveloperApplication","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"license":"https://www.apache.org/licenses/LICENSE-2.0","url":"https://gateway.aratm.tech/","downloadUrl":"https://github.com/parham7991/ara-antigravity-gateway/releases/latest"}
+</script>
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+<div class="glow a"></div><div class="glow b"></div>
+
+<header class="nav" id="top">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="ARA Gateway">
+      <img src="assets/logo.svg" alt="" width="34" height="34">
+      <span>ARA Gateway</span>
+      <small class="ver-tag">v3.7</small>
+    </a>
+    <nav>
+      <a href="#guards"><span class="en">Guards</span><span class="fa">محافظ‌ها</span></a>
+      <a href="#playground"><span class="en">Try the brake</span><span class="fa">ترمز را امتحان کن</span></a>
+      <a href="#steering"><span class="en">Steering</span><span class="fa">انتخاب مدل</span></a>
+      <a href="#install"><span class="en">Install</span><span class="fa">نصب</span></a>
+      <a href="#faq"><span class="en">FAQ</span><span class="fa">پرسش‌ها</span></a>
+    </nav>
+    <div class="nav-actions">
+      <button class="lang-btn" id="langBtn" type="button" aria-label="Switch language">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg>
+        <span class="en">فارسی</span><span class="fa">English</span>
+      </button>
+      <a class="gh-btn" href="https://github.com/parham7991/ara-antigravity-gateway" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.7 5.38-5.26 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg>
+        <span class="lbl">GitHub</span><span class="stars" id="stars"></span>
+      </a>
+    </div>
+  </div>
+</header>
+
+<main>
+<!-- ═══════════════════════════ HERO ═══════════════════════════ -->
+<section class="hero">
+  <div class="grid-bg"></div>
+  <div class="wrap">
+    <div>
+      <a class="pill" href="#guards"><b>3.7</b>
+        <span class="en">New: six guards for non-Google models →</span>
+        <span class="fa">تازه: شش محافظ برای مدل‌های غیرگوگلی ←</span>
+      </a>
+      <h1>
+        <span class="en">Any model inside Antigravity.<br><span class="grad">With a seatbelt.</span></span>
+        <span class="fa">هر مدلی، داخل Antigravity.<br><span class="grad">با کمربند ایمنی.</span></span>
+      </h1>
+      <p class="lead en">
+        Claude, GPT, DeepSeek, Kimi, GLM, Groq, Ollama or anything OpenAI-compatible, right in Antigravity's own model picker.
+        <strong>ARA stops risky commands, catches wrong-language answers, halves the prompt and keeps your budget</strong>, all on <code>127.0.0.1</code>.
+      </p>
+      <p class="lead fa">
+        Claude، GPT، DeepSeek، Kimi، GLM، Groq، Ollama یا هر مدل سازگار با OpenAI، درست در فهرست مدل‌های خود Antigravity.
+        <strong>ARA جلوی دستورهای خطرناک را می‌گیرد، جواب‌هایی را که به زبان اشتباه نوشته شده‌اند دور می‌اندازد، پرامپت را نصف می‌کند و حواسش به بودجه‌تان هست.</strong> همه‌چیز روی کامپیوتر خودتان، روی <code>127.0.0.1</code>.
+      </p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/parham7991/ara-antigravity-gateway/releases/latest" rel="noopener">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 21h16"/></svg>
+          <span class="en">Download for Windows</span><span class="fa">دانلود برای ویندوز</span>
+          <span class="ver" id="verBadge">v3.7.0</span>
+        </a>
+        <a class="btn ghost" href="#playground">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m5 12 5 5L20 7"/></svg>
+          <span class="en">Try the command brake</span><span class="fa">ترمز دستور را امتحان کنید</span>
+        </a>
+      </div>
+      <div class="meta">
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8"/></svg><span class="en">Windows 10 / 11</span><span class="fa">ویندوز ۱۰ و ۱۱</span></span>
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 3 7v6c0 5 4 8 9 9 5-1 9-4 9-9V7z"/></svg><span class="en">Gemini traffic untouched</span><span class="fa">ترافیک Gemini دست‌نخورده</span></span>
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-4.5-7-11a7 7 0 0 1 14 0c0 6.5-7 11-7 11Z"/></svg><span class="en">Free · Apache-2.0</span><span class="fa">رایگان و متن‌باز</span></span>
+      </div>
+    </div>
+
+    <div class="hero-visual">
+      <div class="float-chip c1"><span class="dot" style="background:var(--rose)"></span><span class="en">Brake: asked before <code>git push --force</code></span><span class="fa">ترمز: قبل از <code>git push --force</code> پرسید</span></div>
+      <div class="float-chip c2"><span class="dot" style="background:var(--amber)"></span><span class="en">Arabic answer dropped, asked again</span><span class="fa">جواب عربی دور ریخته شد</span></div>
+      <div class="console" role="img" aria-label="Live gateway log">
+        <div class="console-bar"><i></i><i></i><i></i><span class="title">ara-gateway · 127.0.0.1:50999</span><span class="live">live</span></div>
+        <div class="console-body" id="console"></div>
+        <div class="console-foot">
+          <div><b id="cReq">0</b>requests</div>
+          <div><b id="cSaved">0</b>tokens saved</div>
+          <div><b id="cStop">0</b>risky stops</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="providers">
+  <p><span class="en">Bring the models you already pay for, or free ones</span><span class="fa">همان مدل‌هایی که برایشان پول می‌دهید، یا مدل‌های رایگان</span></p>
+  <div class="marquee"><div class="track" id="track">
+    <span>OpenAI</span><span>Anthropic</span><span>DeepSeek</span><span>Kimi</span><span>Z.ai GLM</span><span>OpenRouter</span><span>Groq</span><span>Google AI Studio</span><span>NVIDIA NIM</span><span>Cerebras</span><span>Mistral</span><span>xAI</span><span>Together</span><span>Fireworks</span><span>Ollama</span><span>LM Studio</span><span>llama.cpp</span><span>vLLM</span><span>LiteLLM</span>
+  </div></div>
+</div>
+
+<!-- ═══════════════════════════ WHY ═══════════════════════════ -->
+<section class="why">
+  <div class="wrap">
+    <div class="reveal">
+      <div class="eyebrow"><span class="en">Why ARA</span><span class="fa">چرا ARA</span></div>
+      <h2><span class="en">Getting an answer is easy.<br>Surviving a real agent session is not.</span><span class="fa">جواب گرفتن از مدل آسان است.<br>سالم رساندن یک کار واقعی به آخر، نه.</span></h2>
+      <p class="sub en">Antigravity only talks to Google's models. ARA puts a small gateway on your PC, and your own models show up next to Gemini. Then it fixes everything that breaks once they start working for real.</p>
+      <p class="sub fa">Antigravity فقط با مدل‌های گوگل کار می‌کند. ARA یک درگاه کوچک روی کامپیوتر شما راه می‌اندازد تا مدل‌های خودتان کنار Gemini ظاهر شوند. بعد هر چیزی را که در کار واقعی خراب می‌شود، درست می‌کند.</p>
+      <ul class="why-list">
+        <li><span class="x">✕</span><span class="en"><b>A "cleanup" that ran <code>kubectl delete</code></b> on a live cluster, twelve times.</span><span class="fa"><b>یک «مرتب‌سازی» که ۱۲ بار <code>kubectl delete</code></b> را روی یک کلاستر واقعی اجرا کرد.</span></li>
+        <li><span class="x">✕</span><span class="en"><b>A free model that answered a Persian question in Arabic</b>, mid-task.</span><span class="fa"><b>مدل رایگانی که وسط کار به سؤال فارسی، عربی جواب داد.</b></span></li>
+        <li><span class="x">✕</span><span class="en"><b>65,000 characters of instructions</b> resent on every single turn.</span><span class="fa"><b>۶۵ هزار کاراکتر دستورالعمل</b> که هر بار از اول فرستاده می‌شد.</span></li>
+        <li><span class="x">✕</span><span class="en"><b>Linux commands in PowerShell</b>, tool calls with the wrong arguments, loops on "status".</span><span class="fa"><b>دستورهای لینوکسی در PowerShell</b>، ابزارهایی که با ورودی غلط صدا زده می‌شدند و چرخیدن دور «status».</span></li>
+      </ul>
+      <p class="sub" style="margin-top:22px;font-size:16px"><span class="en">ARA was built from those failures, one real chat log at a time.</span><span class="fa">ARA از دل همین خرابی‌ها ساخته شد، با خواندن تک‌تک لاگ‌های واقعی.</span></p>
+    </div>
+    <div class="reveal d2">
+      <div class="picker" aria-hidden="true">
+        <div class="ph">Model</div>
+        <div class="opt"><span class="ic" style="background:#1a73e8;color:#fff">G</span>Gemini 3 Pro<small>Google</small></div>
+        <div class="opt"><span class="ic" style="background:#1a73e8;color:#fff">G</span>Gemini 3 Flash<small>Google</small></div>
+        <hr>
+        <div class="opt ara sel" style="animation-delay:.1s"><span class="ic" style="background:linear-gradient(135deg,#5eead4,#0e7490);color:#022c27">✦</span>Auto (Smart Router)<small>ARA</small></div>
+        <div class="opt ara" style="animation-delay:.2s"><span class="ic" style="background:#d97757;color:#fff">A</span>Claude Sonnet 4.5<small>ARA</small></div>
+        <div class="opt ara" style="animation-delay:.3s"><span class="ic" style="background:#4d6bfe;color:#fff">D</span>DeepSeek V3.2<small>ARA</small></div>
+        <div class="opt ara" style="animation-delay:.4s"><span class="ic" style="background:#111;color:#fff;border:1px solid #333">K</span>Kimi K2 (free)<small>ARA</small></div>
+        <div class="opt ara" style="animation-delay:.5s"><span class="ic" style="background:#f55036;color:#fff">g</span>gpt-oss-120b (free)<small>ARA</small></div>
+        <div class="opt ara" style="animation-delay:.6s"><span class="ic" style="background:#fff;color:#000">O</span>Qwen3 Coder · Ollama<small>ARA</small></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════ PROBLEM → FIX ═══════════════════════════ -->
+<section style="padding-top:20px">
+  <div class="wrap">
+    <div class="head center reveal">
+      <div class="eyebrow"><span class="en">At a glance</span><span class="fa">در یک نگاه</span></div>
+      <h2><span class="en">What breaks, and what ARA does about it</span><span class="fa">چه چیزی خراب می‌شود و ARA چه می‌کند</span></h2>
+    </div>
+    <div class="pt" id="pt"></div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════ GUARDS ═══════════════════════════ -->
+<section id="guards">
+  <div class="wrap">
+    <div class="head reveal">
+      <div class="eyebrow"><span class="en">New in 3.7 · Guards</span><span class="fa">تازهٔ نسخهٔ ۳.۷ · محافظ‌ها</span></div>
+      <h2><span class="en">Six switches between a weak model<br>and a bad day.</span><span class="fa">شش کلید بین یک مدل ضعیف<br>و یک روز خراب.</span></h2>
+      <p class="sub en">All on by default, each can be turned off on its own, and all apply only to the models you added. Google's own models go to Google untouched.</p>
+      <p class="sub fa">همه به‌طور پیش‌فرض روشن‌اند و هر کدام را می‌شود جدا خاموش کرد. فقط روی مدل‌هایی که خودتان اضافه کرده‌اید کار می‌کنند؛ درخواست‌های مدل‌های گوگل بدون هیچ تغییری به گوگل می‌روند.</p>
+    </div>
+    <div class="guards-grid">
+      <article class="card spot g-brake reveal">
+        <div class="g-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg></div>
+        <h3><span class="en">Command brake</span><span class="fa">ترمز دستور</span></h3>
+        <p class="en">Force pushes, <code>rm -rf</code>, <code>kubectl delete</code>, <code>curl | sh</code>, <code>DROP TABLE</code>… Antigravity's own Accept box appears first, even in auto-run. Add your own rules per project.</p>
+        <p class="fa">force push، <code>rm -rf</code>، <code>kubectl delete</code>، <code>curl | sh</code>، <code>DROP TABLE</code> و… اول پنجرهٔ تأیید خود Antigravity باز می‌شود، حتی وقتی اجرای خودکار روشن است. هر پروژه هم می‌تواند قانون‌های خودش را داشته باشد.</p>
+        <span class="stat">25 built-in rules · ask / deny</span>
+      </article>
+      <article class="card spot g-lang reveal d1">
+        <div class="g-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 5h9M8.5 3v2M6 5c0 4 3 7 6 8M11 5c0 4-3 8-7 9M13 21l4-10 4 10M14.5 17h5"/></svg></div>
+        <h3><span class="en">Language guard</span><span class="fa">محافظ زبان</span></h3>
+        <p class="en">Writes Persian, gets Arabic? ARA reads the language from your own words, drops a wrong-script answer before you see it, and asks again or hands the turn to the next model.</p>
+        <p class="fa">فارسی می‌نویسید و جواب عربی می‌گیرید؟ ARA زبان را از حرف خود شما تشخیص می‌دهد، جوابی را که به خط اشتباه است قبل از اینکه ببینید دور می‌اندازد و دوباره می‌پرسد یا نوبت را به مدل بعدی می‌دهد.</p>
+        <span class="stat">262 real answers → 2 flagged, both Arabic</span>
+      </article>
+      <article class="card spot reveal d2">
+        <div class="g-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h10M4 18h6"/></svg></div>
+        <h3><span class="en">Slim prompt</span><span class="fa">پرامپت سبک</span></h3>
+        <p class="en">Antigravity sends ~65K characters of instructions every turn, mostly skill descriptions written as essays. ARA keeps every name and path and cuts the rest. Your rules and tools are never touched.</p>
+        <p class="fa">Antigravity هر بار حدود ۶۵ هزار کاراکتر دستورالعمل می‌فرستد که بیشترش توضیح‌های طولانی مهارت‌هاست. ARA همهٔ اسم‌ها و مسیرها را نگه می‌دارد و بقیه را کوتاه می‌کند. به قانون‌ها و ابزارهای شما دست نمی‌زند.</p>
+        <span class="stat">65,567 → 34,339 chars · −48%</span>
+      </article>
+      <article class="card spot reveal">
+        <div class="g-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></div>
+        <h3><span class="en">Prompt cache</span><span class="fa">کش پرامپت</span></h3>
+        <p class="en">The fixed part of every request is marked for the provider's cache: Anthropic breakpoints, OpenAI-style cache keys, a stable prefix for DeepSeek. Cached input is billed up to 90% less and starts faster.</p>
+        <p class="fa">بخش ثابت هر درخواست برای کش سرویس‌دهنده علامت می‌خورد: breakpoint برای Anthropic، کلید کش برای سرویس‌های شبیه OpenAI و پیشوند ثابت برای DeepSeek. ورودیِ کش‌شده تا ۹۰٪ ارزان‌تر حساب می‌شود و جواب زودتر شروع می‌شود.</p>
+        <span class="stat">cached tokens shown per request</span>
+      </article>
+      <article class="card spot g-route reveal d1">
+        <div class="g-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="19" r="2.5"/><path d="M6 8.5v1.5a4 4 0 0 0 4 4h4a4 4 0 0 0 4-4V8.5M12 14v2.5"/></svg></div>
+        <h3><span class="en">Task routes</span><span class="fa">مسیر کارها</span></h3>
+        <p class="en">Like Claude Code Router, inside Antigravity. A model for hard thinking, one for long chats, one for sub-agents, a cheap one for titles and commit messages, one for images.</p>
+        <p class="fa">مثل Claude Code Router، ولی داخل Antigravity. یک مدل برای فکرهای سنگین، یکی برای چت‌های طولانی، یکی برای زیرعامل‌ها، یک مدل ارزان برای عنوان و پیام commit و یکی برای تصویر.</p>
+        <span class="stat">your pick stays as first fallback</span>
+      </article>
+      <article class="card spot g-budget reveal d2">
+        <div class="g-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
+        <h3><span class="en">Daily budget</span><span class="fa">سقف روزانه</span></h3>
+        <p class="en">A token limit per day, in total and per model. One Telegram message at 80%, then work moves to a free model, or stops with a clear 429 if you prefer. Free models are never blocked.</p>
+        <p class="fa">سقف توکن روزانه، برای کل مصرف و برای هر مدل. در ۸۰٪ فقط یک پیام تلگرامی می‌آید و بعد از سقف، کار به یک مدل رایگان می‌رود یا اگر بخواهید با خطای واضح 429 می‌ایستد. مدل‌های رایگان هیچ‌وقت بسته نمی‌شوند.</p>
+        <span class="stat">alert 80% → free model</span>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════ PLAYGROUND ═══════════════════════════ -->
+<section id="playground" style="padding-top:30px">
+  <div class="wrap">
+    <div class="head reveal">
+      <div class="eyebrow"><span class="en">Try it</span><span class="fa">امتحان کنید</span></div>
+      <h2><span class="en">Would the brake stop it?</span><span class="fa">ترمز جلویش را می‌گیرد؟</span></h2>
+      <p class="sub en">This box runs the gateway's real built-in rules, copied from the source at build time. Type a command an agent might run.</p>
+      <p class="sub fa">این جعبه همان قانون‌های واقعی گیت‌وی را اجرا می‌کند که موقع ساخت سایت مستقیم از کد برداشته شده‌اند. دستوری را بنویسید که ممکن است یک عامل اجرا کند.</p>
+    </div>
+    <div class="play reveal">
+      <div class="play-l">
+        <div class="tabs" role="tablist">
+          <button class="on" data-kind="cmd" type="button">run_command</button>
+          <button data-kind="path" type="button">edit_file</button>
+        </div>
+        <label class="cmd"><span id="prompt">PS&gt;</span><input id="cmdIn" autocomplete="off" spellcheck="false" value="git push --force origin main" aria-label="Command"></label>
+        <div class="chips" id="chips"></div>
+        <p class="play-note"><span class="en">Your own rules (<code>deny: docker =&gt; not on this laptop</code>) go in the dashboard or in <code>.agents/ara-guard.txt</code>.</span><span class="fa">قانون‌های خودتان (مثل <code>deny: docker =&gt; not on this laptop</code>) را در داشبورد یا فایل <code>.agents/ara-guard.txt</code> بنویسید.</span></p>
+      </div>
+      <div class="play-r">
+        <div class="verdict idle" id="verdict" aria-live="polite">
+          <div class="v-h"><span class="v-ic" id="vIc"></span><span id="vTitle"></span></div>
+          <p id="vWhy"></p>
+          <span class="rule" id="vRule"></span>
+          <div class="accept"><span class="y"><span class="en">Accept</span><span class="fa">تأیید</span></span><span><span class="en">Reject</span><span class="fa">رد</span></span></div>
+        </div>
+        <div class="guardfile">
+          <div class="gf-h">.agents/ara-guard.txt</div>
+<pre><span class="c"># ask = Antigravity asks first · deny = blocked</span>
+<span class="k">ask</span> git push origin production
+<span class="k">deny:</span> npm install <span class="c">=&gt; no installs on this PC</span>
+<span class="k">deny path:</span> billing/ <span class="c">=&gt; off limits</span>
+<span class="k">deny:</span> /terraform\s+apply/i</pre>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════ NUMBERS ═══════════════════════════ -->
+<section style="padding-top:40px">
+  <div class="wrap">
+    <div class="head center reveal">
+      <div class="eyebrow"><span class="en">Measured, not promised</span><span class="fa">اندازه‌گیری شده، نه وعده</span></div>
+      <h2><span class="en">Tested on real agent sessions</span><span class="fa">آزموده روی کارهای واقعی</span></h2>
+      <p class="sub en">Every number below comes from replaying real Antigravity chat logs through the gateway.</p>
+      <p class="sub fa">همهٔ عددهای زیر از اجرای دوبارهٔ لاگ‌های واقعی چت‌های Antigravity از داخل گیت‌وی به دست آمده‌اند.</p>
+    </div>
+    <div class="numbers reveal">
+      <div><span class="n grad" data-count="48" data-pre="−" data-suf="%">0</span><div class="l"><span class="en">smaller system prompt</span><span class="fa">پرامپت سیستم کوچک‌تر</span></div><div class="s"><span class="en">Antigravity 2.38, every turn</span><span class="fa">روی Antigravity 2.38، در هر نوبت</span></div></div>
+      <div><span class="n grad" data-count="1476">0</span><div class="l"><span class="en">real commands replayed</span><span class="fa">دستور واقعی آزموده شد</span></div><div class="s"><span class="en">Runner installs, <code>kubectl delete</code>, <code>curl | sudo bash</code> stopped; logs and <code>grep</code> passed</span><span class="fa">نصب runner، <code>kubectl delete</code> و <code>curl | sudo bash</code> متوقف شدند و لاگ و <code>grep</code> رد شدند</span></div></div>
+      <div><span class="n grad" data-count="23" data-suf="/23">0</span><div class="l"><span class="en">Antigravity tools fitted</span><span class="fa">ابزار Antigravity جفت‌وجور شد</span></div><div class="s"><span class="en">Names, types and defaults repaired, no more "invalid arguments"</span><span class="fa">اسم، نوع و مقدار پیش‌فرض اصلاح می‌شود؛ دیگر خبری از «invalid arguments» نیست</span></div></div>
+      <div><span class="n grad" data-count="814">0</span><div class="l"><span class="en">automated tests</span><span class="fa">تست خودکار</span></div><div class="s"><span class="en">On Windows and Linux, Node 20 and 22, every commit</span><span class="fa">روی ویندوز و لینوکس، Node 20 و 22، در هر commit</span></div></div>
+    </div>
+    <div class="card reveal" style="margin-top:16px">
+      <h3><span class="en">The same request, slimmed</span><span class="fa">همان درخواست، سبک‌شده</span></h3>
+      <div class="bars" id="bars">
+        <div class="bar before"><i data-w="100"></i><span><b>Antigravity</b><b>65,567 chars</b></span></div>
+        <div class="bar after"><i data-w="52.4"></i><span><b>ARA</b><b>34,339</b></span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════ STEERING ═══════════════════════════ -->
+<section class="steer" id="steering">
+  <div class="wrap">
+    <div class="reveal">
+      <div class="chat">
+        <div class="msg me"><span class="en">Refactor the checkout service and add tests <code>@ara:kimi-k2</code></span><span class="fa">سرویس checkout رو بازنویسی کن و تست بنویس <code>@ara:kimi-k2</code></span></div>
+        <div class="route-note">[Route] @ara pin → Kimi K2 (free)</div>
+        <div class="msg bot"><span class="en">On it. Reading <code>src/checkout/</code> first…</span><span class="fa">باشه. اول <code>src/checkout/</code> رو می‌خونم…</span></div>
+        <div class="msg me"><span class="en">Now ultrathink: why does the cart total drift by one cent?</span><span class="fa">حالا عمیق فکر کن: چرا جمع سبد یک سنت جابه‌جا می‌شه؟</span></div>
+        <div class="route-note">[Route] think → DeepSeek V3.2</div>
+      </div>
+    </div>
+    <div class="reveal d1">
+      <div class="eyebrow"><span class="en">Steering</span><span class="fa">هدایت مدل‌ها</span></div>
+      <h2><span class="en">Pick the model from the chat itself</span><span class="fa">مدل را از داخل خود چت انتخاب کنید</span></h2>
+      <p class="sub en">No settings page in the middle of your flow. Pin a model for one message, give a custom agent its own model, or let Auto decide per request.</p>
+      <p class="sub fa">لازم نیست وسط کار سراغ تنظیمات بروید. برای یک پیام مدل را مشخص کنید، به هر عامل سفارشی مدل خودش را بدهید، یا بگذارید Auto برای هر درخواست تصمیم بگیرد.</p>
+      <div class="steer-table">
+        <div><code>@ara:kimi-k2</code><span class="en">This turn goes to that model</span><span class="fa">همین پیام به آن مدل می‌رود</span></div>
+        <div><code>&lt;ARA-MODEL&gt;deepseek-chat&lt;/ARA-MODEL&gt;</code><span class="en">In an agent's prompt: that agent always uses it</span><span class="fa">در پرامپت یک عامل: آن عامل همیشه با این مدل کار می‌کند</span></div>
+        <div><p class="codes"><code>ultrathink</code> <code>think hard</code> <code dir="rtl" class="fa-code">عمیق فکر کن</code></p><span class="en">Goes to your hard-thinking model</span><span class="fa">به مدل «فکر سنگین» شما می‌رود</span></div>
+        <div><code>Auto (Smart Router)</code><span class="en">Picks by images, code, stack traces, length</span><span class="fa">بر اساس تصویر، کد، خطا و طول درخواست انتخاب می‌کند</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════ FLOW ═══════════════════════════ -->
+<section style="padding-top:30px">
+  <div class="wrap">
+    <div class="head center reveal">
+      <div class="eyebrow"><span class="en">How it works</span><span class="fa">چطور کار می‌کند</span></div>
+      <h2><span class="en">One small gateway, on your own machine</span><span class="fa">یک درگاه کوچک، روی کامپیوتر خودتان</span></h2>
+    </div>
+    <div class="flow reveal" dir="ltr">
+      <div class="node"><b>Antigravity</b><small>desktop app</small></div>
+      <div class="flow-mid">
+        <div class="wire"></div>
+        <div class="node gw">
+          <b>ARA Gateway</b><small>127.0.0.1:50999 · localhost only</small>
+          <div class="gw-steps">
+            <span>Routes &amp; budget</span><span>Slim prompt</span><span>Cache hints</span>
+            <span>Language check</span><span>Command brake</span><span>Tool repair</span>
+          </div>
+        </div>
+        <div class="wire"></div>
+      </div>
+      <div class="outs">
+        <div class="node"><b>Your providers</b><small>failover on 429 / 5xx / timeout</small></div>
+        <div class="node google"><b>Google</b><small>Gemini · untouched</small></div>
+      </div>
+    </div>
+    <p class="flow-cap"><span class="en">Keys are encrypted at rest (AES-256-GCM). The gateway listens on localhost only and rejects foreign Host and Origin headers.</span><span class="fa">کلیدها رمزگذاری‌شده ذخیره می‌شوند (AES-256-GCM). گیت‌وی فقط روی localhost گوش می‌دهد و درخواست‌هایی را که Host یا Origin غریبه دارند رد می‌کند.</span></p>
+  </div>
+</section>
+
+<!-- ═══════════════════════════ SCREENSHOT ═══════════════════════════ -->
+<section style="padding-top:20px">
+  <div class="wrap">
+    <div class="head center reveal">
+      <div class="eyebrow"><span class="en">Dashboard</span><span class="fa">داشبورد</span></div>
+      <h2><span class="en">See which model really answered</span><span class="fa">ببینید کدام مدل واقعاً جواب داد</span></h2>
+      <p class="sub en">Live routing feed, per-model health, token usage per chat and day, and every guard on one switch. English and Persian.</p>
+      <p class="sub fa">مسیر زندهٔ درخواست‌ها، سلامت هر مدل، مصرف توکن هر چت و هر روز و همهٔ محافظ‌ها با یک کلید. به فارسی و انگلیسی.</p>
+    </div>
+    <div class="shot reveal">
+      <div class="shot-bar"><i></i><i></i><i></i><span class="url">127.0.0.1:50999/dashboard</span></div>
+      <div class="shot-img">
+        <img class="en" src="assets/dashboard.webp" alt="ARA dashboard: routing feed and guards" width="1440" height="1560" loading="lazy">
+        <img class="fa" src="assets/dashboard-fa.webp" alt="داشبورد ARA" width="1440" height="1560" loading="lazy">
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════ PHONE ═══════════════════════════ -->
+<section class="phone-sec">
+  <div class="wrap">
+    <div class="reveal">
+      <div class="eyebrow"><span class="en">Away from the PC</span><span class="fa">دور از کامپیوتر</span></div>
+      <h2><span class="en">Your agent, on your phone</span><span class="fa">عامل شما، روی گوشی‌تان</span></h2>
+      <p class="sub en">Connect a Telegram bot in one minute. Built on Antigravity's official hooks, owner-only, and it works through a proxy where Telegram is blocked.</p>
+      <p class="sub fa">در یک دقیقه یک ربات تلگرام وصل کنید. روی hookهای رسمی Antigravity ساخته شده، فقط به صاحبش جواب می‌دهد و جایی که تلگرام فیلتر است از پشت پروکسی هم کار می‌کند.</p>
+      <div class="feat-list">
+        <div><span class="ck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5L20 7"/></svg></span><p style="margin:0"><b class="en">A message when a chat finishes</b><b class="fa">پیام وقتی چت تمام می‌شود</b><span class="en">With its last answer, or the error that stopped it.</span><span class="fa">همراه با آخرین جواب، یا خطایی که کار را متوقف کرد.</span></p></div>
+        <div><span class="ck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5L20 7"/></svg></span><p style="margin:0"><b class="en">Away mode: reply = next task</b><b class="fa">حالت «نیستم»: جواب شما = کار بعدی</b><span class="en">Keep a long job going from the bus.</span><span class="fa">یک کار طولانی را از توی اتوبوس ادامه بدهید.</span></p></div>
+        <div><span class="ck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5L20 7"/></svg></span><p style="margin:0"><b class="en">Allow / Deny commands remotely</b><b class="fa">اجازه دادن یا رد کردن دستورها از راه دور</b><span class="en">No answer in time means the command does not run.</span><span class="fa">اگر به‌موقع جواب ندهید، دستور اجرا نمی‌شود.</span></p></div>
+        <div><span class="ck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5L20 7"/></svg></span><p style="margin:0"><b class="en">Budget alerts</b><b class="fa">هشدار بودجه</b><span class="en">One message at 80% of your daily limit. Just one.</span><span class="fa">در ۸۰٪ سقف روزانه یک پیام می‌آید. فقط یکی.</span></p></div>
+      </div>
+    </div>
+    <div class="reveal d2">
+      <div class="phone" aria-hidden="true"><div class="phone-in">
+        <div class="tg-head"><span class="av"></span><div><b>ARA TM</b><small>bot</small></div></div>
+        <div class="tg-body">
+          <div class="tg"><span class="en">✅ Chat finished: <b>Fix the checkout bug</b><br>All 42 tests pass. Changed 3 files.</span><span class="fa">✅ چت تمام شد: <b>درست کردن باگ checkout</b><br>هر ۴۲ تست پاس شدند. ۳ فایل تغییر کرد.</span><small>21:14</small></div>
+          <div class="tg me"><span class="en">Great. Now update the docs and open a PR</span><span class="fa">عالی. حالا مستندات رو به‌روز کن و PR بزن</span><small style="color:#c7f4ec">21:15</small></div>
+          <div class="tg"><span class="en">⚠️ The agent wants to run:</span><span class="fa">⚠️ عامل می‌خواهد اجرا کند:</span><br><code style="white-space:normal">git push origin docs</code><div class="btns"><span>Allow</span><span>Deny</span></div><small>21:22</small></div>
+          <div class="tg"><span class="en">💰 80% of today's budget used. Moving to free models at 100%.</span><span class="fa">💰 ۸۰٪ بودجهٔ امروز مصرف شد. از ۱۰۰٪ به بعد مدل‌های رایگان کار را ادامه می‌دهند.</span><small>23:40</small></div>
+        </div>
+      </div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════ EVERYTHING ELSE ═══════════════════════════ -->
+<section style="padding-top:30px">
+  <div class="wrap">
+    <div class="head center reveal">
+      <div class="eyebrow"><span class="en">And the rest</span><span class="fa">و بقیه</span></div>
+      <h2><span class="en">Everything else ARA quietly fixes</span><span class="fa">کارهایی که ARA بی‌سروصدا درست می‌کند</span></h2>
+    </div>
+    <div class="more" id="more"></div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════ INSTALL ═══════════════════════════ -->
+<section id="install">
+  <div class="wrap">
+    <div class="head center reveal">
+      <div class="eyebrow"><span class="en">Install</span><span class="fa">نصب</span></div>
+      <h2><span class="en">Running in two minutes</span><span class="fa">در دو دقیقه آماده</span></h2>
+      <p class="sub en">No npm, no terminal. The release zip already contains everything.</p>
+      <p class="sub fa">بدون npm و بدون ترمینال. فایل zip همه‌چیز را از قبل دارد.</p>
+    </div>
+    <div class="steps">
+      <div class="card step reveal"><h3><span class="en">Download</span><span class="fa">دانلود</span></h3><p class="en">Get <code>ara-antigravity-gateway-3.7.0-win.zip</code> from the <a href="https://github.com/parham7991/ara-antigravity-gateway/releases/latest">latest release</a> and extract it anywhere.</p><p class="fa">فایل <code>ara-antigravity-gateway-3.7.0-win.zip</code> را از <a href="https://github.com/parham7991/ara-antigravity-gateway/releases/latest">آخرین نسخه</a> بگیرید و هر جا خواستید از حالت فشرده دربیاورید.</p></div>
+      <div class="card step reveal d1"><h3><span class="en">Run install.bat</span><span class="fa">اجرای install.bat</span></h3><p class="en">It backs up the original files, patches Antigravity, verifies the result and starts it again.</p><p class="fa">از فایل‌های اصلی پشتیبان می‌گیرد، Antigravity را وصله می‌کند، نتیجه را بررسی می‌کند و دوباره بازش می‌کند.</p></div>
+      <div class="card step reveal d2"><h3><span class="en">Add a model</span><span class="fa">مدل اضافه کنید</span></h3><p class="en">Open <code>127.0.0.1:50999/dashboard</code>, pick a provider, paste a key, then choose the model in Antigravity's picker.</p><p class="fa"><code>127.0.0.1:50999/dashboard</code> را باز کنید، سرویس‌دهنده را انتخاب کنید، کلید را بچسبانید و بعد مدل را در فهرست مدل‌های Antigravity انتخاب کنید.</p></div>
+    </div>
+    <div class="term reveal">
+      <div class="term-h"><span>cmd · optional</span><button class="copy" type="button" data-copy="install.bat --auto-repair">copy</button></div>
+<pre><span class="k">install.bat</span> --auto-repair   <span class="c">:: re-apply after Antigravity updates itself</span>
+<span class="k">install.bat</span> --port 51000    <span class="c">:: another port</span>
+<span class="k">uninstall.bat</span>               <span class="c">:: original files back in seconds</span>
+<span class="k">node</span> bin/ara.js doctor      <span class="c">:: finds what's wrong and how to fix it</span></pre>
+    </div>
+    <div class="req reveal">
+      <span>Windows 10 / 11</span><span>Antigravity 2.36 · 2.37 · 2.38</span><span>Node.js 18+</span><span class="en">Settings kept on update</span><span class="fa">تنظیمات با به‌روزرسانی حفظ می‌شود</span>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════ NOTICE ═══════════════════════════ -->
+<section style="padding-top:20px">
+  <div class="wrap">
+    <div class="notice reveal">
+      <div class="w-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3 2 21h20L12 3z"/><path d="M12 10v5M12 18v.5"/></svg></div>
+      <div>
+        <h3><span class="en">Please read before you install</span><span class="fa">لطفاً قبل از نصب بخوانید</span></h3>
+        <p class="en">Google changed the Antigravity terms on December 1, 2026. ARA changes two small spots in the desktop app so it can talk to the local gateway, and the new terms count that as <b>modifying the runtime</b>. The reported penalty is a suspension of Antigravity access, with an appeal. Your Google account itself is not affected.</p>
+        <p class="fa">گوگل در ۱ دسامبر ۲۰۲۶ قوانین Antigravity را تغییر داد. ARA دو نقطهٔ کوچک از برنامهٔ دسکتاپ را تغییر می‌دهد تا بتواند با گیت‌وی محلی حرف بزند و قوانین جدید این کار را <b>تغییر در runtime</b> حساب می‌کنند. طبق گزارش‌ها، جریمه‌اش تعلیق دسترسی به Antigravity است که می‌شود به آن اعتراض کرد. خود حساب گوگل شما آسیبی نمی‌بیند.</p>
+        <div class="cols">
+          <div class="yes"><b><span class="en">What ARA never does</span><span class="fa">کارهایی که ARA هرگز نمی‌کند</span></b><span class="en">Read or export your Google sign-in, pool accounts, or send Gemini traffic anywhere but Google.</span><span class="fa">خواندن یا بیرون بردن اطلاعات ورود گوگل، اشتراک‌گذاری حساب‌ها، یا فرستادن ترافیک Gemini به جایی غیر از گوگل.</span></div>
+          <div class="no"><b><span class="en">What to know</span><span class="fa">چیزی که باید بدانید</span></b><span class="en">Use it knowing the risk. <code>uninstall.bat</code> puts the original files back in seconds. Hook-based guards use the official hook system.</span><span class="fa">با آگاهی از این ریسک استفاده کنید. <code>uninstall.bat</code> در چند ثانیه فایل‌های اصلی را برمی‌گرداند. محافظ‌هایی که با hook کار می‌کنند از سیستم رسمی hook استفاده می‌کنند.</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════ FAQ ═══════════════════════════ -->
+<section id="faq">
+  <div class="wrap">
+    <div class="head center reveal">
+      <div class="eyebrow"><span class="en">FAQ</span><span class="fa">پرسش‌های رایج</span></div>
+      <h2><span class="en">Questions people ask</span><span class="fa">سؤال‌هایی که زیاد پرسیده می‌شود</span></h2>
+    </div>
+    <div class="faq reveal">
+      <details><summary><span class="en">Is it free?</span><span class="fa">رایگان است؟</span></summary><p class="en">Yes. ARA is open source under Apache-2.0. You pay only your model providers, or nothing at all with free models (Groq, OpenRouter free, Kimi free, local Ollama…).</p><p class="fa">بله. ARA متن‌باز و با مجوز Apache-2.0 است. فقط هزینهٔ سرویس‌دهندهٔ مدل را می‌دهید، یا با مدل‌های رایگان (Groq، مدل‌های رایگان OpenRouter، Kimi رایگان، Ollama روی خود کامپیوتر و…) هیچ هزینه‌ای ندارید.</p></details>
+      <details><summary><span class="en">Does it change how Gemini works?</span><span class="fa">روی کار Gemini اثری دارد؟</span></summary><p class="en">No. Requests for Google's models go to Google untouched. The guards only apply to the models you add.</p><p class="fa">نه. درخواست‌های مدل‌های گوگل بدون تغییر به گوگل می‌روند. محافظ‌ها فقط روی مدل‌هایی کار می‌کنند که خودتان اضافه کرده‌اید.</p></details>
+      <details><summary><span class="en">Where are my API keys stored?</span><span class="fa">کلیدهای API کجا ذخیره می‌شوند؟</span></summary><p class="en">On your PC only, in <code>~/.ara</code>, encrypted with AES-256-GCM. The gateway listens on <code>127.0.0.1</code> and never accepts requests from other machines or web pages.</p><p class="fa">فقط روی کامپیوتر خودتان، در پوشهٔ <code>~/.ara</code> و رمزگذاری‌شده با AES-256-GCM. گیت‌وی فقط روی <code>127.0.0.1</code> گوش می‌دهد و از کامپیوترها یا صفحه‌های وب دیگر درخواست قبول نمی‌کند.</p></details>
+      <details><summary><span class="en">What happens when Antigravity updates?</span><span class="fa">وقتی Antigravity به‌روز شود چه می‌شود؟</span></summary><p class="en">An update replaces the patched files. Run <code>install.bat</code> again, or install once with <code>--auto-repair</code> and ARA re-applies itself. Your models and settings are kept.</p><p class="fa">به‌روزرسانی فایل‌های وصله‌شده را عوض می‌کند. دوباره <code>install.bat</code> را اجرا کنید، یا یک بار با <code>--auto-repair</code> نصب کنید تا ARA خودش دوباره اعمال شود. مدل‌ها و تنظیمات شما سر جایشان می‌مانند.</p></details>
+      <details><summary><span class="en">Will the brake slow down normal work?</span><span class="fa">ترمز کارهای معمولی را کند نمی‌کند؟</span></summary><p class="en">No. Reading logs, <code>grep</code>, builds, tests and status checks pass straight through. Deleting <code>node_modules</code>, <code>dist</code> or caches is allowed. Only steps that cannot be undone ask first.</p><p class="fa">نه. خواندن لاگ، <code>grep</code>، build، تست و بررسی وضعیت بدون توقف اجرا می‌شوند. پاک کردن <code>node_modules</code>، <code>dist</code> و کش‌ها هم آزاد است. فقط کارهایی که برگشت ندارند اول سؤال می‌پرسند.</p></details>
+      <details><summary><span class="en">Mac or Linux?</span><span class="fa">مک یا لینوکس؟</span></summary><p class="en">The installer supports the Windows desktop app today (and the Antigravity IDE 2.5+ in beta). The gateway itself is plain Node.js and is tested on Linux in CI.</p><p class="fa">نصب‌کننده فعلاً برنامهٔ دسکتاپ ویندوز را پشتیبانی می‌کند (و Antigravity IDE نسخهٔ ۲.۵ به بعد را به‌صورت آزمایشی). خود گیت‌وی Node.js ساده است و روی لینوکس هم تست می‌شود.</p></details>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════ FINAL CTA ═══════════════════════════ -->
+<section class="final">
+  <div class="orb"></div>
+  <div class="wrap reveal">
+    <img src="assets/logo.svg" alt="" width="72" height="72" style="margin:0 auto 26px">
+    <h2><span class="en">Your models. Antigravity's tools.<br><span class="grad">None of the surprises.</span></span><span class="fa">مدل‌های شما. ابزارهای Antigravity.<br><span class="grad">بدون غافلگیری.</span></span></h2>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/parham7991/ara-antigravity-gateway/releases/latest" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 21h16"/></svg>
+        <span class="en">Download for Windows</span><span class="fa">دانلود برای ویندوز</span>
+      </a>
+      <a class="btn ghost" href="https://github.com/parham7991/ara-antigravity-gateway" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5 14.9 8.4l6.5.9-4.7 4.6 1.1 6.5L12 17.3l-5.8 3.1 1.1-6.5L2.6 9.3l6.5-.9z"/></svg>
+        <span class="en">Star on GitHub</span><span class="fa">ستاره در GitHub</span>
+      </a>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div style="display:flex;align-items:center;gap:12px"><img src="assets/logo.svg" alt="" width="28" height="28"><span>© 2026 ARA TM · Apache-2.0</span></div>
+    <nav>
+      <a href="https://github.com/parham7991/ara-antigravity-gateway">GitHub</a>
+      <a href="https://github.com/parham7991/ara-antigravity-gateway/blob/main/CHANGELOG.md">Changelog</a>
+      <a href="https://github.com/parham7991/ara-antigravity-gateway/blob/main/README.md">README</a>
+      <a href="https://github.com/parham7991/ara-antigravity-gateway/blob/main/README.fa.md">راهنمای فارسی</a>
+      <a href="https://github.com/parham7991/ara-antigravity-gateway/issues"><span class="en">Report a bug</span><span class="fa">گزارش مشکل</span></a>
+    </nav>
+    <div style="width:100%;font-size:12.5px"><span class="en">Not affiliated with Google. Antigravity and Gemini are trademarks of Google LLC. Based on <a href="https://github.com/trytotest13/Jev-AnityG-Mode-Antigravity-Custom-Model">Jev-AnityG-Mode</a> (Apache-2.0).</span><span class="fa">این پروژه وابسته به گوگل نیست. Antigravity و Gemini نشان‌های تجاری Google LLC هستند. بر پایهٔ پروژهٔ <a href="https://github.com/trytotest13/Jev-AnityG-Mode-Antigravity-Custom-Model">Jev-AnityG-Mode</a> (Apache-2.0).</span></div>
+  </div>
+</footer>
+
+<script src="assets/brake-rules.js"></script>
+<script src="assets/site.js"></script>
+</body>
+</html>

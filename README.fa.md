@@ -20,6 +20,7 @@
 </p>
 
 <p align="center">
+  <a href="https://gateway.aratm.tech/?lang=fa"><b>وب‌سایت</b></a> ·
   <a href="README.md">English</a> · <b>فارسی</b> ·
   <a href="#install">نصب</a> ·
   <a href="#guards">محافظ‌ها</a> ·

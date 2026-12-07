@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import * as http from 'http';
 import * as https from 'https';
-import { agentFor, httpAgent, httpsAgent, MAX_INLINE_RETRY_AFTER_MS, planRetry, quickRetryDelay } from '../src/gateway/agents';
+import { agentFor, httpAgent, httpsAgent, MAX_INLINE_RETRY_AFTER_MS, parseRetryAfter, planRetry, quickRetryDelay } from '../src/gateway/agents';
 
 describe('upstream agents', () => {
   it('picks the agent by protocol', () => {
@@ -21,6 +21,15 @@ describe('upstream agents', () => {
     expect(quickRetryDelay(1)).toBeGreaterThan(quickRetryDelay(0));
     expect(quickRetryDelay(2)).toBeGreaterThan(quickRetryDelay(1));
     expect(quickRetryDelay(50)).toBe(3000);
+  });
+
+  it('parses real Retry-After values without accepting malformed numeric prefixes', () => {
+    const now = Date.UTC(2026, 0, 1);
+    expect(parseRetryAfter({ 'retry-after': ' 5 ' }, now)).toBe(5000);
+    expect(parseRetryAfter({ 'retry-after': new Date(now + 60_000).toUTCString() }, now)).toBe(60_000);
+    expect(parseRetryAfter({ 'retry-after': '5junk' }, now)).toBe(0);
+    expect(parseRetryAfter({ 'retry-after': '-5' }, now)).toBe(0);
+    expect(parseRetryAfter({ 'retry-after': '9'.repeat(400) }, now)).toBe(Number.MAX_SAFE_INTEGER);
   });
 
   it('429 with another model available switches immediately', () => {

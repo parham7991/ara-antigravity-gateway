@@ -52,7 +52,7 @@ import { startProxy, stopProxy, getProxyPort } from '../src/gateway/server';
 import { setGuardSettingsFile } from '../src/gateway/guardSettings';
 import { BRAKE_MARK } from '../src/gateway/commandGuard';
 import { LANG_MARK } from '../src/gateway/langGuard';
-import { setUsageFile, usageSnapshot, flushUsage } from '../src/gateway/usage';
+import { setUsageFile, usageSnapshot, flushUsage, recordUsage } from '../src/gateway/usage';
 
 const FA = 'سلام، فایل تنظیمات را بررسی کردم و مشکل در اتصال ردیس بود. حالا درست شده و سرویس دوباره کار می‌کند.';
 const AR = 'مرحبا، لقد قمت بفحص ملف الإعدادات وكانت المشكلة في الاتصال. يمكنك الآن تشغيل الخدمة مرة أخرى، هذا هو الحل.';
@@ -273,6 +273,28 @@ describe('guards end-to-end', () => {
     seen.length = 0;
     await post(ONCE, ide('arabic', ask('سرور رو چک کن')));
     expect(seen.map((b) => b.model)).toEqual(['helper']);
+  });
+
+  it("enforces a free-looking model's per-model hard stop even when the global limit is also exceeded", async () => {
+    recordUsage({ conv: '', title: '', model: 'helper-free', input: 100, output: 0 });
+    writeGuards({ budget: { dailyTokens: 1, perModel: { 'helper-free': 1 }, hardStop: true } });
+    const r = await post(ONCE, ide('helper', ask('hello')));
+    expect(r.status).toBe(429);
+    expect(seen).toHaveLength(0);
+  });
+
+  it.each([true, false])('hardStop=%s controls behavior when every fallback is over its cap', async (hardStop) => {
+    recordUsage({ conv: '', title: '', model: 'ar-model', input: 100, output: 0 });
+    recordUsage({ conv: '', title: '', model: 'helper-free', input: 100, output: 0 });
+    writeGuards({ languageGuard: false, budget: { perModel: { 'ar-model': 1, 'helper-free': 1 }, hardStop } });
+    const r = await post(ONCE, ide('arabic', ask('hello')));
+    if (hardStop) {
+      expect(r.status).toBe(429);
+      expect(seen).toHaveLength(0);
+    } else {
+      expect(r.status).toBe(200);
+      expect(seen.map((b) => b.model)).toEqual(['arabic']);
+    }
   });
 
   it('dashboard API: read and change the guards', async () => {

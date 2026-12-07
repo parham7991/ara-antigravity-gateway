@@ -43,6 +43,17 @@ describe('daily budget', () => {
     expect(checkBudget(b2, 'Other')).toMatchObject({ scope: 'all', over: false });
   });
 
+  it('changes exactly at the token boundary and resets at local midnight', () => {
+    const late = new Date(2026, 2, 2, 23, 59, 59).getTime();
+    const next = new Date(2026, 2, 3, 0, 0, 0).getTime();
+    const b: BudgetSettings = { ...BUDGET_DEFAULTS, dailyTokens: 100, perModel: {} };
+    recordUsage({ conv: '', title: '', model: 'Claude', input: 99, output: 0, ts: late });
+    expect(checkBudget(b, 'Claude', late)).toMatchObject({ used: 99, over: false });
+    recordUsage({ conv: '', title: '', model: 'Claude', input: 1, output: 0, ts: late });
+    expect(checkBudget(b, 'Claude', late)).toMatchObject({ used: 100, over: true });
+    expect(checkBudget(b, 'Claude', next)).toMatchObject({ used: 0, over: false });
+  });
+
   it('falls back to the chosen model, else to a free one', () => {
     const models = [M('Claude'), M('Kimi K2 (Free)'), M('Local Llama', { provider: 'ollama' }), M('GPT')];
     const b: BudgetSettings = { ...BUDGET_DEFAULTS, perModel: {} };
@@ -59,7 +70,7 @@ describe('daily budget', () => {
     expect(firstAlert(c, 'Claude')).toBe(false);
     expect(firstAlert({ ...c, over: true }, 'Claude')).toBe(true);
     expect(budgetMessage(c, 'Claude', null)).toContain('90%');
-    expect(budgetMessage({ ...c, over: true, share: 1 }, 'Claude', 'Kimi')).toContain('Requests now go to Kimi');
+    expect(budgetMessage({ ...c, over: true, share: 1 }, 'Claude', 'Kimi')).toContain('This request will use Kimi; verify its pricing.');
   });
 });
 

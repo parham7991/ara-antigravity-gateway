@@ -217,6 +217,21 @@ describe('rotation (Part 16-18)', () => {
     }
   });
 
+  it('caps an oversized retry setting at five retries (six total requests)', async () => {
+    const A = { ...mk('model-a'), maxRetries: 100 };
+    responder = () => ({ status: 503, body: '{"error":{}}' });
+    const res = fakeRes();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      handleCustomModelRequest(res, A, { contents: [] } as never, false);
+      await vi.advanceTimersByTimeAsync(10_000);
+      await flush();
+      expect(dials).toHaveLength(6);
+      expect(res.statusCode).toBe(503);
+      expect(res.ended).toBe(true);
+    } finally { vi.useRealTimers(); }
+  });
+
   it('hard-quota body on 500 -> skips retry budget, switches immediately', async () => {
     const A = { ...mk('model-a'), maxRetries: 3 };
     const B = mk('model-b');
@@ -385,16 +400,17 @@ describe('empty-stream rotation (free-router rule 11)', () => {
     expect(res.chunks.join('')).toContain('data:');
   });
 
-  it('200 stream with no fallback left -> valid empty SSE completion, not a broken stream', async () => {
+  it('200 stream with no fallback left -> explicit 502, not an empty success', async () => {
     const A = mk('model-a');
     responder = () => ({ status: 200, body: '' });
     const res = fakeRes();
     handleCustomModelRequest(res, A, { contents: [] } as never, true, 0, []);
     await flush();
     expect(dials.length).toBe(1);
-    expect(res.statusCode).toBe(200);
+    expect(res.statusCode).toBe(502);
     expect((res as unknown as { ended: boolean }).ended).toBe(true);
-    expect(res.chunks.join('')).toContain('finishReason');
+    expect(res.chunks.join('')).toContain('no usable content');
+    expect(res.chunks.join('')).not.toContain('finishReason');
   });
 
   it('stream 429 with Retry-After: 5 -> same-model retry waits 5s, not 1s', async () => {
@@ -422,11 +438,36 @@ describe('empty-stream rotation (free-router rule 11)', () => {
   });
 });
 
+describe('Retry-After and shared endpoint credentials', () => {
+  it.each([false, true])('does not immediately switch to the same origin and key (stream=%s)', async (stream) => {
+    const A = mk('model-a');
+    const B = mk('model-b'); // same origin and credential as A
+    const C = { ...mk('model-c'), apiUrl: 'http://127.0.0.1:2/v1/chat/completions' };
+    responder = () => dials.length === 1
+      ? { status: 429, body: '{"error":{"message":"rate limit"}}', headers: { 'retry-after': '300' } }
+      : { status: 200, body: stream ? 'data: {"choices":[{"delta":{"content":"pong"}}]}\n\ndata: [DONE]\n\n' : OK };
+    const res = fakeRes();
+    handleCustomModelRequest(res, A, { contents: [] } as never, stream, 0, [B, C]);
+    await flush();
+    expect(dials.map((d) => JSON.parse(d.body).model)).toEqual(['model-a', 'model-c']);
+    expect(res.statusCode).toBe(200);
+  });
+
+  it('fails with 429 when no different origin or credential remains', async () => {
+    responder = () => ({ status: 429, body: '{"error":{"message":"rate limit"}}', headers: { 'retry-after': '300' } });
+    const res = fakeRes();
+    handleCustomModelRequest(res, mk('model-a'), { contents: [] } as never, false, 0, [mk('model-b')]);
+    await flush();
+    expect(dials).toHaveLength(1);
+    expect(res.statusCode).toBe(429);
+  });
+});
+
 describe('long Retry-After never freezes the step', () => {
   const STREAM_OK = 'data: {"model":"upstream-x","choices":[{"delta":{"content":"hi"}}]}\n\ndata: [DONE]\n\n';
   it('stream 429 with Retry-After: 300 and a fallback -> switches to B at once', async () => {
     const A = { ...mk('model-a'), maxRetries: 3 };
-    const B = mk('model-b');
+    const B = { ...mk('model-b'), apiUrl: 'http://127.0.0.1:2/v1/chat/completions' };
     responder = () =>
       dials.length <= 1
         ? { status: 429, body: '{"error":{"message":"rate limit"}}', headers: { 'retry-after': '300' } }
@@ -475,6 +516,17 @@ describe('empty-completion rotation (Part 26, non-stream side)', () => {
     expect(dials[1].body).toContain('model-b');
     expect(res.statusCode).toBe(200);
     expect(res.chunks.join('')).toContain('pong');
+  });
+
+  it('non-stream with no usable content and no remaining retry returns 502', async () => {
+    responder = () => ({ status: 200, body: EMPTY });
+    const res = fakeRes();
+    handleCustomModelRequest(res, mk('model-a'), { contents: [] } as never, false, 0, []);
+    await flush();
+    expect(dials).toHaveLength(1);
+    expect(res.statusCode).toBe(502);
+    expect(res.chunks.join('')).toContain('no usable content');
+    expect(recentRouting()[0].ok).toBe(false);
   });
 
   it('200 with no content and no fallback -> retries same model, then answers', async () => {

@@ -132,7 +132,7 @@ import { renderCustomizePage } from './customizePage';
 import { smartHealth, shouldSwitch, shouldSwitchBody, isContextOverflow } from './smartHealth';
 
 // API key store (imported statically so tests can mock it)
-import { agentFor, planRetry, quickRetryDelay } from './agents';
+import { agentFor, parseRetryAfter, planRetry, quickRetryDelay } from './agents';
 import * as cryptoStore from '../platform/keystore';
 
 // Model config validation (standalone module, no dependency cycle)
@@ -1007,31 +1007,16 @@ async function downloadFileContent(url: string, authHeader: string): Promise<str
 
 // ─── Custom Model Request Handler ─────────────────────────────────────────
 
-/**
- * Parses the Retry-After header from upstream responses (RFC 7231 §7.1.3).
- * Returns delay in milliseconds, or 0 if no valid header is present.
- */
-function parseRetryAfter(headers: Record<string, string | string[] | undefined>): number {
-  const val = headers['retry-after'];
-  if (!val) return 0;
-
-  const raw = Array.isArray(val) ? val[0] : val;
-  if (!raw) return 0;
-
-  // Try delta-seconds (e.g. "120")
-  const seconds = parseInt(raw.trim(), 10);
-  if (!isNaN(seconds) && seconds >= 0) {
-    return seconds * 1000;
+/** A 429 may be account-scoped. When a provider explicitly supplies a wait,
+ * conservatively avoid other models using the same origin and credential during
+ * this request. This cannot identify shared accounts across different keys. */
+function sameRateLimitIdentity(a: CustomModel, b: CustomModel): boolean {
+  try {
+    return new URL(a.apiUrl).origin === new URL(b.apiUrl).origin && a.apiKey === b.apiKey;
+  } catch {
+    // Do not assume malformed endpoints are independent.
+    return true;
   }
-
-  // Try HTTP-date (e.g. "Wed, 21 Oct 2015 07:28:00 GMT")
-  const date = new Date(raw);
-  if (!isNaN(date.getTime())) {
-    const delay = date.getTime() - Date.now();
-    return delay > 0 ? delay : 0;
-  }
-
-  return 0;
 }
 
 export interface AttemptRecord {
@@ -1151,8 +1136,13 @@ function routeOnEntry(
 
   // 2. daily budget
   try {
-    const c = checkBudget(g.budget, model.displayName);
-    if (c && !(c.over && c.scope === 'all' && looksFree(model))) {
+    let c = checkBudget(g.budget, model.displayName);
+    if (c?.over && c.scope === 'all' && looksFree(model)) {
+      // Free-looking models bypass the global token cap by design, not their
+      // own cap. Re-evaluate the per-model limit rather than skipping both.
+      c = checkBudget({ ...g.budget, dailyTokens: 0 }, model.displayName);
+    }
+    if (c) {
       const fb = c.over ? budgetFallback(g.budget, models(), model) : null;
       if (c.warn && firstAlert(c, model.displayName)) {
         const msg = budgetMessage(c, model.displayName, fb ? fb.displayName : null);
@@ -1167,7 +1157,7 @@ function routeOnEntry(
           fallbacks = fallbacks.filter((f) => f.name !== fb.name && f.name !== model.name && looksFree(f));
           model = fb;
         } else if (g.budget.hardStop) {
-          const message = `ARA daily budget reached (${c.used} / ${c.limit} tokens) and no free model is set up. Raise the limit in the ARA dashboard or try again after midnight.`;
+          const message = `ARA daily budget reached (${c.used} / ${c.limit} tokens) and no eligible fallback is available. Raise the limit in the ARA dashboard or try again after midnight.`;
           log.warn(`[Budget] refused: ${message}`);
           if (!res.headersSent) {
             res.writeHead(429, { 'Content-Type': 'application/json' });
@@ -1200,6 +1190,9 @@ export function handleCustomModelRequest(
   attempts: AttemptRecord[] = [],
   araAttempted = false,
 ): void {
+  // Timers from an earlier attempt must not send more upstream requests after
+  // the client disconnected or a competing path already completed it.
+  if (res.writableEnded || res.destroyed) return;
   // Task routes + daily budget: decided once, before lanes are taken.
   if (!entryRouted.has(res)) {
     entryRouted.add(res);
@@ -1558,6 +1551,19 @@ export function handleCustomModelRequest(
     return true;
   };
   let abandoned = false;
+  let activeStreamKey: string | undefined;
+  const discardStream = (): void => {
+    if (activeStreamKey) activeStreamContexts.delete(activeStreamKey);
+  };
+  const finishInterruptedStream = (status: number, message: string): void => {
+    // Headers are already committed, so HTTP status cannot change. Emit a
+    // stream error instead of a successful STOP; clients may handle it differently.
+    const payload = gwMode
+      ? { type: 'error', error: { type: 'api_error', message } }
+      : { error: { code: status, message } };
+    res.write(`event: error\ndata: ${JSON.stringify(payload)}\n\n`);
+    res.end();
+  };
 
   // Google picks streaming by endpoint (:streamGenerateContent); a body
   // "stream" field is an unknown-field 400 there.
@@ -1598,6 +1604,9 @@ export function handleCustomModelRequest(
   const request = client.request(url, options, (apiRes) => {
     apiRes.on('error', (err) => {
       if (abandoned) return;
+      abandoned = true;
+      discardStream();
+      if (res.writableEnded || res.destroyed) return;
       log.error(`[Proxy] Upstream stream error for ${model.name}:`, err.message);
       smartHealth.reportFailure(healthKey(model));
       // Nothing written yet -> this request can still rotate to the next model.
@@ -1605,7 +1614,8 @@ export function handleCustomModelRequest(
       if (!res.headersSent) {
         endError(500, 'api_error', 'Upstream connection error: ' + err.message);
       } else {
-        res.end();
+        recordFrom(false, [...attempts, { model: model.displayName, reason: 'upstream stream interrupted' }]);
+        finishInterruptedStream(502, 'Upstream stream interrupted');
       }
     });
 
@@ -1615,10 +1625,14 @@ export function handleCustomModelRequest(
         let errorBody = '';
         apiRes.on('data', (chunk: Buffer) => errorBody += chunk.toString());
         apiRes.on('end', () => {
+          if (abandoned) return;
           log.error(`[Proxy] Stream API error (${apiRes.statusCode}) for ${model.name}`);
           smartHealth.reportFailure(healthKey(model));
           // Part 3: hard-quota bodies skip the retry budget entirely.
           const verdict = shouldSwitchBody(apiRes.statusCode, errorBody);
+          if (apiRes.statusCode === 429 && parseRetryAfter(apiRes.headers) > 0) {
+            fallbacks = fallbacks.filter((f) => !sameRateLimitIdentity(model, f));
+          }
           if (retryCount < MAX_RETRIES && verdict.retrySame) {
             const plan = planRetry({
               status: apiRes.statusCode!,
@@ -1667,6 +1681,7 @@ export function handleCustomModelRequest(
       // One key per upstream stream: parallel sub-agents on the same model
       // must never share a tool-call buffer (chunk ids are not reliable).
       const streamKey = newStreamKey();
+      activeStreamKey = streamKey;
       const beginStream = (): boolean => {
         if (beganStream) return true;
         if (res.headersSent) return false;
@@ -1842,19 +1857,10 @@ export function handleCustomModelRequest(
           log.warn(`[Proxy] Empty stream (no content) from ${model.name}`);
           smartHealth.reportFailure(healthKey(model));
           if (fallbackToNext('Empty stream', 'upstream closed without content')) return;
-          beginStream(); // no fallback left: answer with a valid empty completion
           recordFrom(false, [...attempts, { model: model.displayName, reason: 'upstream closed without content' }]);
-          if (framer) {
-            res.write(
-              `event: error\ndata: ${JSON.stringify({
-                type: 'error',
-                error: { type: 'api_error', message: 'Upstream returned no content' },
-              })}\n\n`,
-            );
-            res.write(framer.finish());
-            res.end();
-            return;
-          }
+          // No bytes were committed; do not report a fabricated successful STOP.
+          endError(502, 'api_error', 'Upstream returned no usable content');
+          return;
         } else if (sawContent) {
           recordFrom(true);
           log.info(
@@ -1894,6 +1900,10 @@ export function handleCustomModelRequest(
       let body = '';
       apiRes.on('data', (chunk: Buffer) => (body += chunk));
       apiRes.on('end', () => {
+        if (abandoned) return;
+        if (apiRes.statusCode === 429 && parseRetryAfter(apiRes.headers) > 0) {
+          fallbacks = fallbacks.filter((f) => !sameRateLimitIdentity(model, f));
+        }
         // Retry on 5xx with exponential backoff (Part 3: quota-aware)
         if (apiRes.statusCode! >= 500 && apiRes.statusCode! < 600 && retryCount < MAX_RETRIES) {
           if (shouldSwitchBody(apiRes.statusCode, body).retrySame) {
@@ -2001,7 +2011,9 @@ export function handleCustomModelRequest(
               );
               return;
             }
-            // Nothing left: ship the valid-shaped empty response as before.
+            recordFrom(false, [...attempts, { model: model.displayName, reason: 'upstream returned no content' }]);
+            endError(502, 'api_error', 'Upstream returned no usable content');
+            return;
           }
 
           // Language guard: a whole answer in the wrong language gets one retry.
@@ -2072,9 +2084,19 @@ export function handleCustomModelRequest(
 
   request.setTimeout(REQUEST_TIMEOUT_MS, () => {
     if (abandoned) return;
+    // destroy() can emit another error on both request and response. Claim this
+    // attempt before destroying so only the timeout path decides what happens.
+    abandoned = true;
     log.error(`[Proxy] Request timeout (${REQUEST_TIMEOUT_MS}ms) for ${model.name}`);
     request.destroy();
+    discardStream();
     smartHealth.reportFailure(healthKey(model));
+    if (res.writableEnded || res.destroyed) return;
+    if (res.headersSent) {
+      recordFrom(false, [...attempts, { model: model.displayName, reason: `timeout after ${REQUEST_TIMEOUT_MS / 1000}s` }]);
+      finishInterruptedStream(504, `Upstream timeout after ${REQUEST_TIMEOUT_MS / 1000}s`);
+      return; // never retry or append a different answer after bytes were sent
+    }
 
     if (retryCount < MAX_RETRIES) {
       log.warn(`[Proxy] Timeout for ${model.name}, retrying (${retryCount + 1}/${MAX_RETRIES})...`);
@@ -2104,6 +2126,15 @@ export function handleCustomModelRequest(
 
   request.on('error', (err) => {
     if (abandoned) return;
+    abandoned = true;
+    discardStream();
+    if (res.writableEnded || res.destroyed) return;
+    if (isStream && res.headersSent) {
+      smartHealth.reportFailure(healthKey(model));
+      recordFrom(false, [...attempts, { model: model.displayName, reason: 'upstream stream interrupted' }]);
+      finishInterruptedStream(502, 'Upstream stream interrupted');
+      return;
+    }
     // A stale pooled socket may be redialed immediately, but it must consume
     // the same bounded per-model retry budget as every other attempt. Otherwise
     // repeated resets can loop indefinitely and multiply upstream requests.

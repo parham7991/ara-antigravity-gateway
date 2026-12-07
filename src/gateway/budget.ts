@@ -95,8 +95,8 @@ export function budgetMessage(c: BudgetCheck, model: string, fallback: string | 
   const pct = Math.round(c.share * 100);
   if (!c.over) return `⚠️ ARA budget: ${what} used ${pct}% of today's limit (${fmt(c.used)} / ${fmt(c.limit)} tokens).`;
   return fallback
-    ? `⛔ ARA budget: ${what} reached today's limit (${fmt(c.used)} / ${fmt(c.limit)} tokens). Requests now go to ${fallback} until midnight.`
-    : `⛔ ARA budget: ${what} reached today's limit (${fmt(c.used)} / ${fmt(c.limit)} tokens) and no free model is set up.`;
+    ? `⛔ ARA budget: ${what} reached today's limit (${fmt(c.used)} / ${fmt(c.limit)} tokens). This request will use ${fallback}; verify its pricing.`
+    : `⛔ ARA budget: ${what} reached today's limit (${fmt(c.used)} / ${fmt(c.limit)} tokens) and no eligible fallback is available.`;
 }
 
 // ─── dashboard ────────────────────────────────────────────────────────────

@@ -376,3 +376,14 @@ describe('certainty gate', () => {
     expect(winners.size).toBe(2);
   });
 });
+
+
+describe('large model pools', () => {
+  it('bounds Auto and pinned fallback lists to at most 12 entries', () => {
+    const pool = Array.from({ length: 100 }, (_, i) => mk(`fixture-${i}`));
+    const body = textBody('hello');
+    expect(pickChain(pool, body).length).toBeLessThanOrEqual(12);
+    expect(rankFallbacks(pool[0], pool, body).length).toBeLessThanOrEqual(12);
+    expect(rankFallbacks(pool[0], pool, body)).not.toContain(pool[0]);
+  });
+});

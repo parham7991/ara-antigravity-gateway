@@ -37,6 +37,18 @@ export function destroyAgents(): void {
   httpsAgent.destroy();
 }
 
+/** Parse delta-seconds or an HTTP-date. Invalid values never trigger a wait. */
+export function parseRetryAfter(headers: Record<string, string | string[] | undefined>, now = Date.now()): number {
+  const value = headers['retry-after'];
+  const raw = (Array.isArray(value) ? value[0] : value)?.trim();
+  if (!raw) return 0;
+  if (/^\d+$/.test(raw)) return Math.min(Number(raw) * 1000, Number.MAX_SAFE_INTEGER);
+  // HTTP-date forms begin with a weekday; do not accept a partial number like 5junk.
+  if (!/^[a-z]/i.test(raw)) return 0;
+  const date = Date.parse(raw);
+  return Number.isFinite(date) ? Math.max(0, date - now) : 0;
+}
+
 /**
  * Longest upstream Retry-After the proxy will sit through inline. Anything
  * longer (OmniRoute/Kilo answer 429 with "retry after 300 s") would freeze the

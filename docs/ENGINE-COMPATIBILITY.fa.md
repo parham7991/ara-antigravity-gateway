@@ -9,6 +9,7 @@
 | هدف | شواهد | محدودیت |
 |---|---|---|
 | نصب کاربر با نسخهٔ نامشخص Gateway، ویندوز و Antigravity | کاربر موفقیت نصب، انتخاب مدل، پاسخ provider واقعی و حذف را گزارش کرده است | بازتولید مستقل، نام provider یا نسخه و حضور اصلاحات main در آن تست مشخص نیست. |
+| main نسخهٔ `8e9be6f` در sandbox لینوکس، OmniRoute واقعی با `ara-free` | پاسخ واقعی مستقیم و از مسیر Gateway در حالت عادی، استریم و tool call ساختگیِ اجرا‌نشده نتیجهٔ مورد انتظار داد | کلاینت بومی Antigravity یا ویندوز نیست؛ مدل پشت combo و قیمت تأیید نشده‌اند؛ [شواهد](plans/part-3-engine-baseline.md). |
 | main با upstream ساختگی OpenAI-compatible روی loopback | تست socket واقعی برای تولید پاسخ، خطاهای 400/401/402/403/404/413/422، 429، retry، قطع استریم و ابزارهای منتخب | تنها بخشی از پروتکل شبیه‌سازی شده؛ برنامهٔ واقعی Antigravity یا سرویس ابری vendor نیست. |
 | main، مبدل‌های OpenAI و Anthropic | fixtureهای واحد برای درخواست، پاسخ، استریم و ابزار (`openai.test.ts`، `anthropic.test.ts`، `toolSchema.test.ts`) | همهٔ مدل‌ها، تفاوت API providerها و ابزارهای پیچیده را ثابت نمی‌کند؛ schema نمونه، تضمین سازگاری زنده نیست. |
 | مسیرهای Google و Ollama در main | fixtureهای endpoint و بخشی از تبدیل/registry | سرویس واقعی، credential، استریم و نسخهٔ خاص با این fixtureها تأیید نشده‌اند. |

@@ -9,6 +9,7 @@ This page distinguishes the **unreleased source on `main`** from the `v3.7.0` Wi
 | Target | Evidence | What is not established |
 |---|---|---|
 | User's installation, gateway/Antigravity/Windows version unspecified | User reports successful install, picker selection, real provider response and uninstall | No independent reproduction, named provider, version or proof the main-only changes were tested. |
+| Main `8e9be6f`, Linux sandbox, actual OmniRoute `ara-free` | Real HTTPS direct generation and IDE-shaped gateway non-stream, streaming and synthetic tool-call tests returned the expected content/call | Not the native Antigravity client or Windows; backing model and pricing are unverified; see [evidence](plans/part-3-engine-baseline.md). |
 | Main, synthetic OpenAI-compatible upstream on loopback | Actual gateway/socket tests for generation, 400/401/402/403/404/413/422, 429, retries, interrupted stream, and selected tools | Mock protocol subsets, not the real Antigravity application or a vendor service. |
 | Main, OpenAI and Anthropic translation | Unit fixtures for request/response/streaming and tools (`openai.test.ts`, `anthropic.test.ts`, `toolSchema.test.ts`) | Not all provider dialects, models or complex tools; fixture schema is not a live compatibility guarantee. |
 | Main, Google and Ollama paths | Endpoint and selected translation/registry fixtures | Live service, credentials, streaming and specific versions not established by these fixtures. |

@@ -111,7 +111,7 @@ def build(lang):
 <meta property="og:image" content="https://antigravity-gateway.aratm.tech/assets/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="{P}assets/logo.svg" type="image/svg+xml">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#091621">
 <meta name="site-kind" content="software">
 <meta name="page-type" content="software">
 {head_lang_script}<link rel="preload" href="{P}assets/fonts/onest.woff2" as="font" type="font/woff2" crossorigin>
@@ -123,10 +123,10 @@ def build(lang):
 <link rel="stylesheet" href="{P}assets/kit/icons/icon.css">
 <style>
 :root {{
-  --p-bg: #f8f7f2; --p-surface: #eeece5; --p-ink: #202927; --p-muted: #5d6662;
-  --p-accent: #b9e8d3; --p-accent-ink: #202927; --p-action: #202927; --p-action-ink: #ffffff;
-  --p-inv-bg: #202927; --p-inv-surface: #303a36; --p-inv-ink: #ffffff; --p-inv-muted: #a4a4a4;
-  --p-inv-accent: #b9e8d3; --p-inv-accent-ink: #232323; --p-inv-action: #b9e8d3; --p-inv-action-ink: #232323;
+  --p-bg: #f5f8fa; --p-surface: #e8f0f3; --p-ink: #112531; --p-muted: #4d626c;
+  --p-accent: #12b8b0; --p-accent-ink: #09242b; --p-action: #086e78; --p-action-ink: #ffffff;
+  --p-inv-bg: #091621; --p-inv-surface: #102634; --p-inv-ink: #f4fbfd; --p-inv-muted: #b4c8d0;
+  --p-inv-accent: #63e5da; --p-inv-accent-ink: #072b30; --p-inv-action: #63e5da; --p-inv-action-ink: #072b30;
   --font-display: "Onest", "Vazirmatn", system-ui, sans-serif;
   --font-text: "Onest", "Vazirmatn", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
@@ -148,9 +148,9 @@ def build(lang):
 <body>
 <!-- type: software
      deal: hero split, nav nav-mega, close close-type, footer footer-dark, rhythm space, buttons tonal,
-           mark: the client's logo, palette white-mint-tiles, type onest (+ Vazirmatn for Persian), radius sharp
+           mark: the client's logo, palette midnight-cyan, type onest (+ Vazirmatn for Persian), radius sharp
      moments: letters-assemble in #tested (English only: Persian letters must stay joined, so the fa page shows it still) -->
-<header class="nav">
+<header class="nav nav--tone">
   <div class="wrap nav__bar">
     <a class="skip-link" href="#top">{T('Skip to content', 'رفتن به محتوا')}</a>
     <a class="nav__logo" href="#top"><img src="{P}assets/logo.svg" alt="" width="28" height="28">ARA Gateway</a>
@@ -195,19 +195,20 @@ def build(lang):
 </header>
 
 <main id="top">
-  <section class="hero hero--split" data-enter aria-labelledby="hero-h">
+  <section class="hero hero--split ground-inverse" data-enter aria-labelledby="hero-h">
     <div class="wrap"><div class="hero-text grid hero__grid">
       <div class="hero__text span-5">
         <p class="hero__kicker"><span class="dot" aria-hidden="true"></span>{T('Version 3.7.0 adds six guards', 'نسخهٔ ۳.۷.۰ با شش محافظ تازه')}</p>
-        <h1 id="hero-h">{T('Your own AI models inside Google Antigravity', 'مدل‌های هوش مصنوعی خودتان، داخل <bdi dir=ltr>Google Antigravity</bdi>')}</h1>
+        <h1 id="hero-h">{T('Your models.<br><span class=hero-accent>Your rules.</span><br>Inside Antigravity.', 'مدل شما.<br><span class=hero-accent>قانون شما.</span><br>در <bdi dir=ltr>Antigravity</bdi>')}</h1>
         <p class="hero__lead">{T("A small gateway on your PC puts Claude, DeepSeek, Kimi, Groq or Ollama in Antigravity's model picker and stops risky commands before they run. Free for Windows 10 and 11.",
                                  "یک گیت‌وی کوچک روی کامپیوتر شما، <bdi dir=ltr>Claude, DeepSeek, Kimi, Groq</bdi> یا <bdi dir=ltr>Ollama</bdi> را به فهرست مدل‌های <bdi dir=ltr>Antigravity</bdi> می‌آورد و جلوی دستورهای خطرناک را پیش از اجرا می‌گیرد. رایگان برای ویندوز ۱۰ و ۱۱.")}</p>
         <div class="btn-row"><a class="btn btn--primary" href="{DL}">{main_action}{ARROW}</a><a class="btn btn--secondary" href="#brake">{T('Try the command brake', 'ترمز دستور را امتحان کنید')}</a></div>
+        <div class="hero__signature"><span>{T('LOCAL FIRST', 'روی دستگاه شما')}</span><i></i><span>{T('OPEN SOURCE', 'متن‌باز')}</span><i></i><span>{T('WINDOWS', 'ویندوز')}</span></div>
       </div>
       <div class="hero__media span-6 start-7 route-stage" data-scene="loading">
         <div class="route-stage__top"><span>{T('A local gateway for Antigravity', 'گیت‌وی محلی برای Antigravity')}</span><span>ARA / 3.7</span></div>
         <div class="route-stage__art" role="img" aria-label="{T('Illustration of model routes passing through ARA Gateway', 'تصویر مسیر مدل‌ها از گیت‌وی ARA')}">
-          <svg class="route-stage__fallback" viewBox="0 0 500 420" aria-hidden="true"><g transform="translate(250 210)"><path fill="#182b29" d="M-154 75 18 150 164 80 -9 5z"/><path fill="#b95437" d="M-154 39 18 114 164 44 -9 -31z"/><path fill="#e9d2a4" d="M-154 3 18 78 164 8 -9 -67z"/><path fill="#6fbfa8" d="M-154 -33 18 42 164 -28 -9 -103z"/><path fill="#f1ede2" d="M-154 -69 18 6 164 -64 -9 -139z"/><path d="M-113 -68 20 -9M-113 -31 20 28M-113 5 20 64" fill="none" stroke="#1c3934" stroke-width="3" opacity=".45"/></g></svg>
+          <svg class="route-stage__fallback" viewBox="0 0 500 420" aria-hidden="true"><g transform="translate(250 210)"><path fill="#133247" d="M-154 75 18 150 164 80 -9 5z"/><path fill="#1768b0" d="M-154 39 18 114 164 44 -9 -31z"/><path fill="#2789a3" d="M-154 3 18 78 164 8 -9 -67z"/><path fill="#35c8c0" d="M-154 -33 18 42 164 -28 -9 -103z"/><path fill="#d5f6f5" d="M-154 -69 18 6 164 -64 -9 -139z"/><path d="M-113 -68 20 -9M-113 -31 20 28M-113 5 20 64" fill="none" stroke="#174962" stroke-width="3" opacity=".45"/></g></svg>
           <canvas class="route-stage__canvas" aria-hidden="true"></canvas>
         </div>
         <div class="route-stage__bottom">
@@ -232,7 +233,7 @@ def build(lang):
     </div>
   </section>
 
-  <section class="section" id="guards" aria-labelledby="guards-h">
+  <section class="section ground-surface" id="guards" aria-labelledby="guards-h">
     <div class="wrap">
       <div class="grid grid--top fill">
         <div class="span-6 stack-6">
@@ -280,11 +281,17 @@ def build(lang):
     </div>
   </section>
 
-  <section class="section statement" id="tested" aria-labelledby="tested-h"{'' if fa else ' data-moment="letters-assemble"'}>
+  <section class="section statement ground-inverse" id="tested" aria-labelledby="tested-h"{'' if fa else ' data-moment="letters-assemble"'}>
     <div class="wrap">
       <h2 class="mo-la__type" id="tested-h">{T('Tested on real chat logs', 'آزموده روی لاگ‌های واقعی')}</h2>
       <p class="mo-la__sub">{T("We replayed 1,476 commands from real Antigravity sessions through the brake. It stopped kubectl delete 12 times, gitlab-runner install 10 times and curl | sudo bash 3 times. Logs, grep and builds went through.",
                               "۱٬۴۷۶ دستور از کارهای واقعی Antigravity را دوباره از ترمز رد کردیم. ۱۲ بار kubectl delete، ۱۰ بار نصب gitlab-runner و ۳ بار curl | sudo bash را نگه داشت. خواندن لاگ، grep و build بدون توقف رد شدند.")}</p>
+      <div class="test-numbers" aria-label="{T('Replay results', 'نتایج بازآزمایی')}">
+        <div><strong>{T('1,476', '۱٬۴۷۶')}</strong><span>{T('commands replayed', 'دستور بازآزمایی‌شده')}</span></div>
+        <div><strong>{T('12', '۱۲')}</strong><span dir="ltr">kubectl delete</span></div>
+        <div><strong>{T('10', '۱۰')}</strong><span dir="ltr">gitlab-runner install</span></div>
+        <div><strong>{T('3', '۳')}</strong><span dir="ltr">curl | sudo bash</span></div>
+      </div>
     </div>
   </section>
 
@@ -313,7 +320,7 @@ def build(lang):
     </div>
   </section>
 
-  <section class="section" id="install" aria-labelledby="install-h">
+  <section class="section ground-surface" id="install" aria-labelledby="install-h">
     <div class="wrap">
       <div class="grid grid--top">
         <div class="span-5 stack-6">

@@ -42,17 +42,17 @@ if (stage) {
       scene = new THREE.Scene();
       camera = new THREE.OrthographicCamera(-3.6, 3.6, 3.6, -3.6, .1, 50);
       camera.position.set(7, 6.8, 8); camera.lookAt(0, .3, 0);
-      scene.add(new THREE.HemisphereLight(0xf8fff5, 0x60786d, 2.2));
-      const light = new THREE.DirectionalLight(0xffefdf, 2.8);
+      scene.add(new THREE.HemisphereLight(0xeafcff, 0x3e607b, 2.2));
+      const light = new THREE.DirectionalLight(0xe9f9ff, 2.8);
       light.position.set(-5, 9, 7); scene.add(light);
-      const fill = new THREE.DirectionalLight(0xb8dbce, .8);
+      const fill = new THREE.DirectionalLight(0x69d4de, .8);
       fill.position.set(7, 2, -5); scene.add(fill);
       assembly = new THREE.Group(); scene.add(assembly);
       assembly.rotation.y = -.3;
 
       function material(hex) { return new THREE.MeshStandardMaterial({ color: hex, roughness: .76, metalness: .06 }); }
-      const dark = material(0x193832), pale = material(0xf5f1e5), mint = material(0x73bda7);
-      const sand = material(0xd8c596), coral = material(0xb75237), edge = material(0x253c35);
+      const dark = material(0x12334a), pale = material(0xd5f6f5), mint = material(0x32bfb9);
+      const sand = material(0x2789a3), coral = material(0x1768b0), edge = material(0x183c52);
       function box(parent, x, y, z, w, h, d, mat) {
         const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
         m.position.set(x,y,z); parent.add(m); return m;
@@ -69,9 +69,9 @@ if (stage) {
       const definitions = [
         { y:-1.05, offset:-.45, mat:dark, text:'LOCAL  /  ARA', ink:'#e4f7eb' },
         { y:-.65, offset:-.16, mat:coral, text:'ROUTE  /  04', ink:'#fff5e8' },
-        { y:-.25, offset:.1, mat:sand, text:'GUARDS  /  03', ink:'#31483f' },
-        { y:.15, offset:.36, mat:mint, text:'MODELS  /  02', ink:'#173c34' },
-        { y:.55, offset:.62, mat:pale, text:'ANTIGRAVITY  /  01', ink:'#243d34' },
+        { y:-.25, offset:.1, mat:sand, text:'GUARDS  /  03', ink:'#062e3c' },
+        { y:.15, offset:.36, mat:mint, text:'MODELS  /  02', ink:'#08343b' },
+        { y:.55, offset:.62, mat:pale, text:'ANTIGRAVITY  /  01', ink:'#0b3540' },
       ];
       definitions.forEach((d, i) => {
         const group = new THREE.Group(); group.position.y = d.y; assembly.add(group);

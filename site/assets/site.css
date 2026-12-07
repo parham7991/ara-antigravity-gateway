@@ -209,3 +209,58 @@ html[dir="rtl"] .route-stage__top span:last-child { direction: ltr; }
 @media (prefers-reduced-motion: reduce) {
   .route-stage__canvas, .route-stage__fallback, .route-stage__action { transition: none; }
 }
+
+/* ARA / midnight signal — one identity across the site, UI and route study. */
+.nav--tone { background: #091621; border-color: #203946; }
+.nav--tone .nav__logo { font-weight: 650; color: #f4fbfd; }
+.nav--tone .nav__menu { --bg: #102634; --ink: #f4fbfd; --muted: #b4c8d0; --action: #63e5da; --line: #2a4652; }
+.nav--tone .nav__toggle { border-color: #56727b; }
+.hero.ground-inverse { position: relative; overflow: hidden; background: #091621; }
+.hero.ground-inverse::before { content: ""; position: absolute; pointer-events: none; inset: 0; background: radial-gradient(ellipse at 72% 45%, rgba(18,102,119,.21), transparent 48%); }
+.hero.ground-inverse > .wrap { position: relative; }
+.hero__text h1 { font-weight: 600; letter-spacing: -.045em; }
+.hero-accent { color: #63e5da; }
+.hero__kicker { color: #b4c8d0; }
+.hero__kicker .dot { background: #63e5da; box-shadow: 0 0 0 4px rgba(99,229,218,.12); }
+.hero__lead { color: #c6d5da; }
+.hero .btn--primary, .nav--tone .btn--primary, .footer--dark .btn--primary { background: #63e5da; color: #072b30; }
+.hero .btn--primary:hover, .nav--tone .btn--primary:hover, .footer--dark .btn--primary:hover { background: #9af1e9; }
+.hero .btn--secondary { background: transparent; color: #f4fbfd; border: 1px solid #66818b; }
+.hero .btn--secondary:hover { background: #1c3542; }
+.hero__signature { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 34px; color: #a9c3ca; font: 600 11px/1.5 var(--font-mono); letter-spacing: .08em; }
+.hero__signature i { width: 3px; height: 3px; border-radius: 50%; background: #5bdcd4; }
+html[lang="fa"] .hero__signature { font-family: var(--font-text); font-size: 12px; letter-spacing: 0; }
+.route-stage { --stage-ink: #e4f7f8; background: #102c3c; border-color: #315669; }
+.route-stage::before { background: radial-gradient(ellipse at 50% 46%, rgba(37,147,157,.32), transparent 61%), repeating-linear-gradient(90deg, transparent 0 79px, rgba(131,215,224,.07) 80px), repeating-linear-gradient(0deg, transparent 0 79px, rgba(131,215,224,.07) 80px); }
+.route-stage__top, .route-stage__bottom { border-color: #416270; }
+.route-stage__top { color: #b8dce0; }
+.route-stage__top span:last-child { color: #79e9df; }
+.route-stage__bottom small { color: #bad5d9; }
+.route-stage__action { border-color: #83aaa9; }
+.route-stage__action:hover { color: #072b30; background: #63e5da; border-color: #63e5da; }
+.route-stage__action:focus-visible { outline-color: #63e5da; }
+#models .shot, #guards .tall-shot { border-color: #b5cbd0; box-shadow: 0 18px 60px rgba(11,39,52,.12); }
+#tested { background: #0b2533; }
+#tested h2 { color: #77e9df; }
+#tested .mo-la__sub { color: #d2e5e8; }
+.tester { box-shadow: 0 18px 54px rgba(13,49,61,.08); }
+.steps li::before { border-color: #087a80; color: #086e78; font-weight: 700; }
+.term { background: #0b1c27; border: 1px solid #274a57; }
+.term__bar { border-color: #274a57; }
+:focus-visible { outline: 3px solid #148c94; outline-offset: 3px; }
+.hero :focus-visible, .nav--tone :focus-visible, .footer--dark :focus-visible { outline-color: #92f5eb; }
+@media (max-width: 639px) {
+  .hero__signature { margin-top: 24px; }
+  .nav--tone.is-open .nav__links { background: #091621; }
+  .nav--tone.is-open .nav__actions { background: #091621; }
+}
+/* A restrained orbital line gives the route study a recognizable ARA signature. */
+.route-stage__art::before, .route-stage__art::after { content: ""; position: absolute; pointer-events: none; left: 12%; right: 12%; top: 50%; height: 25%; border: 1px solid rgba(112,218,222,.19); border-radius: 50%; transform: translateY(-50%) rotate(-22deg); }
+.route-stage__art::after { left: 19%; right: 19%; height: 42%; transform: translateY(-50%) rotate(32deg); border-color: rgba(112,218,222,.13); }
+.route-stage__canvas, .route-stage__fallback { z-index: 1; }
+.test-numbers { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 24px; margin-top: clamp(60px, 9vw, 140px); border-top: 1px solid #36535e; }
+.test-numbers > div { display: grid; gap: 10px; padding-top: 24px; min-width: 0; }
+.test-numbers strong { color: #f4fbfd; font: 600 clamp(34px,4vw,58px)/1 var(--font-display); letter-spacing: -.04em; }
+.test-numbers span { color: #b4c8d0; font-size: 14px; overflow-wrap: anywhere; }
+html[dir="rtl"] .test-numbers span[dir="ltr"] { text-align: right; }
+@media (max-width: 639px) { .test-numbers { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 22px 14px; margin-top: 48px; } .test-numbers > div { padding-top: 18px; } }

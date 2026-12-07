@@ -18,3 +18,5 @@ Review baseline: source commit `626077b95b5a6c9fbb663a09f24325cfd9edda24` plus t
 | Automated regression | `test/website-trust.test.ts`, `test/website-demo.test.ts`, `test/website-experience.test.ts`, suite | Automated coverage only; see final report for actual executed tests and skipped environments |
 
 Maintenance: review both trust languages and generated Pages together when runtime, security posture, release tag, or terms change. Never add real secrets or user transcripts as evidence.
+
+Local verification: `npm run typecheck`, `npm run build`, and `npm test` passed (825 passed, 8 skipped on this environment); Chromium component/demo checks passed at 320–1920 px and EN/FA trust-page navigation checks at 320–1920 px. These are not real-device installation tests. For the first publication attempt at `74f3d9`, CI succeeded and Website generation/build/artifact steps succeeded, but the Pages deployment step failed; its detailed log was not available without authenticated access. A subsequent publication attempt is required.

@@ -361,7 +361,7 @@ def build(lang):
       <div class="grid grid--top">
         <div class="span-5 stack-6">
           <h2 id="install-h">{T('Install in 3 steps', 'نصب در ۳ قدم')}</h2>
-          <p class="t-small">{T("Desktop installation modifies the Antigravity runtime, which Google terms prohibit. Restoration can fail. Read the terms and trust page before installing.", "نصب دسکتاپ runtime آنتی‌گرویتی را تغییر می‌دهد که قوانین گوگل ممنوع می‌دانند. بازیابی ممکن است ناموفق باشد. پیش از نصب قوانین و صفحهٔ اعتماد را بخوانید.")} <a href="trust/">{T("Risks and evidence", "ریسک‌ها و شواهد")}</a></p>
+          <p class="t-small">{T("Desktop installation modifies the Antigravity runtime, which Google terms prohibit. Restoration can fail. Read the terms and trust page before installing.", "نصب دسکتاپ runtime آنتی‌گرویتی را تغییر می‌دهد که قوانین گوگل ممنوع می‌دانند. بازیابی ممکن است ناموفق باشد. پیش از نصب قوانین و صفحهٔ اعتماد را بخوانید.")} <a href="trust/">{T("Read risks and evidence", "خواندن ریسک‌ها و شواهد")}</a></p>
           <ol class="steps">
             <li><b>{T('Download the zip', 'فایل zip را دانلود کنید')}</b><span>{T('From the latest release on GitHub. Extract it anywhere.', 'از آخرین نسخه در GitHub. هر جا خواستید بازش کنید.')}</span></li>
             <li><b>{T('Run install.bat', 'install.bat را اجرا کنید')}</b><span>{T('It attempts to back up and patch Antigravity; review the output and risks.', 'تلاش می‌کند از فایل‌ها پشتیبان بگیرد و Antigravity را وصله کند؛ خروجی و ریسک‌ها را بررسی کنید.')}</span></li>

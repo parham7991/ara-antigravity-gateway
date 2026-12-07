@@ -17,11 +17,20 @@ vi.mock('../src/installer/runtime', () => ({
   projectRoot: () => root,
 }));
 
+// These tests never stop real desktop processes, even on a Windows CI runner.
+vi.mock('../src/installer/system', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/installer/system')>()),
+  isWindows: false,
+  killProcess: vi.fn(),
+  waitUntilGone: async () => true,
+}));
+
 import { archiveState, installClassic, repairClassic, uninstallClassic } from '../src/installer/classic';
 import { inspectBinary } from '../src/installer/binaryPatch';
 import { findClassic, readState } from '../src/installer/targets';
 import { setQuiet } from '../src/installer/ui';
 import { readText } from '../src/installer/asarTools';
+import { main as cliMain } from '../src/cli';
 
 const CLOUD = 'https://daily-cloudcode-pa.googleapis.com';
 const base = path.join(root, 'Local', 'Programs', 'antigravity');
@@ -100,4 +109,57 @@ describe('installer (classic app)', () => {
     expect(fs.existsSync(path.join(res, 'app.asar.ara-orig'))).toBe(false);
     expect(readState()).toBeNull();
   });
+
+  it('refuses purge when the clean archive backup is missing, retaining state and files', async () => {
+    await installClassic(findClassic()!, opts);
+    const target = findClassic()!;
+    const backup = target.asar + '.ara-orig';
+    const held = backup + '.held';
+    fs.renameSync(backup, held);
+    const runtime = path.join(root, 'Local', 'ARA', 'gateway');
+    fs.mkdirSync(runtime, { recursive: true });
+    fs.writeFileSync(path.join(runtime, 'sentinel'), 'preserve');
+    await expect(uninstallClassic(target, { purge: true, launch: false })).rejects.toThrow('clean backup missing');
+    const output = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      expect(await cliMain(['uninstall', '--purge', '--no-launch'])).toBe(2);
+      expect(output.mock.calls.flat().join(' ')).not.toContain('Uninstall steps completed');
+      expect(errors.mock.calls.flat().join(' ')).toContain('clean backup missing');
+    } finally { output.mockRestore(); errors.mockRestore(); }
+    expect(archiveState(target.asar)).toBe('ara');
+    expect(readState()).not.toBeNull();
+    expect(fs.existsSync(path.join(runtime, 'sentinel'))).toBe(true);
+    expect(fs.existsSync(target.lsBinary + '.ara-orig')).toBe(true);
+    fs.renameSync(held, backup);
+    await uninstallClassic(target, { purge: false, launch: false });
+    expect(archiveState(target.asar)).toBe('pristine');
+  });
+
+  it('rejects a mismatched-version backup and preserves install state', async () => {
+    await installClassic(findClassic()!, opts);
+    const target = findClassic()!;
+    const backup = target.asar + '.ara-orig';
+    await makeApp('9.99.0', backup);
+    await expect(uninstallClassic(target, { purge: true, launch: false })).rejects.toThrow('does not match');
+    expect(archiveState(target.asar)).toBe('ara');
+    expect(readState()).not.toBeNull();
+    expect(fs.existsSync(backup)).toBe(true);
+    await makeApp('2.37.0', backup);
+    await uninstallClassic(target, { purge: false, launch: false });
+  });
+
+  it('does not clear state or delete backups when the binary cannot be verified', async () => {
+    await installClassic(findClassic()!, opts);
+    const target = findClassic()!;
+    const live = fs.readFileSync(target.lsBinary);
+    fs.writeFileSync(target.lsBinary, 'unknown synthetic binary');
+    await expect(uninstallClassic(target, { purge: true, launch: false })).rejects.toThrow('URL format is unknown');
+    expect(readState()).not.toBeNull();
+    expect(fs.existsSync(target.asar + '.ara-orig')).toBe(true);
+    fs.writeFileSync(target.lsBinary, live);
+    await uninstallClassic(target, { purge: false, launch: false });
+    expect(readState()).toBeNull();
+  });
+
 });

@@ -1,0 +1,50 @@
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import * as net from 'node:net';
+import { once } from 'node:events';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+vi.mock('../src/installer/runtime', () => ({
+  deployRuntime: vi.fn(() => { throw new Error('deployRuntime must not be called for occupied port'); }),
+  gatewayEntry: () => 'synthetic', cliEntry: () => 'synthetic', projectRoot: () => 'synthetic',
+}));
+import { installClassic } from '../src/installer/classic';
+import { installIde } from '../src/installer/ide';
+import { deployRuntime } from '../src/installer/runtime';
+import type { ClassicTarget, IdeTarget } from '../src/installer/targets';
+
+const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ara-preflight-'));
+let server: net.Server;
+let port: number;
+beforeAll(async () => {
+  vi.stubEnv('LOCALAPPDATA', path.join(root, 'Local'));
+  vi.stubEnv('APPDATA', path.join(root, 'Roaming'));
+  server = net.createServer((socket) => socket.destroy());
+  server.listen(0, '127.0.0.1'); await once(server, 'listening');
+  port = (server.address() as net.AddressInfo).port;
+});
+afterAll(async () => {
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+  vi.unstubAllEnvs(); fs.rmSync(root, { recursive: true, force: true });
+});
+
+describe('occupied-port preflight', () => {
+  it('classic install aborts before runtime deployment or touching the app', async () => {
+    const t: ClassicTarget = { kind: 'classic', base: root, resources: root, asar: path.join(root, 'fixture.asar'), exe: path.join(root, 'fake.exe'), exeName: 'fake-ara-fixture.exe', lsBinary: path.join(root, 'fake-ls.exe') };
+    fs.writeFileSync(t.asar, 'fixture');
+    await expect(installClassic(t, { port, launch: false, autoRepair: false, force: false, nodePath: process.execPath })).rejects.toThrow('unavailable');
+    expect(fs.readFileSync(t.asar, 'utf8')).toBe('fixture');
+    expect(fs.existsSync(t.asar + '.ara-orig')).toBe(false);
+    expect(vi.mocked(deployRuntime)).not.toHaveBeenCalled();
+    expect(server.listening).toBe(true);
+  });
+  it('IDE install aborts before runtime deployment or editing settings', async () => {
+    const t: IdeTarget = { kind: 'ide', base: root, exe: path.join(root, 'fake.exe'), exeName: 'fake-ara-fixture.exe', settingsFile: path.join(root, 'settings.json') };
+    fs.writeFileSync(t.settingsFile, '{"kept":true}');
+    await expect(installIde(t, { port, nodePath: process.execPath, launch: false })).rejects.toThrow('unavailable');
+    expect(fs.readFileSync(t.settingsFile, 'utf8')).toBe('{"kept":true}');
+    expect(vi.mocked(deployRuntime)).not.toHaveBeenCalled();
+    expect(server.listening).toBe(true);
+  });
+});

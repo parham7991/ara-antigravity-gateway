@@ -222,6 +222,34 @@ function cloudPost(model: string, stream: boolean, body: unknown): Promise<{ sta
   return post(`/v1internal:${action}`, { model, request: body });
 }
 
+
+describe('first-run path through the gateway (synthetic provider, real loopback sockets)', () => {
+  it('adds a model, tests it, then handles an IDE-shaped generation separately', async () => {
+    const id = 'first-run-fixture';
+    const form = { provider: 'openai', id, displayName: id, apiKey: 'synthetic-first-run-key', apiUrl: `http://127.0.0.1:${upA.port}/v1/chat/completions` };
+    try {
+      expect(upA.state.dials).toBe(0);
+      const saved = await post('/api/models', form);
+      expect(saved.status).toBe(200);
+      expect(JSON.parse(saved.text).saved).toBe(id);
+      expect(upA.state.dials).toBe(0); // Saving does not call the provider.
+      const listed = await get('/api/models');
+      expect(listed.text).toContain(id);
+      expect(listed.text).not.toContain('synthetic-first-run-key');
+      const tested = await post('/api/models/test', form);
+      expect(tested.status).toBe(200);
+      expect(JSON.parse(tested.text).ok).toBe(true);
+      expect(upA.state.dials).toBe(1);
+      const answer = await cloudPost('custom-openai-first-run-fixture', false, chatBody);
+      expect(answer.status).toBe(200);
+      expect(answer.text).toContain('pong-model-a');
+      expect(upA.state.dials).toBe(2);
+    } finally {
+      await post('/api/models/delete', { name: 'models/' + id });
+    }
+  }, 15_000);
+});
+
 describe('proxy end-to-end rotation (real sockets)', () => {
   it('non-stream: 429 -> 401 down the chain -> fallback answers the client', async () => {
     upA.state.handler = status(429);

@@ -110,7 +110,7 @@ async function cmdUninstall(flags: Args['flags']): Promise<void> {
   } else {
     throw new UserError('Antigravity was not found - nothing to restore.');
   }
-  console.log(color.green('\n  Original Antigravity restored.\n'));
+  console.log(color.green('\n  Uninstall steps completed. Review the output and verify Antigravity before use.\n'));
 }
 
 async function cmdRepair(flags: Args['flags']): Promise<void> {
@@ -166,7 +166,7 @@ export async function main(argv: string[]): Promise<number> {
         await cmdStart(flags);
         return -1; // keep running
       case 'stop': {
-        const okStop = await S.requestShutdown(portOf(flags));
+        const okStop = await S.shutdownIdentifiedGateway(portOf(flags));
         console.log(okStop ? 'Gateway stopped.' : 'Gateway was not running.');
         break;
       }

@@ -59,8 +59,10 @@ function setSetting(file: string, url: string | null): void {
 
 export async function installIde(t: IdeTarget, opt: { port: number; nodePath: string; launch: boolean }): Promise<void> {
   step(1, 4, 'Installing gateway runtime');
-  await S.requestShutdown(readState()?.port || opt.port);
-  await S.freePort(opt.port);
+  const priorPort = readState()?.port;
+  if (priorPort && priorPort !== opt.port) await S.shutdownIdentifiedGateway(priorPort);
+  const available = await S.freePort(opt.port);
+  if (!available.freed) throw new UserError(`Port ${opt.port} is unavailable: ${available.blocker || 'unknown blocker'}.`, 'Choose an unused port; unrelated processes were not terminated.');
   const rt = deployRuntime();
   ok(rt);
 
@@ -98,7 +100,7 @@ export async function installIde(t: IdeTarget, opt: { port: number; nodePath: st
 export async function uninstallIde(t: IdeTarget): Promise<void> {
   const port = readState()?.port || 50999;
   step(1, 3, 'Stopping gateway');
-  await S.requestShutdown(port);
+  await S.shutdownIdentifiedGateway(port);
   S.removeStartupEntry(TASK_RESIDENT);
   ok('stopped');
   step(2, 3, `Removing ${KEY}`);

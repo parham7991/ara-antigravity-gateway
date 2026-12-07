@@ -3,7 +3,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { appVersion } from '../platform/version';
 import * as A from './asarTools';
-import { inspectBinary, patchBinary } from './binaryPatch';
+import { inspectBinary, patchBinary, unpatchBinary } from './binaryPatch';
 import { NEW_SUFFIX, ORIG_SUFFIX, PREV_SUFFIX, TASK_REPAIR } from './constants';
 import { assertValidJs, buildLauncher, detectState, patchLanguageServer, patchLsDefaults, patchMain, PatchState } from './patches';
 import { deployRuntime, gatewayEntry, cliEntry } from './runtime';
@@ -99,14 +99,14 @@ function ensureLsBackup(t: ClassicTarget): Buffer | null {
 }
 
 async function stopEverything(t: ClassicTarget, port: number): Promise<void> {
+  const port0 = await S.freePort(port);
+  if (!port0.freed) {
+    throw new UserError(`Port ${port} is unavailable: ${port0.blocker || 'unknown blocker'}.`, `Choose an unused port or stop the known gateway; unrelated processes were not terminated.`);
+  }
   S.killProcess(t.exeName);
   S.killProcess('language_server.exe');
   if (!(await S.waitUntilGone([t.exeName, 'language_server.exe']))) {
     throw new UserError('Antigravity is still running.', 'Close it (also from the system tray) and try again.');
-  }
-  const port0 = await S.freePort(port);
-  if (!port0.freed && port0.blocker) {
-    throw new UserError(`Port ${port} is used by ${port0.blocker}.`, `Close that program or install with a different port: install.bat --port 51000`);
   }
   if (S.isWindows) await S.sleep(800);
 }
@@ -141,8 +141,9 @@ export async function installClassic(t: ClassicTarget, opt: InstallOptions): Pro
   try {
     step(1, total, 'Installing gateway runtime');
     const prevState = readState();
-    if (prevState && prevState.port !== opt.port) await S.requestShutdown(prevState.port);
-    await S.freePort(opt.port);
+    if (prevState && prevState.port !== opt.port) await S.shutdownIdentifiedGateway(prevState.port);
+    const available = await S.freePort(opt.port);
+    if (!available.freed) throw new UserError(`Port ${opt.port} is unavailable: ${available.blocker || 'unknown blocker'}.`, 'Choose an unused port; unrelated processes were not terminated.');
     const rt = deployRuntime();
     ok(rt);
 
@@ -244,30 +245,45 @@ export async function uninstallClassic(t: ClassicTarget, opts: { purge: boolean;
 
   step(2, 4, 'Restoring app.asar');
   const orig = origAsar(t);
-  if (archiveState(t.asar) === 'pristine') {
-    ok('already original');
-  } else if (fs.existsSync(orig) && archiveState(orig) === 'pristine') {
+  if (!archiveVersion(t.asar) || !A.readText(t.asar, 'dist/main.js')) {
+    throw new UserError('Cannot verify app.asar: archive or version is unreadable.', 'Backups and install state were preserved.');
+  }
+  const liveState = archiveState(t.asar);
+  if (liveState === 'pristine') {
+    ok('no known patch markers found');
+  } else if (liveState === 'ara' && fs.existsSync(orig) && archiveState(orig) === 'pristine') {
+    const liveVersion = archiveVersion(t.asar);
+    const backupVersion = archiveVersion(orig);
+    if (!liveVersion || !backupVersion || liveVersion !== backupVersion) {
+      throw new UserError('Cannot safely restore app.asar: backup version is missing or does not match.', 'Backups and install state were preserved. Reinstall Antigravity or investigate before retrying.');
+    }
     const tmp = t.asar + NEW_SUFFIX;
     copyArchive(orig, tmp);
     await swapArchive(t, tmp);
-    ok('restored from backup');
+    if (archiveState(t.asar) !== 'pristine') throw new UserError('Could not verify the restored archive.', 'Backups and install state were preserved; inspect the files.');
+    ok('restored from matching-version backup');
   } else {
-    warn('No clean backup found. Reinstall Antigravity to get original files.');
+    throw new UserError('Cannot safely restore app.asar: clean backup missing or the live archive has a foreign modification.', 'Backups and install state were preserved. Reinstall Antigravity or investigate before retrying.');
   }
 
   step(3, 4, 'Restoring language_server.exe');
-  if (fs.existsSync(t.lsBinary)) {
-    const live = fs.readFileSync(t.lsBinary);
-    if (inspectBinary(live).kind === 'patched') {
-      const b = origLs(t);
-      if (fs.existsSync(b) && inspectBinary(fs.readFileSync(b)).kind === 'original') fs.copyFileSync(b, t.lsBinary);
-      else {
-        const { unpatchBinary } = await import('./binaryPatch');
-        fs.writeFileSync(t.lsBinary, unpatchBinary(live).buf);
-      }
-      ok('restored');
-    } else ok('already original');
+  if (!fs.existsSync(t.lsBinary)) {
+    throw new UserError('Cannot verify language_server.exe: file is missing.', 'Backups and install state were preserved. Check the installation or reinstall Antigravity.');
   }
+  const live = fs.readFileSync(t.lsBinary);
+  const lsState = inspectBinary(live);
+  if (lsState.kind === 'patched') {
+    // Undo only ARA's known URL bytes in the live binary. An old backup may be
+    // from another Antigravity build, so never blindly replace the entire file.
+    const restored = unpatchBinary(live);
+    if (!restored.changed || inspectBinary(restored.buf).kind !== 'original') {
+      throw new UserError('Cannot verify the language server URL restoration.', 'Backups and install state were preserved.');
+    }
+    fs.writeFileSync(t.lsBinary, restored.buf);
+    if (inspectBinary(fs.readFileSync(t.lsBinary)).kind !== 'original') throw new UserError('Could not verify the written language server URL.');
+    ok('ARA URL restored; verify the application before relying on it');
+  } else if (lsState.kind === 'original') ok('known original URL found');
+  else throw new UserError('Cannot verify language_server.exe: its URL format is unknown.', 'Backups and install state were preserved. Check the installation or reinstall Antigravity.');
 
   step(4, 4, 'Cleaning up');
   S.removeStartupEntry(TASK_REPAIR);

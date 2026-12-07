@@ -2,6 +2,7 @@ import * as path from 'path';
 import * as cp from 'child_process';
 import * as fs from 'fs';
 import * as http from 'http';
+import * as net from 'net';
 
 export const isWindows = process.platform === 'win32';
 
@@ -124,26 +125,38 @@ function imageOf(pid: number): string | null {
   }
 }
 
-/**
- * Stop a gateway on `port`: ask nicely first, then end leftover node.exe
- * listeners (e.g. a proxy started by an older mod). Other programs are left alone.
- */
+/** Stop only a service identifying itself as ARA. This is a protocol check,
+ * not authentication against a malicious local process. Never kill by PID. */
+export async function shutdownIdentifiedGateway(port: number): Promise<boolean> {
+  const h = await getHealth(port);
+  if (!h || h.service !== 'ara-gateway') return false;
+  return requestShutdown(port);
+}
+
+/** Check whether the IPv4 loopback address used by the gateway is bindable. */
+export function isLoopbackPortFree(port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const probe = net.createServer();
+    probe.once('error', () => resolve(false));
+    probe.listen({ port, host: '127.0.0.1', exclusive: true }, () => probe.close(() => resolve(true)));
+  });
+}
+
+/** Attempt graceful shutdown only for an identified gateway; never terminate
+ * a process merely because its executable is named node. Binding is checked on
+ * every platform; another process can still race to bind after this check. */
 export async function freePort(port: number): Promise<{ freed: boolean; blocker?: string }> {
-  if (await requestShutdown(port)) await sleep(1200);
-  for (const pid of pidsOnPort(port)) {
-    const image = imageOf(pid);
-    if (image && /^node(\.exe)?$/i.test(image)) {
-      try {
-        process.kill(pid);
-      } catch {
-        /* gone */
-      }
-    } else if (image) {
-      return { freed: false, blocker: `${image} (pid ${pid})` };
+  if (await isLoopbackPortFree(port)) return { freed: true };
+  if (await shutdownIdentifiedGateway(port)) {
+    // Give the gateway time to close. Bound the wait; never force-kill a PID.
+    for (let i = 0; i < 12; i++) {
+      await sleep(100);
+      if (await isLoopbackPortFree(port)) return { freed: true };
     }
   }
-  await sleep(300);
-  return { freed: pidsOnPort(port).length === 0 };
+  const pid = pidsOnPort(port)[0];
+  const image = pid ? imageOf(pid) : null;
+  return { freed: false, blocker: pid ? `${image || 'process'} (pid ${pid})` : 'another listener or an unavailable loopback port' };
 }
 
 /** rename with retries: Windows keeps files locked for a moment after a process exits. */

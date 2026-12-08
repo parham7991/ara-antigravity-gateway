@@ -41,6 +41,7 @@ The token budget is off by default; `hardStop` defaults to false. Counts may be 
 | 429 | Stop/reduce requests, inspect the provider's wait/reset guidance and billing, and follow its policy. Different configured models or keys may share one account limit. |
 | 502 or empty answer on main | The upstream may have returned no usable content or the connection failed. Check endpoint/model and sanitized logs; retry only if appropriate and be aware it may cost more. |
 | Stream ends after partial output | Treat the answer as incomplete; a client may not visibly render the SSE error. Check the provider and connection before retrying. Do not assume any partial tool invocation completed. |
+| Tool call rejected, malformed or incomplete | Check the declared tool schema, model/provider support and sanitized error; reduce the case to synthetic arguments. After an interrupted stream, do not assume an incomplete tool ran. Translators cover selected formats, not every vendor dialect. |
 | Budget still exceeded | Check whether it was enabled, `hardStop`, model/global scopes, concurrent requests and provider invoice. The local token limit is not a guaranteed bill cap. |
 
 Do not paste credentials, prompts, private code or raw unreviewed logs in public issues. Provider error bodies and configured URLs may contain sensitive information.

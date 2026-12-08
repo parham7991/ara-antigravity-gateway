@@ -1,10 +1,14 @@
 # Architecture
 
+[فارسی: نمای معماری](ARCHITECTURE.fa.md) · [Trust and limitations](TRUST.md) · [Engine compatibility](ENGINE-COMPATIBILITY.md) · [Recovery](plans/part-4-recovery-guide.md)
+
+This page describes current main source, not the v3.7.0 ZIP. It is an overview, not a guarantee of safety, recovery or provider compatibility.
+
 ## Pieces
 
 | Part | Where | Job |
 |---|---|---|
-| Gateway | `src/gateway/` | HTTP server on `127.0.0.1:<port>`. Serves the dashboard, answers Antigravity's model list, translates requests to OpenAI / Anthropic / Gemini / Ollama formats, and forwards everything else to Google untouched. |
+| Gateway | `src/gateway/` | HTTP server on `127.0.0.1:<port>`. Serves the dashboard, answers Antigravity's model list, translates requests to OpenAI / Anthropic / Gemini / Ollama formats, and forwards other traffic to Google; some non-generation responses can be modified. |
 | Launcher | `src/gateway/launcher.ts` | Process entry. Avoids double starts, writes `active_port` and `gateway.pid`, runs the watchdog. |
 | Installer | `src/installer/` | Finds Antigravity, backs up, patches, packs, swaps, restores. |
 | Platform | `src/platform/` | Data paths, logging, key store, version. |
@@ -23,33 +27,22 @@
    is replaced in place by `http://localhost:<port>/v1internal/xxx…`. The replacement has the same length,
    so no offsets move. The gateway strips `/v1internal/x+` before routing.
 
-Both JS files are compiled with `vm.Script` before packing. A syntax error aborts the install, and nothing on disk changes.
+Both JS files are compiled with `vm.Script` before packing. Syntax checks are one precondition, not a transactional guarantee: other operations or backups may already have changed files if installation later fails.
 
 ## Packing
 
 `asarTools.packLike()` rebuilds the archive with the **same packed/unpacked layout** as the original.
-Native modules and binaries stay in `app.asar.unpacked`, exactly where Electron expects them. The new archive is written as
-`app.asar.ara-new`, verified, and then swapped in:
-
-```
-app.asar      -> app.asar.ara-prev
-app.asar.ara-new -> app.asar
-(delete .ara-prev)
-```
-
-If any rename fails, the previous archive is put back. Renames retry for a few seconds, because Windows keeps
-file handles open briefly after a process exits.
+Native modules and binaries stay in `app.asar.unpacked`, exactly where Electron expects them. A staged archive and its unpacked directory are published by separate renames; the previous pair is retained in a unique `.ara-history-*` directory. A `.ara-operation` marker records an in-progress Classic install/uninstall. Failures or interruption can leave stages, history or a mixed state that require manual review; the pair and binary are **not** one atomic transaction. Renames retry briefly. Preserve all recovery files and follow the [recovery guide](plans/part-4-recovery-guide.md); do not blindly retry or remove a marker. See `archiveRecovery.ts`, `binaryRecovery.ts` and `operationMarker.ts`.
 
 ## State detection
 
 `detectState(main.js, languageServer.js)` returns:
 
-- `pristine`: no markers. This copy is safe to use as the backup.
+- `pristine`: no recognized markers. The installer treats this as a candidate for backup, not proof the archive is original or unmodified.
 - `ara`: our markers.
 - `foreign`: markers from other community patches, or a replaced `dist`. Such an archive is never used as a backup. The installer falls back to `app.asar.ara-orig` or `app.asar.backup` if they're clean, and otherwise asks you to reinstall Antigravity.
 
-After an Antigravity update the live archive is pristine again, at a new version, so it becomes the new backup.
-That's what `repair` (and the auto-repair startup entry) relies on.
+After some Antigravity updates the live archive may appear pristine at a new version and be considered for backup/repair; updates and binary compatibility are not guaranteed. Unknown binaries and interrupted operations can block repair.
 
 ## Tool calls
 
@@ -69,8 +62,7 @@ call coming back from a model to them:
 The declarations are stored per request with `AsyncLocalStorage`, so two Antigravity windows on one gateway
 never see each other's tools. When a request has no declarations (old builds), the legacy name tables are used.
 
-Streams are buffered per call and emitted when the provider signals the end of the tool call. A stream that
-closes without a finish signal is flushed, so the call still reaches the IDE. Tool results go back to the model
+Streams are buffered per call and emitted when the provider signals the end of the tool call. The normal OpenAI stream close path may flush a buffered call without a finish signal; in the tested timeout path incomplete buffered calls are discarded. Other clients and failure modes are not universally verified. Tool results go back to the model
 paired with the id of the call they answer.
 
 `test/fixtures/antigravity-app-tools.json` holds the real 2.37 declarations. The tests fuzz every tool with
@@ -86,9 +78,7 @@ broken arguments and check that the result is accepted by the declared schema.
 
 ## Local guard
 
-Every request is checked before routing. `Host` must be `127.0.0.1`, `localhost` or `[::1]` (any port),
-and `Origin`, if present, must be local too. Anything else gets `403`. This stops a web page from using DNS
-rebinding to reach your API keys through the gateway.
+Requests are checked before routing. If `Host` is present it must be a valid loopback authority. If `Origin` is present it must be HTTP and match the Host hostname and port exactly; absent Origin is permitted. Rejected requests get `403`. These checks reduce certain browser-origin risks but are not local-process authentication, and are not a complete security guarantee. See `localGuard.ts` and its tests.
 
 ## Guards (3.7)
 
@@ -109,5 +99,4 @@ The hook layer of the brake lives in `phone/hub.ts` (`onPreToolUse`), so it also
 - `keyring.key`: 32-byte data key, owner-only
 - `unified_key.json`, `active_port`, `gateway.pid`, `logs/`
 
-Encryption keeps keys out of plain sight in backups and screenshots. It can't protect against malware running
-as your own user, and nothing local can.
+New key writes on main fail when encryption is unavailable, while old reversible Base64 values can still be read; existing plaintext can remain plaintext. The v3.7.0 release can create new Base64 fallback values. Keyring, backups and logs are sensitive; encryption does not protect against malware running as the same user. See [trust](TRUST.md).

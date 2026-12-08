@@ -3,6 +3,17 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## Unreleased — main source only
+
+Changes below are not in the existing `v3.7.0` Windows ZIP; the unchanged package version does not identify these fixes. Older entries are historical release notes and may contain claims superseded by current [trust](docs/TRUST.md) and [engine](docs/ENGINE-COMPATIBILITY.md) guidance.
+
+### Changed and fixed
+- Updated first-run provider tests to require recognizable nonblank text, handle representative Google replies and use the configured Anthropic messages endpoint. Provider test and model-list redirects are rejected; configure the final URL directly.
+- Corrected the Anthropic endpoint used for the ARA compaction judge and prevented judge redirects. Behavior is tested with synthetic fixtures, not all real providers.
+- Added limited engine retry, timeout and stream handling, budget checks and compatibility guidance. Local token budgets are not billing caps; compatibility remains conditional.
+- Added fail-closed credential writes, local request checks, selected remote file-reference restrictions, installer interruption markers and recovery/migration tooling. These measures are not a complete security audit or atomic multi-file recovery.
+- Added contribution guidance, public-report templates and a roadmap; real newcomer PR acceptance remains unverified.
+
 ## [3.7.0] - 2026-12-06
 
 ### Added

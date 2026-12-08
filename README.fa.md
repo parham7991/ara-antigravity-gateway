@@ -69,6 +69,9 @@ Runtime: `%LOCALAPPDATA%\ARA\gateway`؛ وضعیت نصب: `%LOCALAPPDATA%\ARA\s
 
 ## توسعه
 
+برای checkout آزمایشی، مسیر PR و کارهای پیشنهادی [راهنمای مشارکت](CONTRIBUTING.fa.md) و [نقشهٔ راه](ROADMAP.md) را ببینید. نصاب را برای راه‌اندازی توسعه اجرا نکنید.
+
+
 ```bash
 npm ci
 npm run typecheck

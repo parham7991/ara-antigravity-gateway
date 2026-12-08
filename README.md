@@ -74,6 +74,9 @@ Runtime: `%LOCALAPPDATA%\ARA\gateway`; state: `%LOCALAPPDATA%\ARA\state.json`; m
 
 ## Development
 
+For a safe development checkout, PR process and starter tasks, see [Contributing](CONTRIBUTING.md) and the [roadmap](ROADMAP.md). Do not run the installer as development setup.
+
+
 ```bash
 npm ci
 npm run typecheck

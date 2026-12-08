@@ -60,9 +60,10 @@ describe('occupied-port preflight', () => {
   });
   it('IDE install aborts before runtime deployment or editing settings', async () => {
     const t: IdeTarget = { kind: 'ide', base: root, exe: path.join(root, 'fake.exe'), exeName: 'fake-ara-fixture.exe', settingsFile: path.join(root, 'settings.json') };
-    fs.writeFileSync(t.settingsFile, '{"kept":true}');
+    const input = JSON.stringify({ kept: true, 'jetski.cloudCodeUrl': `http://127.0.0.1:${port}` });
+    fs.writeFileSync(t.settingsFile, input);
     await expect(installIde(t, { port, nodePath: process.execPath, launch: false })).rejects.toThrow('unavailable');
-    expect(fs.readFileSync(t.settingsFile, 'utf8')).toBe('{"kept":true}');
+    expect(fs.readFileSync(t.settingsFile, 'utf8')).toBe(input);
     expect(vi.mocked(deployRuntime)).not.toHaveBeenCalled();
     expect(server.listening).toBe(true);
   });

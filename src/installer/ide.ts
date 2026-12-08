@@ -39,25 +39,24 @@ export function parseJsonc(text: string): Record<string, unknown> {
   return out.trim() ? JSON.parse(out) : {};
 }
 
-function setSetting(file: string, url: string | null): void {
-  let obj: Record<string, unknown> = {};
-  if (fs.existsSync(file)) {
-    const raw = fs.readFileSync(file, 'utf-8');
-    try {
-      obj = parseJsonc(raw);
-    } catch {
-      throw new UserError(`settings.json is not valid JSON: ${file}`, 'Fix or delete that file, then try again.');
-    }
-    if (!fs.existsSync(file + '.ara-orig')) fs.writeFileSync(file + '.ara-orig', raw);
-  } else {
-    fs.mkdirSync(require('path').dirname(file), { recursive: true });
+/** The installer never rewrites a user's entire JSONC settings file. */
+function requireIdeEndpoint(file: string, port: number): void {
+  let settings: Record<string, unknown>;
+  try {
+    settings = parseJsonc(fs.readFileSync(file, 'utf8'));
+    if (!settings || typeof settings !== 'object' || Array.isArray(settings)) throw new Error('invalid object');
+  } catch {
+    throw new UserError('IDE settings are missing or unreadable; installation stopped.',
+      'Close the IDE and privately back up settings.json. Review or create it manually, then set only jetski.cloudCodeUrl and retry.');
   }
-  if (url === null) delete obj[KEY];
-  else obj[KEY] = url;
-  fs.writeFileSync(file, JSON.stringify(obj, null, 4) + '\n');
+  if (settings[KEY] !== `http://127.0.0.1:${port}`) {
+    throw new UserError('Set the IDE gateway endpoint manually before installation.',
+      `Close the IDE, privately back up settings.json, and set only ${KEY} to http://127.0.0.1:${port}. Keep all other settings and retry.`);
+  }
 }
 
 export async function installIde(t: IdeTarget, opt: { port: number; nodePath: string; launch: boolean }): Promise<void> {
+  requireIdeEndpoint(t.settingsFile, opt.port);
   step(1, 4, 'Installing gateway runtime');
   const priorPort = readState()?.port;
   const available = await S.freePort(opt.port);
@@ -66,9 +65,8 @@ export async function installIde(t: IdeTarget, opt: { port: number; nodePath: st
   const rt = deployRuntime();
   ok(rt);
 
-  step(2, 4, `Pointing the IDE at the gateway (${KEY})`);
-  setSetting(t.settingsFile, `http://127.0.0.1:${opt.port}`);
-  ok(t.settingsFile);
+  step(2, 4, `IDE endpoint was configured manually (${KEY})`);
+  ok('settings file left unchanged');
 
   step(3, 4, 'Starting gateway at logon');
   S.createStartupEntry(TASK_RESIDENT, opt.nodePath, [gatewayEntry(rt)], { ARA_RESIDENT: '1', ARA_PORT: String(opt.port) });

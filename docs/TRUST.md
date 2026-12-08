@@ -28,7 +28,7 @@ The installer attempts to back up original files and restore them during uninsta
 
 ## Keys at rest
 
-For current source and the `v3.7.0` tag, the keystore normally uses AES-256-GCM with a locally stored keyring. If encryption is unavailable, it can fall back to **reversible Base64 encoding**, which is not encryption. The keyring on the same device is not a defense against malware running as the same user. Older/plaintext formats can also exist. See [keystore implementation](../src/platform/keystore.ts) and [tests](../test/keystore.test.ts).
+For current source and the `v3.7.0` tag, the keystore normally uses AES-256-GCM with a locally stored keyring. If encryption is unavailable, it can fall back to **reversible Base64 encoding**, which is not encryption. The keyring on the same device is not a defense against malware running as the same user. Older/plaintext formats can also exist. In newer main, loading an existing plaintext model file no longer automatically rewrites it for encryption; plaintext remains readable on disk until a separate write. This is not a secure migration or a claim that later writes are safe. See [keystore implementation](../src/platform/keystore.ts) and [tests](../test/keystore.test.ts).
 
 The fallback is a known limitation, not a fix. A fail-closed design and safe handling of existing keys need implementation, testing and a separate release. Do not paste real keys into an issue or diagnostic report.
 

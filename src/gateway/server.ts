@@ -812,33 +812,9 @@ function loadCustomModels(): CustomModel[] {
     const parsed = JSON.parse(content) as { models?: CustomModel[] };
     const models = parsed.models || [];
 
-    // Auto-migration check
-    const needsMigration = models.some(
-      (m) =>
-        !m.encrypted &&
-        m.apiKey &&
-        m.apiKey !== 'none' &&
-        !m.apiKey.startsWith('enc:') &&
-        !m.apiKey.startsWith('fallback:'),
-    );
-    if (needsMigration) {
-      log.info('[Proxy] Plaintext custom_models.json detected. Migrating to encrypted format...');
-      cryptoStore.backupFile(filePath);
-      const encryptedModels = cryptoStore.encryptModels(models as unknown as Parameters<typeof cryptoStore.encryptModels>[0]);
-      try {
-        fs.writeFileSync(filePath, JSON.stringify({ models: encryptedModels }, null, 2), { encoding: 'utf-8', mode: 0o600 });
-        try {
-          fs.chmodSync(filePath, 0o600);
-        } catch {
-          // non-POSIX (Windows) - ignore
-        }
-        log.info('[Proxy] Successfully migrated custom_models.json to encrypted format.');
-        return cryptoStore.decryptModels(encryptedModels) as unknown as CustomModel[];
-      } catch (err) {
-        log.error('[Proxy] Failed to write encrypted custom_models.json during migration:', err);
-      }
-    }
-
+    // Loading must not migrate or rewrite user data: the previous best-effort
+    // backup and direct write could destroy a model file on I/O failure.
+    // Legacy plaintext remains plaintext until a safe migration is designed.
     const decrypted = cryptoStore.decryptModels(models as unknown as Parameters<typeof cryptoStore.decryptModels>[0]) as unknown as CustomModel[];
 
     // Validate all models
@@ -1366,13 +1342,13 @@ export function handleCustomModelRequest(
     return true;
   };
 
-  /** Part 25: every model in the chain failed - report honestly, no secrets. */
-  const allFailed = (lastStatus: number, lastBody: string): void => {
+  /** When the chain fails, omit the raw upstream response body. */
+  const allFailed = (lastStatus: number): void => {
     const finalAttempts = [...attempts, { model: model.displayName, reason: `HTTP ${lastStatus}` }];
     recordFrom(false, finalAttempts);
     const list = finalAttempts.map((a, i) => `${i + 1}. ${a.model}: ${a.reason}`).join('\n');
     log.error(`[Router] All configured AI providers failed:\n${list}`);
-    const message = `All configured AI providers failed.\n\nAttempted:\n${list}\n\nLast upstream response:\n${lastBody.substring(0, 500)}`;
+    const message = `All configured AI providers failed.\n\nAttempted:\n${list}\n\nUpstream response details omitted for privacy.`;
     if (gwMode) {
       if (!res.headersSent) res.writeHead(lastStatus, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ type: 'error', error: { type: 'api_error', message } }));
@@ -1404,7 +1380,7 @@ export function handleCustomModelRequest(
     const giveUp = (): void => {
       if (fallbackToNext(where, 'prompt too long for context window')) return;
       if (attempts.length > 0 && !res.headersSent) {
-        allFailed(status, rawBody);
+        allFailed(status);
         return;
       }
       if (!res.headersSent) res.writeHead(status, { 'Content-Type': 'application/json' });
@@ -1654,7 +1630,7 @@ export function handleCustomModelRequest(
           if (verdict.switch && fallbackToNext('Stream API error', `${apiRes.statusCode} ${verdict.reason}`)) return;
           // Part 25: end of a chain - report every attempt honestly.
           if (attempts.length > 0 && !res.headersSent) {
-            allFailed(apiRes.statusCode!, errorBody);
+            allFailed(apiRes.statusCode!);
             return;
           }
           recordFrom(false, [...attempts, { model: model.displayName, reason: `${apiRes.statusCode} ${verdict.reason}` }]);
@@ -1956,7 +1932,7 @@ export function handleCustomModelRequest(
           if (verdict.switch && fallbackToNext('API error', `${apiRes.statusCode} ${verdict.reason}`)) return;
           // Part 25: end of a chain - report every attempt honestly.
           if (attempts.length > 0 && !res.headersSent) {
-            allFailed(apiRes.statusCode!, body);
+            allFailed(apiRes.statusCode!);
             return;
           }
           recordFrom(false, [...attempts, { model: model.displayName, reason: `${apiRes.statusCode} ${verdict.reason}` }]);
@@ -2074,7 +2050,7 @@ export function handleCustomModelRequest(
           // next model in the chain gets a chance before giving up.
           if (fallbackToNext('Unmappable response', (e as Error).message)) return;
           if (attempts.length > 0 && !res.headersSent) {
-            allFailed(502, `Unmappable response: ${(e as Error).message}`);
+            allFailed(502);
             return;
           }
           endError(500, 'api_error', 'Failed to translate model response');
@@ -2111,7 +2087,7 @@ export function handleCustomModelRequest(
     if (fallbackToNext('Timeout', `${REQUEST_TIMEOUT_MS}ms`)) return;
     // Part 25: end of a chain - report every attempt honestly.
     if (attempts.length > 0 && !res.headersSent) {
-      allFailed(504, `Request timeout after ${REQUEST_TIMEOUT_MS / 1000}s`);
+      allFailed(504);
       return;
     }
     recordFrom(false, [...attempts, { model: model.displayName, reason: `timeout after ${REQUEST_TIMEOUT_MS / 1000}s` }]);
@@ -2160,7 +2136,7 @@ export function handleCustomModelRequest(
     if (fallbackToNext('Network error', err.message)) return;
     // Part 25: end of a chain - report every attempt honestly.
     if (attempts.length > 0 && !res.headersSent) {
-      allFailed(502, `Network error: ${err.message}`);
+      allFailed(502);
       return;
     }
     recordFrom(false, [...attempts, { model: model.displayName, reason: err.message }]);
@@ -2815,7 +2791,7 @@ function handleRequest(req: http.IncomingMessage, res: http.ServerResponse): voi
   req.url = req.url!.replace(/\/v1internal\/x+(?=[:/?]|$)/, '');
 
   if (!isLocalRequest(req)) {
-    log.warn(`[Proxy] Blocked non-local request: ${req.method} ${req.url} host=${req.headers.host} origin=${req.headers.origin}`);
+    log.warn('[Proxy] Blocked non-local request');
     res.writeHead(403, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ error: { message: 'ARA Gateway only accepts requests from this computer.' } }));
     return;
@@ -2876,7 +2852,7 @@ function handleRequest(req: http.IncomingMessage, res: http.ServerResponse): voi
     if (bodyLength > MAX_BODY_SIZE) {
       if (!bodyRejected) {
         bodyRejected = true;
-        log.warn(`[Proxy] Request body exceeds ${MAX_BODY_SIZE / 1024 / 1024}MB limit (${req.method} ${req.url})`);
+        log.warn(`[Proxy] Request body exceeds ${MAX_BODY_SIZE / 1024 / 1024}MB limit`);
         req.destroy();
         if (!res.headersSent) {
           res.writeHead(413, { 'Content-Type': 'application/json' });
@@ -2895,7 +2871,7 @@ function handleRequest(req: http.IncomingMessage, res: http.ServerResponse): voi
     const fullBody = Buffer.concat(bodyChunks);
     const bodyStr = fullBody.toString('utf-8');
 
-    log.info(`[Proxy] Request: ${req.method} ${req.url}`);
+    log.info('[Proxy] Request received');
 
     // 0. Dashboard UI + model management API (must run before the /models
     //    list interception below, which also matches /api/models).

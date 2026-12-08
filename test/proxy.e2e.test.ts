@@ -49,6 +49,7 @@ vi.mock('../src/platform/keystore', () => ({
 
 import { startProxy, stopProxy, getProxyPort, generateModelPlaceholderId } from '../src/gateway/server';
 import { smartHealth } from '../src/gateway/smartHealth';
+import log from '../src/platform/log';
 import type { CustomModel } from '../src/gateway/server';
 import * as crypto from 'crypto';
 import { pathToFileURL } from 'node:url';
@@ -224,6 +225,53 @@ function cloudPost(model: string, stream: boolean, body: unknown): Promise<{ sta
 }
 
 
+describe('model reads preserve existing storage (synthetic fixture)', () => {
+  it('does not automatically rewrite plaintext model storage while listing models', async () => {
+    const file = path.join(h.home, '.ara', 'gateway', 'custom_models.json');
+    const saved = fs.readFileSync(file);
+    const fixture = JSON.stringify({ metadata: { preserve: true }, models: [modelCfg('model-a', upA.port)] }, null, 3) + '\n';
+    try {
+      fs.writeFileSync(file, fixture);
+      const response = await get('/api/models');
+      expect(response.status).toBe(200);
+      expect(response.text).toContain('model-a');
+      expect(fs.readFileSync(file, 'utf8')).toBe(fixture);
+    } finally { fs.writeFileSync(file, saved); }
+  });
+});
+
+describe('request logging privacy (synthetic values, real loopback)', () => {
+  it('does not log a sensitive URL when rejecting an oversized request', async () => {
+    vi.mocked(log.warn).mockClear();
+    const marker = 'SYNTHETIC-oversize-query-9912';
+    await new Promise<void>((resolve, reject) => {
+      const body = Buffer.alloc(10 * 1024 * 1024 + 1, 'x');
+      const req = http.request({ host: '127.0.0.1', port: getProxyPort(), path: '/?token=' + marker, method: 'POST', headers: { 'content-length': body.length } }, (res) => { res.resume(); res.on('end', resolve); });
+      req.on('error', (err: NodeJS.ErrnoException) => err.code === 'ECONNRESET' || err.code === 'EPIPE' ? resolve() : reject(err));
+      req.end(body);
+    });
+    const logged = JSON.stringify(vi.mocked(log.warn).mock.calls);
+    expect(logged).toContain('Request body exceeds');
+    expect(logged).not.toContain(marker);
+  });
+  it('does not log request URL query or attacker-controlled Host or Origin', async () => {
+    vi.mocked(log.info).mockClear(); vi.mocked(log.warn).mockClear();
+    const marker = 'SYNTHETIC-secret-query-7391';
+    const ok = await get('/dashboard/customize?token=' + marker);
+    expect(ok.status).toBe(200);
+    const blocked = await get('/dashboard/customize?token=' + marker, {
+      host: 'not-local.example', origin: 'https://attacker.example/?value=' + marker,
+    });
+    expect(blocked.status).toBe(403);
+    const logged = JSON.stringify([vi.mocked(log.info).mock.calls, vi.mocked(log.warn).mock.calls]);
+    expect(logged).not.toContain(marker);
+    expect(logged).not.toContain('attacker.example');
+    expect(logged).not.toContain('not-local.example');
+    expect(logged).toContain('Request');
+    expect(logged).toContain('Blocked non-local request');
+  });
+});
+
 describe('first-run path through the gateway (synthetic provider, real loopback sockets)', () => {
   it('adds a model, tests it, then handles an IDE-shaped generation separately', async () => {
     const id = 'first-run-fixture';
@@ -338,6 +386,18 @@ describe('part 3: provider failures over real loopback sockets', () => {
     expect(upA.state.dials).toBe(1);
     expect(upB.state.dials).toBe(0);
     expect(upC.state.dials).toBe(0);
+  });
+
+  it.each([false, true])('does not echo the final upstream body after all fallbacks fail (stream=%s)', async (stream) => {
+    const secret = 'SYNTHETIC-provider-secret-4738';
+    upA.state.handler = status(401);
+    upB.state.handler = status(402);
+    upC.state.handler = (res) => { res.writeHead(413, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: secret })); };
+    const r = await cloudPost('custom-openai-model-a', stream, chatBody);
+    expect(r.status).toBe(413);
+    expect(r.text).toContain('All configured AI providers failed');
+    expect(r.text).not.toContain(secret);
+    expect([upA.state.dials, upB.state.dials, upC.state.dials]).toEqual([1, 1, 1]);
   });
 
   it('returns a failure after all configured upstreams reject rather than looping', async () => {

@@ -17,3 +17,21 @@ If blocked because `jetski.cloudCodeUrl` still points to the Gateway, close the 
 ## خلاصهٔ فارسی
 
 فایل‌های مدل، Phone، keyring و بکاپ‌ها ممکن است حاوی رمز باشند؛ آن‌ها را عمومی نکنید. ابتدا همهٔ Gatewayها و برنامه‌های مرتبط را متوقف و از **همهٔ فایل‌های موجود** کپی خصوصی و قابل‌خواندن تهیه کنید. keyring و فایل رمز‌شده باید جفتِ هم باشند؛ کلید تصادفی، اطلاعات قدیمی را بازیابی نمی‌کند. قفل باقی‌مانده پس از crash را تنها بعد از اطمینان مستقل از توقف تمام نویسنده‌ها و کپی مدارک بررسی کنید؛ قفل فعال را حذف نکنید. برای حذف IDE در main جدید، فقط مقدار `jetski.cloudCodeUrl` را با مقایسهٔ بکاپ دستی برگردانید و بقیهٔ تنظیمات را حفظ کنید. این راهنما تضمین بازیابی، مهاجرت یا تحمل قطع برق نیست.
+
+## Offline copy-only model migration (newer main)
+
+After stopping all writers and building the project, the experimental command is:
+
+```
+node scripts/migrate-models-copy.cjs <models.json> <matching-keyring.key> <new-output-directory>
+```
+
+All three arguments are explicit. The output directory must not exist. Originals are never replaced by this command. It requires an existing matching keyring, refuses unreadable credentials and leaves incomplete output for inspection on failure. Its private output includes exact original model/key copies, transformed models and a completion manifest; **the original copy may contain plaintext credentials and the keyring is a secret**. Inspect and independently verify hashes/bytes and ensure the command completed successfully; no automatic apply or rollback is implemented. Avoid exposing these files or hashes. `enc:` is unsupported. See the migration design for limits and fault-test evidence. For Windows, inherited ACLs require independent review; mode bits alone do not prove privacy.
+
+## IDE install (newer main)
+
+The installer will not edit settings. Close the IDE and make a private copy of existing settings, then manually set only the `jetski.cloudCodeUrl` value shown by the installer and retry. Keep the previous value securely for uninstall. This is a patch/configuration path, **not** the separate ACP no-patch experiment. Neither the old released ZIP nor existing installations acquire these changes automatically.
+
+## Runtime recovery
+
+Newer deployments retain prior versions under unique `gateway.ara-prev-*` directories; a legacy `gateway.old` causes deployment to stop for review instead of deleting it. Do not delete recovery folders until their contents and the current runtime have been independently checked. A failed swap or rollback can leave both staged and old directories; stop all installers and preserve them for manual investigation. There is no tested power-loss durability guarantee.

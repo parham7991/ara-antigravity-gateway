@@ -1,4 +1,4 @@
-# Keystore fail-closed and migration — design, not implemented
+# Keystore fail-closed and migration — design and copy-only preparation
 
 ## Why this is a blocker
 
@@ -18,3 +18,13 @@ An experimental local implementation was **not retained**: review found that sim
 ## Current position
 
 A narrow keystore keyring guard and removal of automatic read-time model migration reduce specific risks, but do not implement the fail-closed design or an explicit safe migration. Existing warnings for main and `v3.7.0` remain accurate. Completion of Part 4 is blocked until the contract above has an implementation, fault tests and review. No independent audit or security guarantee is implied.
+
+## Implemented conservative offline copy preparation (newer main)
+
+`node scripts/migrate-models-copy.cjs <models.json> <matching-keyring.key> <new-output-directory>` is an explicit offline, **copy-only** operation. It does not install the result, overwrite either input, change phone settings or perform rollback. Stop all Gateway processes before use. The directory must not exist; it gets byte-verified copies of the original models and existing keyring, a transformed model JSON and, only after the output is written and verified, a manifest with SHA-256 checksums. These files are sensitive: the original model copy can contain plaintext keys and the keyring decrypts other files. On POSIX the new directory/files use restrictive creation modes; Windows ACL behavior depends on the parent and is not independently verified. File contents are fsynced; directory metadata/power-loss durability is not claimed. The output remains for review after failure. A manifest is not a substitute for a successful command and independent verification.
+
+The model transformer retains extra model and top-level fields, rejects duplicate JSON keys (including equivalent escaped keys), invalid UTF-8, invalid structure/types, malformed fallback values, unsupported `enc:` credentials, mismatched/corrupt/missing keyrings, and decryption failures. Plaintext, fallback and AES inputs were tested with synthetic keys, as were existing-output, source change, four injected fsync failures and an actual child-process kill after the first backup fsync. The test for source change is injected, not a general external-writer lock. Process termination is not power loss. It cannot guarantee a consistent snapshot across independent files modified concurrently by older versions or editors. The command requires an already existing valid matching keyring and never generates a replacement. Hard-link publication of the completion manifest must work on the output filesystem. Unrecognized formats or untested filesystem behavior remain blockers, not silently ignored.
+
+Because inputs are untouched, discarding or retaining the output is non-destructive; there is no automated apply or restore. If a user later chooses a manual apply, first stop all writers, privately copy and verify the then-current models and keyring as a matched pair, compare against the prepared source hashes, and retain both current and prepared backups. Applying an older snapshot can discard later edits. Do not publicly share hashes of sensitive files or the output. Full in-place transactional migration, multi-file backup/rollback and phone migration remain unimplemented.
+
+JSON numeric literals whose values would change under JavaScript parse/stringify (including overflow or negative zero) are rejected, rather than silently changing unknown numeric metadata. A keyring's relationship to a source file containing no AES credential cannot be established by decryption; it must be independently identified. The implementation creates backup copies only and has not been independently security-audited.

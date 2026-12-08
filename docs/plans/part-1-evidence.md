@@ -21,6 +21,12 @@ Maintenance: review both trust languages and generated Pages together when runti
 
 Local verification: `npm run typecheck`, `npm run build`, and `npm test` passed (825 passed, 8 skipped on this environment); Chromium component/demo checks passed at 320–1920 px and EN/FA trust-page navigation checks at 320–1920 px. These are not real-device installation tests. For the first publication attempt at `74f3d9`, CI succeeded and Website generation/build/artifact steps succeeded, but the Pages deployment step failed; its detailed log was not available without authenticated access. A subsequent publication attempt is required.
 
+## Current-source clarification (after the historical baseline)
+
+The table above records the original review at `626077b`, not the current state. In particular, the historical “remains unfixed” encryption row does **not** describe current main: new writes fail if encryption fails, while legacy Base64 remains readable and plaintext files may persist. The published v3.7.0 ZIP is unchanged. The historical remote-fetch row likewise does not describe the current custom-model generation paths: main rejects remote references there, not necessarily on all paths. See TRUST and the Part 4 baseline; neither change proves complete security or migration.
+
+The current bridge falls back to `allow` for an explicitly invoked `PreToolUse` on request failure/non-200/invalid response; an event seen by the gateway suppresses the model-response brake for 30 minutes. This timestamp is not a health check. See `install.ts`, `hub.ts`, `commandGuard.ts`, `server.ts`, and the phone and trust tests. These findings concern main; no clean-device or release behavior was independently certified here.
+
 ## Subsequent audit of current main
 
 Earlier table rows reflect the historical baseline, not present source. README, trust pages and generated site now distinguish v3.7.0's IDE settings rewrite from newer main's explicit manual `jetski.cloudCodeUrl` workflow. The source dashboard's key warning is also aligned with fail-closed new writes while mentioning legacy Base64. The release remains unchanged. Chromium recheck with isolated static server covered EN/FA at 320, 768 and 1440 px, trust-page content, the sandboxed demo and an add-model click; no external requests were observed, but this is not full browser/device certification.

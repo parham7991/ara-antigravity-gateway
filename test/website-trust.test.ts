@@ -47,6 +47,20 @@ describe('public trust disclosures', () => {
       expect(read(file)).toContain('v3.7.0'); expect(read(file)).toContain('دستی'); expect(read(file)).toContain('jetski.cloudCodeUrl');
     }
   });
+  it('discloses the hook failure policy and proxy suppression in both languages', () => {
+    for (const file of ['docs/TRUST.md', 'site/trust/index.html']) {
+      const text = read(file);
+      expect(text).toContain('fail-open');
+      expect(text).toContain('30 minutes');
+      expect(text).toContain('not a health check');
+    }
+    for (const file of ['docs/TRUST.fa.md', 'site/fa/trust/index.html']) {
+      const text = read(file);
+      expect(text).toContain('fail-open');
+      expect(text).toContain('۳۰ دقیقه');
+      expect(text).toContain('بررسی سلامت');
+    }
+  });
   it('does not reintroduce high-impact unsupported guarantees', () => {
     const en = read('README.md') + read('site/index.html');
     const fa = read('README.fa.md') + read('site/fa/index.html');

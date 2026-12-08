@@ -5,8 +5,8 @@
  *
  * The bridge is a tiny Node script that forwards the hook input to the
  * running gateway and prints the answer. When the gateway is not running it
- * prints a safe default at once (PreToolUse: allow, others: {}), so a
- * stopped gateway can never block the agent.
+ * returns an availability-oriented fallback on request errors
+ * (PreToolUse: allow, others: {}). This is fail-open, not a security guarantee.
  */
 
 import * as fs from 'fs';
@@ -35,7 +35,8 @@ export const hooksFile = (): string => path.join(globalRoot(), 'hooks.json');
 export function bridgeScript(port: number): string {
   return `#!/usr/bin/env node
 // ARA Gateway hook bridge (by ARA TM). Forwards Antigravity hook events to
-// the local gateway and prints its answer. Safe answer when it is not running.
+// the local gateway and prints its answer. Request errors fall back to allow for
+// PreToolUse: this is fail-open and does not guarantee interception.
 'use strict';
 const http = require('http');
 const PORT = ${Math.floor(port)};

@@ -291,7 +291,7 @@ describe('hook bridge', () => {
     const ok = JSON.parse(await run(port, 'Stop'));
     expect(ok).toEqual({ got: '/api/phone/event/Stop', hook: '1', len: 22 });
     srv.close();
-    // nothing listening -> safe defaults
+    // nothing listening -> availability-oriented, fail-open fallback
     expect(await run(port, 'PreToolUse')).toBe('{"decision":"allow"}');
     expect(await run(port, 'Stop')).toBe('{}');
   }, 20000);

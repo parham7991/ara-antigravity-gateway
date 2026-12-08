@@ -36,3 +36,15 @@ it('keeps the source dashboard preview conditional about routing, language and b
   expect(demo).toContain('not a billing cap');
   expect(demo).toContain('تضمین سقف صورتحساب نیست');
 });
+
+it('does not present a recently seen hook event as a live health check', () => {
+  for (const file of ['src/gateway/dashboardPage.ts', 'site/demo/index.html']) {
+    const text = readFileSync(file, 'utf8');
+    expect(text).toContain('Hook seen recently');
+    expect(text).toContain('not a health check');
+    expect(text).toContain('هوک اخیراً دیده شد');
+    expect(text).toContain('بررسی سلامت نیست');
+    expect(text).not.toContain("hookOn: 'hook live'");
+    expect(text).not.toContain("hookOn: 'هوک فعال'");
+  }
+});

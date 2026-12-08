@@ -559,8 +559,8 @@ body[dir=rtl] .side__intro{letter-spacing:0}
         <p class="psub" data-i18n="guardsSub">Controls mainly for custom models. Some Google responses may be modified; the optional tool hook can affect Google models too.</p>
         <div class="opt">
           <div class="ot"><label class="check"><input type="checkbox" id="gBrake" checked><span data-i18n="gBrake">Command brake: ask before risky commands</span></label>
-            <p data-i18n="gBrakeSub">Matching rules can request approval for selected commands and edits. Behavior depends on settings and the optional hook; this is not a sandbox.</p></div>
-          <span class="gstate" id="gHook" title="hook = Antigravity asks you · gateway layer = ARA asks in the chat">…</span>
+            <p data-i18n="gBrakeSub">Matching rules can request approval for selected commands and edits. A recent hook event is not a health check; this is not a sandbox.</p></div>
+          <span class="gstate" id="gHook" title="A recent hook event is not a health check">…</span>
         </div>
         <div class="opt">
           <div class="ot"><label class="check"><input type="checkbox" id="gLang" checked><span data-i18n="gLang">Language guard: retry some unexpected scripts</span></label>
@@ -719,12 +719,12 @@ body[dir=rtl] .side__intro{letter-spacing:0}
       accessOn: 'Sub-agent access: ON', accessOff: 'Sub-agent access: OFF',
       loop: 'Loop guard: stop repeated tool calls', loopSub: 'When an agent repeats the same call and gets the same answer (status polling, the same failing command), ARA tells it to stop and change approach.',
       gSave: 'Save guards', gSaved: 'Guards saved', guards: 'Guards', guardsSub: "Controls mainly for custom models. Some Google responses may be modified; the optional tool hook can affect Google models too.",
-      gBrake: 'Command brake: ask before risky commands', gBrakeSub: 'Matching rules can request approval for selected commands and edits. Behavior depends on settings and the optional hook; this is not a sandbox.',
+      gBrake: 'Command brake: ask before risky commands', gBrakeSub: 'Matching rules can request approval for selected commands and edits. A recent hook event is not a health check; this is not a sandbox.',
       gLang: 'Language guard: retry some unexpected scripts', gLangSub: 'Some responses in an unexpected script can trigger a retry or fallback. Detection is not guaranteed.',
       gSlimP: 'Slim prompt: shorter skill and agent lists', gSlimPSub: "Can shorten selected skill and agent description blocks when enough space is saved; savings depend on the request.",
       gCache: 'Prompt cache hints', gCacheSub: 'Can add cache hints where supported; pricing and savings depend on the provider.',
       gRules: 'Your brake rules', gRulesSub: 'One per line. <code>ask git push</code> · <code>deny: npm install =&gt; not on my PC</code> · <code>deny path: Modules/Billing</code>. A project can add its own in <code>.agents/ara-guard.txt</code>.',
-      gBuilt: 'Built-in rules ({0})', gNoBrakes: 'No brakes yet. Risky steps show up here.', hookOn: 'hook live', hookOff: 'gateway layer',
+      gBuilt: 'Built-in rules ({0})', gNoBrakes: 'No brakes yet. Risky steps show up here.', hookOn: 'Hook seen recently', hookOff: 'No recent hook', hookHint: 'A recent event is not a health check. The proxy brake is suppressed for 30 minutes after an event.',
       gRoutes: 'Task routes', gRoutesSub: 'Send each kind of work to the right model. Empty = the model you picked. In a chat, <code>@ara:model-name</code> picks the model for that turn.',
       rThink: 'Hard thinking', rLong: 'Long chats', rLongT: '…over tokens', rSub: 'Sub-agents', rBg: 'Small talk', rImg: 'Images', rNone: '— the picked model —', free: 'appears free',
       gBudget: 'Daily budget', gBudgetSub: 'Optional token limits are off by default and are not a billing cap. Telegram alerts and fallback require configuration; hard stop is optional.',
@@ -785,12 +785,12 @@ body[dir=rtl] .side__intro{letter-spacing:0}
       accessOn: 'دسترسی ساب‌ایجنت: روشن', accessOff: 'دسترسی ساب‌ایجنت: خاموش',
       loop: 'محافظ لوپ: جلوی تکرار بی‌فایده ابزار را بگیر', loopSub: 'وقتی ایجنت یک کار را با همان ورودی تکرار می‌کند و همان جواب را می‌گیرد (مثلاً مدام وضعیت را چک می‌کند یا همان دستور خراب را می‌زند)، ARA به آن می‌گوید دست نگه دارد و راه دیگری برود.',
       gSave: 'ذخیره محافظ‌ها', gSaved: 'محافظ‌ها ذخیره شد', guards: 'محافظ‌ها', guardsSub: 'تنظیمات عمدتاً برای مدل‌های افزوده‌شده‌اند. بعضی پاسخ‌های گوگل ممکن است تغییر کنند؛ هوک اختیاری ابزار هم می‌تواند بر مدل‌های گوگل اثر بگذارد.',
-      gBrake: 'ترمز دستور: قبل از کار خطرناک بپرس', gBrakeSub: 'قوانین منطبق می‌توانند برای بعضی دستورها و ویرایش‌ها تأیید بخواهند. رفتار به تنظیمات و هوک اختیاری بستگی دارد؛ این قابلیت sandbox نیست.',
+      gBrake: 'ترمز دستور: قبل از کار خطرناک بپرس', gBrakeSub: 'قوانین منطبق می‌توانند برای بعضی دستورها و ویرایش‌ها تأیید بخواهند. دیده‌شدن اخیر هوک بررسی سلامت نیست؛ این قابلیت sandbox نیست.',
       gLang: 'محافظ زبان: تلاش دوباره برای برخی خط‌های نامنتظر', gLangSub: 'برخی پاسخ‌ها با خط نامنتظر ممکن است باعث تلاش دوباره یا جایگزینی شوند؛ تشخیص تضمینی نیست.',
       gSlimP: 'پرامپت سبک: لیست کوتاه‌تر مهارت‌ها و ایجنت‌ها', gSlimPSub: 'اگر صرفه‌جویی کافی باشد، برخی توضیحات مهارت و عامل کوتاه می‌شوند؛ میزان کاهش به درخواست بستگی دارد.',
       gCache: 'کش پرامپت', gCacheSub: 'در صورت پشتیبانی نشانهٔ کش می‌گذارد؛ قیمت و صرفه‌جویی به سرویس‌دهنده بستگی دارد.',
       gRules: 'قانون‌های ترمز خودت', gRulesSub: 'هر خط یک قانون. <code>ask git push</code> · <code>deny: npm install =&gt; روی کامپیوترم نه</code> · <code>deny path: Modules/Billing</code>. هر پروژه هم می‌تواند در <code>.agents/ara-guard.txt</code> قانون خودش را بگذارد.',
-      gBuilt: 'قانون‌های آماده ({0})', gNoBrakes: 'هنوز ترمزی نخورده. کارهای خطرناک اینجا نشان داده می‌شوند.', hookOn: 'هوک فعال', hookOff: 'لایه گیت‌وی',
+      gBuilt: 'قانون‌های آماده ({0})', gNoBrakes: 'هنوز ترمزی نخورده. کارهای خطرناک اینجا نشان داده می‌شوند.', hookOn: 'هوک اخیراً دیده شد', hookOff: 'هوک اخیراً دیده نشده', hookHint: 'دیده‌شدن اخیر بررسی سلامت نیست. ترمز proxy تا ۳۰ دقیقه پس از رویداد غیرفعال می‌شود.',
       gRoutes: 'مسیر کارها', gRoutesSub: 'هر نوع کار را به مدل مناسبش بفرست. خالی = همان مدلی که انتخاب کردی. در چت، <code>@ara:اسم-مدل</code> مدل همان پیام را عوض می‌کند.',
       rThink: 'فکر سنگین', rLong: 'چت طولانی', rLongT: '…بیشتر از توکن', rSub: 'زیرایجنت‌ها', rBg: 'گپ کوتاه', rImg: 'تصویر', rNone: '— همان مدل انتخابی —', free: 'ظاهراً رایگان',
       gBudget: 'بودجه روزانه', gBudgetSub: 'سقف اختیاری توکن پیش‌فرض خاموش است و تضمین سقف صورتحساب نیست. اعلان تلگرام و جایگزینی به تنظیمات نیاز دارند؛ توقف کامل اختیاری است.',
@@ -1146,7 +1146,7 @@ body[dir=rtl] .side__intro{letter-spacing:0}
     G = d;
     var g = d.settings;
     $('gBrake').checked = g.commandBrake; $('gLang').checked = g.languageGuard; $('gSlim').checked = g.slimPrompt; $('gCache').checked = g.promptCache;
-    var hk = $('gHook'); hk.textContent = d.hookLive ? t('hookOn') : t('hookOff'); hk.className = 'gstate' + (d.hookLive ? ' on' : '');
+    var hk = $('gHook'); hk.textContent = d.hookLive ? t('hookOn') : t('hookOff'); hk.title = t('hookHint'); hk.className = 'gstate' + (d.hookLive ? ' on' : '');
     if (document.activeElement !== $('gRulesTa')) $('gRulesTa').value = g.brakeRules || '';
     $('gBuiltSum').textContent = t('gBuilt', (d.builtins || []).length);
     $('gBuilt').innerHTML = (d.builtins || []).map(function (r) { return '<div class="' + r.kind + '"><b>' + esc(r.kind) + '</b> ' + esc(r.id) + ' <i>' + esc(r.why) + '</i></div>'; }).join('');

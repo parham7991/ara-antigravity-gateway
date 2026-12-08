@@ -365,7 +365,7 @@ export function resetBrakes(): void {
 
 let hookSeenAt = 0;
 
-/** Called for every PreToolUse hook event: the hook layer is live. */
+/** Records a received PreToolUse event; this does not verify current hook health. */
 export function markHookSeen(now = Date.now()): void {
   hookSeenAt = now;
 }
@@ -373,6 +373,7 @@ export function markHookSeen(now = Date.now()): void {
 /**
  * True when Antigravity sent a PreToolUse hook lately: the hook layer checks
  * tool calls before they run, so the gateway layer stands back (no double ask).
+ * This timestamp does not verify that the hook remains healthy during the window.
  */
 export function hookSeenRecently(now = Date.now(), windowMs = 30 * 60_000): boolean {
   return hookSeenAt > 0 && now - hookSeenAt < windowMs;

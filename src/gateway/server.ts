@@ -1502,8 +1502,8 @@ export function handleCustomModelRequest(
       log.debug('[Cache] skipped:', (e as Error).message);
     }
   }
-  // Command brake, gateway layer: only when the Antigravity hook is not
-  // checking tool calls already (no double ask).
+  // Avoid duplicate prompts after a recent hook event. This is a timestamp,
+  // not a health check; the hook might stop working within the window.
   const brakeRules = guards.commandBrake && !hookSeenRecently() ? activeRules(guards.brakeRules, activeWorkspaces(systemText(geminiBody))) : null;
   const brakeOk = brakeRules ? brakeApproved(geminiBody) : false;
   const applyBrake = (cand: unknown): void => {

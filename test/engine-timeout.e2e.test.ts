@@ -19,6 +19,7 @@ vi.mock('../src/platform/keystore', () => ({ encryptModels: (m: unknown[]) => m,
 
 import { handleCustomModelRequest, type CustomModel } from '../src/gateway/server';
 import { smartHealth } from '../src/gateway/smartHealth';
+import log from '../src/platform/log';
 import { activeStreamContexts, translatedToolCalls } from '../src/gateway/shared';
 
 let provider: http.Server;
@@ -30,6 +31,7 @@ let partial = false;
 let interrupt = false;
 let pendingTool = false;
 let rateLimit = false;
+let notifyResponseClosed: (() => void) | null = null;
 const text = 'partial response '.repeat(15);
 const model = (name: string): CustomModel => ({
   name: 'models/' + name, displayName: name, description: 'fixture', provider: 'openai', apiKey: 'fixture',
@@ -64,6 +66,7 @@ beforeAll(async () => {
   await new Promise<void>((resolve) => provider.listen(0, '127.0.0.1', resolve));
   upstreamPort = (provider.address() as AddressInfo).port;
   gateway = http.createServer((_req, res) => {
+    res.once('close', () => { if (notifyResponseClosed) notifyResponseClosed(); });
     const alternatives = [model('model-b')];
     if (rateLimit) alternatives.push({ ...model('model-c'), apiKey: 'different-fixture-key' });
     handleCustomModelRequest(res, model('model-a'), { contents: [] }, true, 0, alternatives);
@@ -111,13 +114,22 @@ describe('timeout isolation over real sockets', () => {
   }, 6000);
 
   it('does not send a scheduled retry after the client disconnects', async () => {
-    await new Promise<void>((resolve) => {
-      const req = http.get(`http://127.0.0.1:${gatewayPort}/`);
-      req.on('error', () => resolve());
-      setTimeout(() => req.destroy(), 200); // timeout already scheduled a retry
-    });
-    await settle();
-    expect(seen).toEqual(['model-a']);
+    // Synchronize on the actual timeout instead of assuming it happened in
+    // 200ms on a busy CI runner, and wait for the server to observe close.
+    let timeoutSeen!: () => void; let closeSeen!: () => void;
+    const timedOut = new Promise<void>(resolve => { timeoutSeen = resolve; });
+    const serverClosed = new Promise<void>(resolve => { closeSeen = resolve; });
+    notifyResponseClosed = closeSeen;
+    vi.mocked(log.warn).mockImplementation((...args: unknown[]) => { if (String(args[0]).includes('Timeout for models/model-a, retrying')) timeoutSeen(); });
+    const req = http.get(`http://127.0.0.1:${gatewayPort}/`);
+    req.on('error', () => undefined);
+    try {
+      await timedOut;
+      req.destroy();
+      await serverClosed;
+      await settle();
+      expect(seen).toEqual(['model-a']);
+    } finally { notifyResponseClosed = null; vi.mocked(log.warn).mockReset(); req.destroy(); }
   }, 6000);
 
   it('reports an abrupt upstream disconnect after partial output without fallback', async () => {

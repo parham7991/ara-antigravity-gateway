@@ -16,20 +16,26 @@ vi.mock('fs', async (original) => {
       return fs.readFileSync(...args);
     },
     writeFileSync: (...args: Parameters<typeof fs.writeFileSync>) => {
-      if (String(args[0]) === fault.path) {
+      if (String(args[0]).startsWith(fault.path + '.ara-tmp-')) {
         fault.writes++;
         if (fault.mode === 'partial-write') {
           fault.mode = '';
-          fs.writeFileSync(fault.path, 'partial', { flag: 'wx' });
+          fs.writeFileSync(args[0], 'partial', { flag: 'wx' });
           throw Object.assign(new Error('synthetic disk full'), { code: 'ENOSPC' });
-        }
-        if (fault.mode === 'competing-create') {
-          fault.mode = '';
-          fs.writeFileSync(fault.path, Buffer.alloc(32, 42).toString('base64'), { flag: 'wx' });
-          throw Object.assign(new Error('synthetic concurrent creator'), { code: 'EEXIST' });
         }
       }
       return fs.writeFileSync(...args);
+    },
+    linkSync: (...args: Parameters<typeof fs.linkSync>) => {
+      if (String(args[1]) === fault.path && fault.mode === 'competing-create') {
+        fault.mode = '';
+        fs.writeFileSync(fault.path, Buffer.alloc(32, 42).toString('base64'), { flag: 'wx' });
+        throw Object.assign(new Error('synthetic concurrent creator'), { code: 'EEXIST' });
+      }
+      if (String(args[1]) === fault.path && fault.mode === 'link-fail') {
+        fault.mode = ''; throw Object.assign(new Error('synthetic hardlink unavailable'), { code: 'EPERM' });
+      }
+      return fs.linkSync(...args);
     },
   };
 });
@@ -57,14 +63,17 @@ describe('keyring fault safety using injected fs failures', () => {
     fault.mode = '';
     expect(actualFs.readFileSync(fault.path, 'utf8')).toBe(original);
   });
-  it('does not overwrite a partial key after a simulated disk-full creation failure', () => {
+  it('does not publish a partial key after a simulated disk-full creation failure', () => {
     fault.mode = 'partial-write';
     expect(() => encryptString('synthetic fixture secret')).toThrow('encryption');
-    expect(actualFs.readFileSync(fault.path, 'utf8')).toBe('partial');
-    resetKeyCache(); fault.writes = 0;
-    expect(() => encryptString('another synthetic secret')).toThrow('encryption');
-    expect(fault.writes).toBe(0);
-    expect(actualFs.readFileSync(fault.path, 'utf8')).toBe('partial');
+    expect(actualFs.existsSync(fault.path)).toBe(false);
+    expect(actualFs.readdirSync(dir).filter(n => n.includes('.ara-tmp-'))).toEqual([]);
+  });
+  it('fails closed if atomic hard-link publication is unavailable', () => {
+    fault.mode = 'link-fail';
+    expect(() => encryptString('synthetic fixture secret')).toThrow('encryption');
+    expect(actualFs.existsSync(fault.path)).toBe(false);
+    expect(actualFs.readdirSync(dir).filter(n => n.includes('.ara-tmp-'))).toEqual([]);
   });
   it('loads the winner after a simulated exclusive-create EEXIST', () => {
     fault.mode = 'competing-create';

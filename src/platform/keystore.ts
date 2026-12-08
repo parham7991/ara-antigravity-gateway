@@ -45,20 +45,30 @@ function loadKey(createIfMissing = true): Buffer {
     if ((err as NodeJS.ErrnoException).code !== 'ENOENT' || !createIfMissing) throw err;
   }
   const key = crypto.randomBytes(32);
+  // Publish a fully written file without replacing an existing keyring.
+  // On filesystems without same-directory hard links, fail closed.
+  const temporary = `${file}.ara-tmp-${process.pid}-${crypto.randomBytes(12).toString('hex')}`;
+  let owned = true;
   try {
-    fs.writeFileSync(file, key.toString('base64'), { mode: 0o600, flag: 'wx' });
-  } catch (err) {
-    // Another creator won: read their key, never overwrite it.
-    if ((err as NodeJS.ErrnoException).code === 'EEXIST') return loadKey(false);
-    throw err;
+    try {
+      fs.writeFileSync(temporary, key.toString('base64'), { mode: 0o600, flag: 'wx' });
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'EEXIST') owned = false;
+      throw err;
+    }
+    try {
+      fs.linkSync(temporary, file);
+    } catch (err) {
+      // A cooperating creator published first; read its existing key only.
+      if ((err as NodeJS.ErrnoException).code === 'EEXIST') return loadKey(false);
+      throw err;
+    }
+    try { fs.chmodSync(file, 0o600); } catch { /* Windows ACLs apply */ }
+    cachedKey = key;
+    return key;
+  } finally {
+    if (owned) try { fs.rmSync(temporary, { force: true }); } catch { /* private temporary key may remain */ }
   }
-  try {
-    fs.chmodSync(file, 0o600);
-  } catch {
-    /* Windows: ACLs of the user profile apply */
-  }
-  cachedKey = key;
-  return key;
 }
 
 /** For tests: forget the cached data key. */

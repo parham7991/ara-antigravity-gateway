@@ -96,6 +96,14 @@ describe('dashboard model write fault behavior', () => {
     expect(fs.readFileSync(h.modelPath, 'utf8')).toBe(original);
     expect(fs.readdirSync(path.dirname(h.modelPath)).filter((name) => name.includes('.ara-tmp-'))).toEqual([]);
   });
+  it('refuses a lock held by another model writer without changing data', async () => {
+    const lock = h.modelPath + '.lock'; fs.writeFileSync(lock, 'other-writer');
+    try {
+      expect(await toggle()).toBe(500);
+      expect(fs.readFileSync(lock, 'utf8')).toBe('other-writer');
+      expect(fs.readFileSync(h.modelPath, 'utf8')).toBe(original);
+    } finally { fs.rmSync(lock, { force: true }); }
+  });
   it('does not overwrite a concurrently created first-run model file', async () => {
     fs.rmSync(h.modelPath); h.fault = 'seed-race';
     expect(await add()).toBe(500);

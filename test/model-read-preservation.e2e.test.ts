@@ -182,9 +182,9 @@ describe('read-only model load with real keystore', () => {
     } finally { fs.writeFileSync(file(), original); fs.writeFileSync(keyFile, ring); resetKeyCache(); }
   });
   it('does not rewrite phone settings if a replacement token cannot be encrypted', () => {
-    const phoneFile = path.join(fixture.home, 'phone-settings.json');
+    const phoneFile = path.join(fixture.home, 'phone-encryption-failure.json');
     setPhoneSettingsFile(phoneFile);
-    savePhoneSettings({ ...PHONE_DEFAULTS, token: 'synthetic-phone-token-123', chatId: '4242' });
+    savePhoneSettings({ ...PHONE_DEFAULTS, chatId: '4242' });
     const before = fs.readFileSync(phoneFile, 'utf8');
     const keyFile = process.env.ARA_KEYRING_FILE!;
     fs.writeFileSync(keyFile, 'invalid'); resetKeyCache();

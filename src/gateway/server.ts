@@ -134,6 +134,7 @@ import { smartHealth, shouldSwitch, shouldSwitchBody, isContextOverflow } from '
 // API key store (imported statically so tests can mock it)
 import { agentFor, parseRetryAfter, planRetry, quickRetryDelay } from './agents';
 import * as cryptoStore from '../platform/keystore';
+import { withWriteLock } from '../platform/writeLock';
 
 // Model config validation (standalone module, no dependency cycle)
 import { validateCustomModel } from './schemaValidator';
@@ -2690,81 +2691,93 @@ function handleDashboardRoute(
       return true;
     }
 
-    if (req.method === 'POST' && url === '/api/models') {
-      const { model, error } = dashboard.normalizeModelInput(parsed);
-      if (error || !model) {
-        json(400, { error: error || 'Invalid input' });
-        return true;
-      }
-      const snapshot: ModelEditSnapshot = {};
-      const models = loadCustomModels(snapshot).filter((m) => !isAutoModel(m));
-      // same model ID with a DIFFERENT API URL is a separate entry;
-      // only reject when both the ID and the API URL already exist together.
-      const existing = models.find((m) => m.name === model.name);
-      if (existing) {
-        if (existing.apiUrl === model.apiUrl) {
-          json(409, {
-            error:
-              `A model with ID "${model.externalModelName}" already exists with this API URL. ` +
-              'To use a different endpoint, change the API URL field, or press "Off Model" to hide the existing one, or Delete it first.',
-          });
+    // Lock before reading, not just before rename, so cooperating Gateway
+    // processes cannot both edit the same stale model snapshot.
+    if (req.method === 'POST' && ['/api/models', '/api/models/toggle', '/api/models/delete'].includes(url)) {
+      try {
+        return withWriteLock(getCustomModelsPath(), () => {
+        if (req.method === 'POST' && url === '/api/models') {
+          const { model, error } = dashboard.normalizeModelInput(parsed);
+          if (error || !model) {
+            json(400, { error: error || 'Invalid input' });
+            return true;
+          }
+          const snapshot: ModelEditSnapshot = {};
+          const models = loadCustomModels(snapshot).filter((m) => !isAutoModel(m));
+          // same model ID with a DIFFERENT API URL is a separate entry;
+          // only reject when both the ID and the API URL already exist together.
+          const existing = models.find((m) => m.name === model.name);
+          if (existing) {
+            if (existing.apiUrl === model.apiUrl) {
+              json(409, {
+                error:
+                  `A model with ID "${model.externalModelName}" already exists with this API URL. ` +
+                  'To use a different endpoint, change the API URL field, or press "Off Model" to hide the existing one, or Delete it first.',
+              });
+              return true;
+            }
+            // Same ID but different API URL: keep both by namespacing the saved name.
+            let suffix = 2;
+            while (models.some((m) => m.name === `${model.name}-${suffix}`)) suffix++;
+            model.name = `${model.name}-${suffix}`;
+            log.info(`[Dashboard] Same model ID with different API URL - saving as "${model.name}"`);
+          }
+          const written = saveCustomModels([...models, model], snapshot);
+          if (!written) {
+            json(500, { error: 'Could not safely save model settings. Retain existing files and check their format, links, recent edits and keyring.' });
+            return true;
+          }
+          log.info(`[Dashboard] Added model "${model.displayName}" (${model.provider}, ${model.apiUrl})`);
+          json(200, { saved: model.displayName });
           return true;
         }
-        // Same ID but different API URL: keep both by namespacing the saved name.
-        let suffix = 2;
-        while (models.some((m) => m.name === `${model.name}-${suffix}`)) suffix++;
-        model.name = `${model.name}-${suffix}`;
-        log.info(`[Dashboard] Same model ID with different API URL - saving as "${model.name}"`);
-      }
-      const written = saveCustomModels([...models, model], snapshot);
-      if (!written) {
-        json(500, { error: 'Could not safely save model settings. Retain existing files and check their format, links, recent edits and keyring.' });
-        return true;
-      }
-      log.info(`[Dashboard] Added model "${model.displayName}" (${model.provider}, ${model.apiUrl})`);
-      json(200, { saved: model.displayName });
-      return true;
-    }
 
-    if (req.method === 'POST' && url === '/api/models/toggle') {
-      // "Off Model" switch: keep the model but hide it from the IDE picker.
-      const name = String(parsed.name || '');
-      const disabled = parsed.disabled === true;
-      const snapshot: ModelEditSnapshot = {};
-      const models = loadCustomModels(snapshot).filter((m) => !isAutoModel(m));
-      const target = models.find((m) => m.name === name);
-      if (!target) {
-        json(404, { error: `No model named "${name}".` });
-        return true;
-      }
-      target.disabled = disabled;
-      const written = saveCustomModels(models, snapshot);
-      if (!written) {
-        json(500, { error: 'Could not safely save model settings. Retain existing files and check their format, links, recent edits and keyring.' });
-        return true;
-      }
-      log.info(`[Dashboard] Model "${name}" turned ${disabled ? 'OFF (hidden from IDE picker)' : 'ON (visible in IDE picker)'}`);
-      json(200, { name, disabled });
-      return true;
-    }
+        if (req.method === 'POST' && url === '/api/models/toggle') {
+          // "Off Model" switch: keep the model but hide it from the IDE picker.
+          const name = String(parsed.name || '');
+          const disabled = parsed.disabled === true;
+          const snapshot: ModelEditSnapshot = {};
+          const models = loadCustomModels(snapshot).filter((m) => !isAutoModel(m));
+          const target = models.find((m) => m.name === name);
+          if (!target) {
+            json(404, { error: `No model named "${name}".` });
+            return true;
+          }
+          target.disabled = disabled;
+          const written = saveCustomModels(models, snapshot);
+          if (!written) {
+            json(500, { error: 'Could not safely save model settings. Retain existing files and check their format, links, recent edits and keyring.' });
+            return true;
+          }
+          log.info(`[Dashboard] Model "${name}" turned ${disabled ? 'OFF (hidden from IDE picker)' : 'ON (visible in IDE picker)'}`);
+          json(200, { name, disabled });
+          return true;
+        }
 
-    if (req.method === 'POST' && url === '/api/models/delete') {
-      const name = String(parsed.name || '');
-      const snapshot: ModelEditSnapshot = {};
-      const models = loadCustomModels(snapshot).filter((m) => !isAutoModel(m));
-      const remaining = models.filter((m) => m.name !== name);
-      if (remaining.length === models.length) {
-        json(404, { error: `No model named "${name}".` });
+        if (req.method === 'POST' && url === '/api/models/delete') {
+          const name = String(parsed.name || '');
+          const snapshot: ModelEditSnapshot = {};
+          const models = loadCustomModels(snapshot).filter((m) => !isAutoModel(m));
+          const remaining = models.filter((m) => m.name !== name);
+          if (remaining.length === models.length) {
+            json(404, { error: `No model named "${name}".` });
+            return true;
+          }
+          const written = saveCustomModels(remaining, snapshot);
+          if (!written) {
+            json(500, { error: 'Could not safely save model settings. Retain existing files and check their format, links, recent edits and keyring.' });
+            return true;
+          }
+          log.info(`[Dashboard] Deleted model "${name}"`);
+          json(200, { deleted: name });
+          return true;
+        }
+          return true;
+        });
+      } catch {
+        json(500, { error: 'Could not lock model settings. Retain files and review any existing lock before retrying.' });
         return true;
       }
-      const written = saveCustomModels(remaining, snapshot);
-      if (!written) {
-        json(500, { error: 'Could not safely save model settings. Retain existing files and check their format, links, recent edits and keyring.' });
-        return true;
-      }
-      log.info(`[Dashboard] Deleted model "${name}"`);
-      json(200, { deleted: name });
-      return true;
     }
 
     if (req.method === 'POST' && url === '/api/models/key') {

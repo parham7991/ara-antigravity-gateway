@@ -28,7 +28,6 @@ import {
   testTelegram,
   startPairing,
   releaseAll,
-  savePhoneSettings,
   handleHookEvent,
   listChats,
   chatFile,
@@ -157,7 +156,7 @@ export function handlePhoneRoute(req: http.IncomingMessage, res: http.ServerResp
         restartPhone();
         return phoneState(port);
       case 'back': {
-        savePhoneSettings({ ...loadPhoneSettings(), away: false });
+        updatePhoneSettings({ away: false });
         const released = releaseAll();
         return { released, state: phoneState(port) };
       }

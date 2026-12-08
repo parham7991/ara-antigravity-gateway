@@ -99,19 +99,44 @@ export async function installIde(t: IdeTarget, opt: { port: number; nodePath: st
 
 export async function uninstallIde(t: IdeTarget): Promise<void> {
   const port = readState()?.port || 50999;
-  step(1, 3, 'Stopping gateway');
+  // Never replace live settings with a stale full-file backup. Ask for a
+  // manual, narrowly scoped edit before stopping a still-referenced gateway.
+  let raw: string | null;
+  try { raw = fs.readFileSync(t.settingsFile, 'utf8'); }
+  catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw new UserError('Cannot read IDE settings; uninstall stopped.', 'Retain the live settings and .ara-orig backup and inspect them before retrying.');
+    raw = null;
+  }
+  if (raw !== null) {
+    let settings: Record<string, unknown>;
+    try {
+      settings = parseJsonc(raw);
+      if (!settings || typeof settings !== 'object' || Array.isArray(settings)) throw new Error('not an object');
+    } catch {
+      throw new UserError('IDE settings cannot be read safely; uninstall stopped.', 'Retain settings and .ara-orig; correct or restore them manually before retrying.');
+    }
+    const value = settings[KEY];
+    if (value !== undefined && typeof value !== 'string') throw new UserError('IDE settings contain an unsupported gateway endpoint; uninstall stopped.', 'Inspect the current setting and .ara-orig before retrying.');
+    let pointsHere = false;
+    if (typeof value === 'string') {
+      try {
+        const u = new URL(value);
+        pointsHere = u.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname.toLowerCase()) && Number(u.port) === port;
+      } catch { /* an unrelated or malformed endpoint is not rewritten */ }
+    }
+    if (pointsHere) {
+      throw new UserError('IDE settings still point to this gateway; restore that setting manually before uninstall.',
+        'Close the IDE, copy both settings.json and .ara-orig somewhere private, compare them, then restore only jetski.cloudCodeUrl (or remove it if it was absent). Retry uninstall; backups are retained.');
+    }
+  }
+
+  step(1, 2, 'Stopping gateway');
   const stopRequested = await S.shutdownIdentifiedGateway(port);
   S.removeStartupEntry(TASK_RESIDENT);
   if (stopRequested) ok('gateway shutdown requested');
   else info('no responding ARA gateway was stopped');
-  step(2, 3, `Removing ${KEY}`);
-  const backup = t.settingsFile + '.ara-orig';
-  if (fs.existsSync(backup)) {
-    fs.copyFileSync(backup, t.settingsFile);
-    fs.rmSync(backup, { force: true });
-  } else if (fs.existsSync(t.settingsFile)) setSetting(t.settingsFile, null);
-  ok('done');
-  step(3, 3, 'Cleaning up');
+  step(2, 2, 'Cleaning up');
   clearState();
+  info('IDE settings and any .ara-orig backup were not changed.');
   ok('restart the IDE to apply');
 }

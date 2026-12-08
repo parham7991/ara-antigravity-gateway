@@ -22,9 +22,11 @@
  */
 
 import * as fs from 'fs';
+import * as crypto from 'crypto';
 import * as path from 'path';
 import { dataDir, dataFile, homeDir } from '../../platform/paths';
-import { encryptString, decryptString } from '../../platform/keystore';
+import { encryptString, decryptString, isDecryptionFailure } from '../../platform/keystore';
+import { withWriteLock } from '../../platform/writeLock';
 import log from '../../platform/log';
 import { tgCall as realTgCall, clip, DEFAULT_API_BASE, TgError, type TgConfig, type TgUpdate, type TgMessage } from './telegram';
 import { digestTranscript, summaryMarkdown, chatMarkdown, startNote, oneLine, type ChatDigest } from './transcript';
@@ -84,66 +86,119 @@ export function clampWait(v: unknown): number {
   return Math.min(240, Math.max(1, Math.round(n)));
 }
 
+function decodePhoneSettings(raw: Partial<PhoneSettings>): PhoneSettings {
+  return {
+    token: raw.token ? decryptString(String(raw.token)) : '',
+    chatId: raw.chatId ? String(raw.chatId) : '',
+    apiBase: typeof raw.apiBase === 'string' && raw.apiBase.trim() ? raw.apiBase.trim() : DEFAULT_API_BASE,
+    proxy: typeof raw.proxy === 'string' ? raw.proxy.trim() : '',
+    notifyDone: raw.notifyDone !== false,
+    away: raw.away === true,
+    approveCommands: raw.approveCommands === true,
+    waitMinutes: clampWait(raw.waitMinutes ?? PHONE_DEFAULTS.waitMinutes),
+    backup: raw.backup !== false,
+    startSummary: raw.startSummary !== false,
+  };
+}
+
 export function loadPhoneSettings(): PhoneSettings {
   try {
-    const raw = JSON.parse(fs.readFileSync(settingsFile(), 'utf8')) as Partial<PhoneSettings>;
-    return {
-      token: raw.token ? decryptString(String(raw.token)) : '',
-      chatId: raw.chatId ? String(raw.chatId) : '',
-      apiBase: typeof raw.apiBase === 'string' && raw.apiBase.trim() ? raw.apiBase.trim() : DEFAULT_API_BASE,
-      proxy: typeof raw.proxy === 'string' ? raw.proxy.trim() : '',
-      notifyDone: raw.notifyDone !== false,
-      away: raw.away === true,
-      approveCommands: raw.approveCommands === true,
-      waitMinutes: clampWait(raw.waitMinutes ?? PHONE_DEFAULTS.waitMinutes),
-      backup: raw.backup !== false,
-      startSummary: raw.startSummary !== false,
-    };
+    return decodePhoneSettings(JSON.parse(fs.readFileSync(settingsFile(), 'utf8')) as Partial<PhoneSettings>);
   } catch {
     return { ...PHONE_DEFAULTS };
   }
 }
 
+// Writes require an exact, supported original view. Reads remain compatible,
+// but their fallback defaults must never authorize an overwrite.
+function readPhoneForWrite(file: string): { content: string | null; settings: PhoneSettings } {
+  let st: fs.Stats;
+  try { st = fs.lstatSync(file); } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return { content: null, settings: { ...PHONE_DEFAULTS } };
+    throw new Error('Cannot inspect phone settings; retain the existing files.');
+  }
+  if (!st.isFile() || st.nlink !== 1) throw new Error('Phone settings must be a regular unlinked file; retain the existing files.');
+  const content = fs.readFileSync(file, 'utf8');
+  let value: unknown;
+  try { value = JSON.parse(content); } catch { throw new Error('Phone settings are unreadable; retain and review the existing file.'); }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Unsupported phone settings; retain the existing file.');
+  const raw = value as Record<string, unknown>;
+  const strings = ['token', 'chatId', 'apiBase', 'proxy'];
+  const bools = ['notifyDone', 'away', 'approveCommands', 'backup', 'startSummary'];
+  if (Object.keys(raw).some((k) => ![...strings, ...bools, 'waitMinutes'].includes(k)) ||
+      strings.some((k) => raw[k] !== undefined && typeof raw[k] !== 'string') ||
+      bools.some((k) => raw[k] !== undefined && typeof raw[k] !== 'boolean') ||
+      (raw.waitMinutes !== undefined && (typeof raw.waitMinutes !== 'number' || !Number.isFinite(raw.waitMinutes)))) {
+    throw new Error('Unsupported phone settings; retain and review the existing file.');
+  }
+  const settings = decodePhoneSettings(raw as Partial<PhoneSettings>);
+  if (isDecryptionFailure(settings.token)) throw new Error('Phone token cannot be decrypted; retain the file and recover its original keyring.');
+  return { content, settings };
+}
+
+function writePhoneSnapshot(file: string, original: string | null, settings: PhoneSettings): void {
+  const out = { ...settings, token: settings.token ? encryptString(settings.token) : '' };
+  const tmp = `${file}.ara-tmp-${process.pid}-${crypto.randomBytes(12).toString('hex')}`;
+  let owned = true;
+  try {
+    try { fs.writeFileSync(tmp, JSON.stringify(out, null, 2), { encoding: 'utf8', mode: 0o600, flag: 'wx' }); }
+    catch (err) { if ((err as NodeJS.ErrnoException).code === 'EEXIST') owned = false; throw err; }
+    let current: string | null = null;
+    try {
+      const stat = fs.lstatSync(file);
+      if (!stat.isFile() || stat.nlink !== 1) throw new Error('Phone settings changed during update.');
+      current = fs.readFileSync(file, 'utf8');
+    } catch (err) { if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err; }
+    if (current !== original) throw new Error('Phone settings changed during update; retain the existing file.');
+    fs.renameSync(tmp, file);
+  } finally { if (owned) try { fs.rmSync(tmp, { force: true }); } catch { /* best effort */ } }
+}
+
+/** Full replacement; internal read-modify-write callers should use updatePhoneSettings. */
 export function savePhoneSettings(s: PhoneSettings): void {
-  const out = { ...s, token: s.token ? encryptString(s.token) : '' };
-  fs.mkdirSync(path.dirname(settingsFile()), { recursive: true });
-  const tmp = `${settingsFile()}.tmp-${process.pid}`;
-  fs.writeFileSync(tmp, JSON.stringify(out, null, 2), 'utf8');
-  fs.renameSync(tmp, settingsFile());
+  const file = settingsFile();
+  withWriteLock(file, () => {
+    const snapshot = readPhoneForWrite(file);
+    writePhoneSnapshot(file, snapshot.content, s);
+  });
 }
 
 /** Applies a partial update from the dashboard and returns the new settings. */
 export function updatePhoneSettings(patch: Record<string, unknown>): PhoneSettings {
-  const cur = loadPhoneSettings();
-  const next: PhoneSettings = { ...cur };
-  const s = (k: string): string | undefined => (typeof patch[k] === 'string' ? (patch[k] as string).trim() : undefined);
-  const b = (k: string): boolean | undefined => (typeof patch[k] === 'boolean' ? (patch[k] as boolean) : undefined);
-  const token = s('token');
-  if (token !== undefined && !token.includes('…')) next.token = token; // masked value = unchanged
-  const chatId = s('chatId');
-  if (chatId !== undefined) {
-    if (chatId && !/^-?\d{3,20}$/.test(chatId)) throw new Error('Chat id must be a number.');
-    next.chatId = chatId;
-  }
-  const apiBase = s('apiBase');
-  if (apiBase !== undefined) {
-    const v = apiBase || DEFAULT_API_BASE;
-    if (!/^https?:\/\/[^\s]+$/i.test(v)) throw new Error('API address must start with https:// or http://');
-    next.apiBase = v.replace(/\/+$/, '');
-  }
-  const proxy = s('proxy');
-  if (proxy !== undefined) {
-    if (proxy && !/^(socks5h?|socks|https?):\/\/[^\s]+$/i.test(proxy)) throw new Error('Proxy must look like socks5://127.0.0.1:10808 or http://127.0.0.1:10809');
-    next.proxy = proxy;
-  }
-  for (const k of ['notifyDone', 'away', 'approveCommands', 'backup', 'startSummary'] as const) {
-    const v = b(k);
-    if (v !== undefined) next[k] = v;
-  }
-  if (patch.waitMinutes !== undefined) next.waitMinutes = clampWait(patch.waitMinutes);
-  if (token !== undefined && token !== cur.token && !token.includes('…')) next.chatId = chatId ?? ''; // new bot = pair again
-  savePhoneSettings(next);
-  return next;
+  const file = settingsFile();
+  return withWriteLock(file, () => {
+    const snapshot = readPhoneForWrite(file);
+    const cur = snapshot.settings;
+    const next: PhoneSettings = { ...cur };
+    const s = (k: string): string | undefined => (typeof patch[k] === 'string' ? (patch[k] as string).trim() : undefined);
+    const b = (k: string): boolean | undefined => (typeof patch[k] === 'boolean' ? (patch[k] as boolean) : undefined);
+    const token = s('token');
+    if (token !== undefined && !token.includes('…')) next.token = token; // masked value = unchanged
+    const chatId = s('chatId');
+    if (chatId !== undefined) {
+      if (chatId && !/^-?\d{1,20}$/.test(chatId)) throw new Error('Chat id must be a number.');
+      next.chatId = chatId;
+    }
+    const apiBase = s('apiBase');
+    if (apiBase !== undefined) {
+      const v = apiBase || DEFAULT_API_BASE;
+      if (!/^https?:\/\/[^\s]+$/i.test(v)) throw new Error('API address must start with https:// or http://');
+      next.apiBase = v.replace(/\/+$/, '');
+    }
+    const proxy = s('proxy');
+    if (proxy !== undefined) {
+      if (proxy && !/^(socks5h?|socks|https?):\/\/[^\s]+$/i.test(proxy)) throw new Error('Proxy must look like socks5://127.0.0.1:10808 or http://127.0.0.1:10809');
+      next.proxy = proxy;
+    }
+    for (const k of ['notifyDone', 'away', 'approveCommands', 'backup', 'startSummary'] as const) {
+      const v = b(k);
+      if (v !== undefined) next[k] = v;
+    }
+    if (patch.waitMinutes !== undefined) next.waitMinutes = clampWait(patch.waitMinutes);
+    if (token !== undefined && token !== cur.token && !token.includes('…')) next.chatId = chatId ?? ''; // new bot = pair again
+    writePhoneSnapshot(file, snapshot.content, next);
+    return next;
+  });
 }
 
 export function maskToken(t: string): string {
@@ -441,8 +496,7 @@ export async function handleUpdate(u: TgUpdate): Promise<void> {
     // Pairing: the first /start in a private chat while pairing is on.
     if (pairingUntil > Date.now() && m.chat.type === 'private' && /^\/start\b/.test(text)) {
       pairingUntil = 0;
-      const next = { ...loadPhoneSettings(), chatId: chat };
-      savePhoneSettings(next);
+      const next = updatePhoneSettings({ chatId: chat });
       await sendText(next, '✅ Connected to ARA Gateway.\n\n' + HELP);
     }
     return;
@@ -453,12 +507,12 @@ export async function handleUpdate(u: TgUpdate): Promise<void> {
     return;
   }
   if (cmd === '/away') {
-    savePhoneSettings({ ...s, away: true });
+    updatePhoneSettings({ away: true });
     await sendText(s, '🚶 Away mode ON. Finished chats will wait here for your answer' + (s.approveCommands ? ' and commands need your OK.' : '.'));
     return;
   }
   if (cmd === '/back') {
-    savePhoneSettings({ ...s, away: false });
+    updatePhoneSettings({ away: false });
     const n = releaseAll();
     await sendText(s, `🖥 Away mode OFF.${n ? ` ${n} waiting chat(s) released.` : ''}`);
     return;

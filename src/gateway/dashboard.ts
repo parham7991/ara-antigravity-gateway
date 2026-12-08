@@ -151,7 +151,8 @@ export function resolveProviderUrl(provider: string, baseUrl: string, modelName:
   if (provider === 'google' || provider === 'ollama') {
     return registry.getProviderUrl(baseUrl, modelName, isStream, provider);
   }
-  return registry.withChatCompletions(baseUrl);
+  if (provider === 'openai' || provider === 'custom' || provider === 'openrouter' || provider === 'free-router') return registry.withChatCompletions(baseUrl);
+  return baseUrl;
 }
 
 export interface TestResult {
@@ -182,6 +183,7 @@ export async function testModelConnection(input: {
     const res = await fetch(urlStr, {
       method: 'POST',
       headers,
+      redirect: 'manual', // Do not forward provider credentials to another URL.
       body: payload,
       signal: AbortSignal.timeout(20_000),
     });
@@ -194,12 +196,8 @@ export async function testModelConnection(input: {
       } catch {
         /* keep empty reply */
       }
-      return {
-        ok: true,
-        status: res.status,
-        latencyMs,
-        message: reply ? 'Connected (' + latencyMs + ' ms). Model replied: ' + reply : 'Connected (' + latencyMs + ' ms)',
-      };
+      if (!reply.trim()) return { ok: false, status: res.status, latencyMs, message: 'HTTP ' + res.status + ': no recognizable text reply; verify the endpoint and model.' };
+      return { ok: true, status: res.status, latencyMs, message: 'Connected (' + latencyMs + ' ms). Model replied: ' + reply };
     }
     return { ok: false, status: res.status, latencyMs, message: 'HTTP ' + res.status + ': ' + extractError(body) };
   } catch (err) {
@@ -208,13 +206,22 @@ export async function testModelConnection(input: {
 }
 
 function extractReplyText(provider: string, parsed: Record<string, unknown>): string {
-  if (provider === 'anthropic') {
-    const content = parsed.content as { type?: string; text?: string }[] | undefined;
-    const text = (content || []).find((c) => c.type === 'text')?.text;
-    return (text || '').slice(0, 80);
+  if (!parsed || typeof parsed !== 'object') return '';
+  const family = registry.providerFamily(provider);
+  if (family === 'anthropic') {
+    const content = Array.isArray(parsed.content) ? parsed.content : [];
+    const block = content.find((c: unknown) => c && typeof c === 'object' && (c as Record<string, unknown>).type === 'text' && typeof (c as Record<string, unknown>).text === 'string') as { text?: string } | undefined;
+    return (block?.text || '').slice(0, 80);
   }
-  const choices = parsed.choices as { message?: { content?: string } }[] | undefined;
-  return ((choices && choices[0]?.message?.content) || '').slice(0, 80);
+  if (family === 'google') {
+    const candidates = Array.isArray(parsed.candidates) ? parsed.candidates : [];
+    const parts = candidates[0]?.content?.parts;
+    const part = Array.isArray(parts) ? parts.find((p: unknown) => p && typeof p === 'object' && typeof (p as Record<string, unknown>).text === 'string') : undefined;
+    return (part?.text || '').slice(0, 80);
+  }
+  const choices = Array.isArray(parsed.choices) ? parsed.choices : [];
+  const text = choices[0]?.message?.content;
+  return typeof text === 'string' ? text.slice(0, 80) : '';
 }
 
 function extractError(body: string): string {
@@ -309,7 +316,7 @@ export async function listProviderModels(input: { provider: string; apiUrl: stri
     if (key && key !== 'none') headers.Authorization = 'Bearer ' + key;
   }
   try {
-    const res = await fetch(url, { headers, signal: AbortSignal.timeout(15_000) });
+    const res = await fetch(url, { headers, redirect: 'manual', signal: AbortSignal.timeout(15_000) });
     const text = await res.text();
     if (!res.ok) return { ok: false, models: [], message: 'HTTP ' + res.status + ': ' + extractError(text) };
     let parsed: unknown;

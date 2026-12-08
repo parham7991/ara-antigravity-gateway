@@ -253,6 +253,8 @@ describe('araCompact', () => {
     expect(out!.stats.fellBack).toBe(false);
     expect(lastAraStats()).toBe(out!.stats);
     // Probe went through the anthropic translator with a single user message.
+    expect(fetchMock.mock.calls[0][0]).toBe('https://api.anthropic.com/v1/messages');
+    expect(fetchMock.mock.calls[0][1].redirect).toBe('manual');
     const payload = JSON.parse(fetchMock.mock.calls[0][1].body);
     expect(payload.model).toBe('judge-a');
     expect(payload.max_tokens).toBeGreaterThan(0);

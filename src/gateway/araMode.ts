@@ -360,7 +360,8 @@ function resolveJudgeUrl(m: CustomModel): string {
   if (provider === 'google' || provider === 'ollama') {
     return registry.getProviderUrl(m.apiUrl, m.externalModelName, false, provider);
   }
-  return registry.withChatCompletions(m.apiUrl);
+  if (provider === 'openai') return registry.withChatCompletions(m.apiUrl);
+  return m.apiUrl;
 }
 
 function extractReplyText(provider: string, parsed: Record<string, unknown>): string {
@@ -395,6 +396,7 @@ async function askJudge(judge: CustomModel, promptText: string, probeTimeoutMs: 
   const res = await fetch(resolveJudgeUrl(judge), {
     method: 'POST',
     headers,
+    redirect: 'manual', // Never forward prompts or provider headers through redirects.
     body: JSON.stringify(payload),
     signal: AbortSignal.timeout(probeTimeoutMs),
   });

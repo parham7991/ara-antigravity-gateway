@@ -40,12 +40,23 @@ describe('first-run guidance and simulated provider tests', () => {
     expect(url).toBe('https://example.invalid/v1/chat/completions');
     expect(options.method).toBe('POST'); expect(JSON.stringify(options.body)).toContain('pong');
   });
-  it('documents the current HTTP-success-without-text limitation', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 200 })));
+  it.each([
+    ['empty object', '{}'], ['malformed JSON', 'not-json'],
+    ['empty content', '{"choices":[{"message":{"content":"  "}}]}'],
+    ['tool-only response', '{"choices":[{"message":{"tool_calls":[]}}]}'],
+  ])('does not treat HTTP 200 with %s as a verified model reply', async (_name, body) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(body, { status: 200 })));
     const result = await testModelConnection({ provider: 'openai', apiKey: 'synthetic-only', apiUrl: 'https://example.invalid/v1/chat/completions', externalModelName: 'demo-model' });
-    // A future fail-closed response is also acceptable; never misreport an actual reply.
-    expect(result.message).not.toContain('Model replied:');
-    if (result.ok) expect(read('docs/QUICKSTART.md')).toContain('even when no recognizable reply text is returned');
+    expect(result.ok).toBe(false); expect(result.status).toBe(200); expect(result.message).toContain('no recognizable');
+  });
+  it.each([
+    ['anthropic', 'https://example.invalid/v1/messages', { content: [{ type: 'text', text: 'pong' }] }],
+    ['google', 'https://example.invalid/v1beta/models/demo-model:generateContent', { candidates: [{ content: { parts: [{ text: 'pong' }] } }] }],
+  ])('tests %s using the same endpoint and recognizes its reply format', async (provider, expectedUrl, body) => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(body), { status: 200 })); vi.stubGlobal('fetch', fetchMock);
+    const apiUrl = provider === 'anthropic' ? expectedUrl : 'https://example.invalid/v1beta';
+    const result = await testModelConnection({ provider, apiKey: 'synthetic-only', apiUrl, externalModelName: 'demo-model' });
+    expect(result.ok).toBe(true); expect(result.message).toContain('pong'); expect(fetchMock.mock.calls[0][0]).toBe(expectedUrl);
   });
   it.each([401, 429])('reports a provider HTTP %s failure without claiming success', async (status) => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{"error":{"message":"simulated failure"}}', { status })));

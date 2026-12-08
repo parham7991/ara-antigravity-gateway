@@ -1,0 +1,5 @@
+# Reproducible synthetic command-brake examples
+
+This is a five-case hand-authored fixture, not recorded user conversations and not the historical 1,476-command replay. It contains no private data. To reproduce from this source tree: `npm ci`, `npm run build`, `node scripts/replay-synthetic.cjs`; or run `npx vitest run test/synthetic-evidence.test.ts`. The replay compares the existing rule matcher with expected labels; it **never executes the listed commands**. `no-match` means only that these rules found no pattern, not that a command is safe. It does not test the hook, Antigravity, approval UI, live model behavior or false-positive rates. The labels are hand-selected and are not an independent test set, and 5/5 is not a claim of effectiveness or coverage.
+
+Historical claims involving 1,476 commands, 262 language pairs and cost/token savings need their original data, method, permission and independent validation. Do not add personal traces or secrets without informed permission and a privacy review. The included examples are original synthetic strings under the repository license; they do not grant rights to other datasets.

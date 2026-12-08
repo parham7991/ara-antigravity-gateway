@@ -8,8 +8,8 @@ const files = [
   'docs/ARCHITECTURE.md', 'docs/ARCHITECTURE.fa.md',
   '.github/ISSUE_TEMPLATE/bug_report.md', '.github/ISSUE_TEMPLATE/feature_request.md',
   '.github/pull_request_template.md',
-  'docs/plans/برنامه-پارت-۵-جامعه-مستندات-و-مشارکت.md',
-  'docs/plans/part-5-community-baseline.md',
+  'docs/plans/برنامه-پارت-۶-جامعه-مستندات-و-مشارکت.md',
+  'docs/plans/part-6-community-baseline.md',
 ];
 const read = (file: string) => fs.readFileSync(file, 'utf8');
 

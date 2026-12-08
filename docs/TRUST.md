@@ -30,6 +30,8 @@ The installer attempts to back up original files and restore them during uninsta
 
 Release `v3.7.0` can store new keys as **reversible Base64** when encryption fails. Newer main instead rejects those new writes and still reads legacy fallback data; these changes are **not** in the published ZIP. Existing plaintext model files are no longer automatically rewritten on read and therefore remain plaintext until a separate write. The keyring is local and does not protect against malware running as the same user.
 
+The separate Unified API key is stored in `~/.ara/gateway/unified_key.json` as a plaintext local key, not in the model credential keyring; anyone who can read it can use the Unified API. On newer main, creation is staged and rotation retains the old file on selected failures; corrupt or unreadable files are not intentionally overwritten, and key endpoints report a storage error. A crash may leave a temporary key or lock, existing file permissions are not repaired automatically, and local processes or the same user are not contained. These changes are not in the published ZIP. See [security baseline](plans/part-4-security-baseline.md).
+
 The new guards do not provide a complete recovery or migration system. Model and phone file corruption, concurrency, interrupted writes and backup/rollback still need work; some edits fail if an existing credential cannot be decrypted. Treat keyrings, settings, backups and diagnostics as sensitive and do not publish them. [Implementation](../src/platform/keystore.ts) · [Tests](../test/keystore.test.ts) · [Open issues](plans/part-4-security-baseline.md).
 
 ## Guards, budgets and costs

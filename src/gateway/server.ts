@@ -3004,13 +3004,25 @@ function handleRequest(req: http.IncomingMessage, res: http.ServerResponse): voi
       return;
     }
     if (req.method === 'GET' && (req.url === '/v1/gateway/key' || req.url === '/api/gateway/key')) {
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ key: getUnifiedKey() }));
+      try {
+        const key = getUnifiedKey();
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ key }));
+      } catch {
+        res.writeHead(503, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Unified key storage unavailable; retain existing files and review.' }));
+      }
       return;
     }
     if (req.method === 'POST' && (req.url === '/v1/gateway/regenerate' || req.url === '/api/gateway/regenerate')) {
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ key: resetUnifiedKey() }));
+      try {
+        const key = resetUnifiedKey();
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ key }));
+      } catch {
+        res.writeHead(503, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Unified key storage unavailable; retain existing files and review.' }));
+      }
       return;
     }
 

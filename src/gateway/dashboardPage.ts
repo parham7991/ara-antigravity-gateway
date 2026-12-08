@@ -750,7 +750,7 @@ const CLIENT_JS = String.raw`
       testOk: 'Connection works', testFailMsg: 'Connection failed: {0}', connected: 'Connected', failed: 'Failed',
       testAllDone: 'Test all: {0}/{1} healthy', disabledDone: 'Disabled {0}/{1} failed models', reenabled: '{0}/{1} disabled models came back and were re-enabled',
       backOn: '"{0}" is back on', turnedOff: '"{0}" disabled', saved: 'Saved "{0}". Check the model picker and try a reply in Antigravity.',
-      netErr: 'Network error', copied: 'Copied', newKey: 'New key generated', confirmRegen: 'Regenerate the key? Tools using the old key must be updated.',
+      netErr: 'Network error', copied: 'Copied', newKey: 'New key generated', keyStoreError: 'Unified key unavailable or request failed. Check the key and storage before retrying.', confirmRegen: 'Regenerate the key? Tools using the old key must be updated.',
       reuseLoaded: 'Settings loaded — check and save', reuseNoKey: 'Settings loaded — enter the API key',
       routerOn: 'Smart router is ON', routerOff: 'Smart router is OFF', araOn: 'ARA Mode is ON', araOff: 'ARA Mode is OFF',
       noticeOn: 'Routing note in answers: ON', noticeOff: 'Routing note in answers: OFF', lastAra: 'Last compaction', judge: 'judge', kept: 'kept', dropped: 'dropped', fellBack: 'fell back to local compression',
@@ -818,7 +818,7 @@ const CLIENT_JS = String.raw`
       testOk: 'اتصال برقرار است', testFailMsg: 'اتصال ناموفق: {0}', connected: 'متصل شد', failed: 'ناموفق',
       testAllDone: 'تست همه: {0} از {1} سالم', disabledDone: '{0} از {1} مدل ناموفق غیرفعال شدند', reenabled: '{0} از {1} مدل غیرفعال دوباره وصل و فعال شدند',
       backOn: '«{0}» دوباره فعال شد', turnedOff: '«{0}» غیرفعال شد', saved: '«{0}» ذخیره شد. فهرست مدل‌ها و پاسخ را در Antigravity بررسی کنید.',
-      netErr: 'خطای شبکه', copied: 'کپی شد', newKey: 'کلید جدید ساخته شد', confirmRegen: 'کلید جدید ساخته شود؟ ابزارهایی که از کلید قبلی استفاده می‌کنند باید به‌روز شوند.',
+      netErr: 'خطای شبکه', copied: 'کپی شد', newKey: 'کلید جدید ساخته شد', keyStoreError: 'کلید واحد در دسترس نیست یا درخواست ناموفق بود. پیش از تلاش دوباره کلید و ذخیره‌سازی را بررسی کنید.', confirmRegen: 'کلید جدید ساخته شود؟ ابزارهایی که از کلید قبلی استفاده می‌کنند باید به‌روز شوند.',
       reuseLoaded: 'تنظیمات بارگذاری شد؛ بررسی و ذخیره کنید', reuseNoKey: 'تنظیمات بارگذاری شد؛ کلید API را وارد کنید',
       routerOn: 'روتر هوشمند روشن شد', routerOff: 'روتر هوشمند خاموش شد', araOn: 'ARA Mode روشن شد', araOff: 'ARA Mode خاموش شد',
       noticeOn: 'یادداشت مسیریابی در پاسخ‌ها: روشن', noticeOff: 'یادداشت مسیریابی در پاسخ‌ها: خاموش', lastAra: 'آخرین فشرده‌سازی', judge: 'داور', kept: 'حفظ', dropped: 'حذف', fellBack: 'به فشرده‌سازی محلی برگشت',
@@ -1436,7 +1436,7 @@ const CLIENT_JS = String.raw`
         '',
         'then run: claude'
       ].join(String.fromCharCode(10));
-    }).catch(function () { gwBase.value = t('unreachable'); });
+    }).catch(function () { gwBase.value = t('keyStoreError'); gwKey.value = ''; gwSnippet.value = ''; });
   }
   toggleVis($('gwShow'), gwKey);
   function copyText(text) {
@@ -1451,7 +1451,7 @@ const CLIENT_JS = String.raw`
   });
   $('gwRegen').addEventListener('click', function () {
     if (!confirm(t('confirmRegen'))) return;
-    fetch('/api/gateway/regenerate', { method: 'POST' }).then(function () { loadGateway(); toast(t('newKey'), 'ok'); });
+    fetch('/api/gateway/regenerate', { method: 'POST' }).then(function (r) { if (!r.ok) throw new Error('rotation failed'); loadGateway(); toast(t('newKey'), 'ok'); }).catch(function () { gwKey.value = ''; gwSnippet.value = ''; toast(t('keyStoreError'), 'bad'); });
   });
 
   applyLang();

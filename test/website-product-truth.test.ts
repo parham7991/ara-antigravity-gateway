@@ -58,3 +58,10 @@ it('does not promise universal Unified API client or model compatibility', () =>
     expect(text).toContain('تصویرها به متن جایگزین تبدیل می‌شوند');
   }
 });
+
+it('does not report unified-key rotation success on an HTTP failure', () => {
+  const text = readFileSync('src/gateway/dashboardPage.ts', 'utf8');
+  expect(text).toContain("if (!r.ok) throw new Error('rotation failed')");
+  expect(text).toContain("toast(t('keyStoreError'), 'bad')");
+  expect(text).toContain("gwKey.value = ''; gwSnippet.value = ''");
+});

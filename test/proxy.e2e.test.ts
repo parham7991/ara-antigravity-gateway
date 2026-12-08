@@ -547,6 +547,21 @@ describe('proxy end-to-end rotation (real sockets)', () => {
 
   // ── Unified Gateway (Anthropic-compatible API, Claude Code flow) ─────────
 
+  it('gateway: corrupt unified key is preserved and returns a controlled error', async () => {
+    expect((await get('/api/gateway/key')).status).toBe(200);
+    const file = path.join(h.home, 'unified_key.json');
+    const saved = fs.readFileSync(file);
+    const broken = '{synthetic-corrupt-key';
+    try {
+      fs.writeFileSync(file, broken);
+      expect((await get('/api/gateway/key')).status).toBe(503);
+      expect((await post('/api/gateway/regenerate', {})).status).toBe(503);
+      expect((await get('/v1/models', { 'x-api-key': 'synthetic' })).status).toBe(401);
+      expect((await get('/ara/health')).status).toBe(200);
+      expect(fs.readFileSync(file, 'utf8')).toBe(broken);
+    } finally { fs.writeFileSync(file, saved); }
+  });
+
   it('gateway: /v1/messages without a key -> 401 anthropic error', async () => {
     const r = await post('/v1/messages', { model: 'claude-sonnet-4-5', max_tokens: 16, messages: [{ role: 'user', content: 'hi' }] });
     expect(r.status).toBe(401);

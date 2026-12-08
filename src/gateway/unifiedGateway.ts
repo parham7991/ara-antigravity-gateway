@@ -20,6 +20,8 @@ import * as fs from 'fs';
 import { dataDir } from '../platform/paths';
 import * as path from 'path';
 import * as crypto from 'crypto';
+import { withWriteLock } from '../platform/writeLock';
+import { rejectDuplicateKeys } from '../platform/jsonSafety';
 
 // ─── Unified key store ────────────────────────────────────────────────────
 
@@ -29,37 +31,69 @@ function keyFile(): string {
   return process.env.ARA_UNIFIED_KEY_FILE || path.join(dataDir(), 'unified_key.json');
 }
 
-/** Reads the unified key, generating and persisting one on first use. */
-export function getUnifiedKey(): string {
-  try {
-    const parsed = JSON.parse(fs.readFileSync(keyFile(), 'utf-8')) as { key?: string };
-    if (parsed.key && typeof parsed.key === 'string') return parsed.key;
-  } catch {
-    /* first use */
+interface KeySnapshot { key: string; bytes: Buffer; plainSchema: boolean }
+
+/** Read without treating corrupt, linked, or unreadable files as missing. */
+function readUnifiedSnapshot(file: string): KeySnapshot | null {
+  let st: fs.Stats;
+  try { st = fs.lstatSync(file); }
+  catch (err) { if ((err as NodeJS.ErrnoException).code === 'ENOENT') return null; throw err; }
+  if (!st.isFile() || st.nlink > 1 || st.size > 64 * 1024) throw new Error('Unified key file requires review.');
+  const bytes = fs.readFileSync(file);
+  const text = bytes.toString('utf8');
+  if (!Buffer.from(text, 'utf8').equals(bytes)) throw new Error('Unified key file requires review.');
+  let value: unknown;
+  try { rejectDuplicateKeys(text); value = JSON.parse(text); }
+  catch { throw new Error('Unified key file requires review.'); }
+  if (!value || typeof value !== 'object' || Array.isArray(value) || typeof (value as { key?: unknown }).key !== 'string' || !(value as { key: string }).key.trim()) {
+    throw new Error('Unified key file requires review.');
   }
-  const key = 'sk-ara-' + crypto.randomBytes(24).toString('hex');
-  try {
-    fs.mkdirSync(path.dirname(keyFile()), { recursive: true });
-    fs.writeFileSync(keyFile(), JSON.stringify({ key }, null, 2), 'utf-8');
-  } catch {
-    /* unwritable - key still works for this process lifetime */
-  }
-  return key;
+  return { key: (value as { key: string }).key, bytes, plainSchema: Object.keys(value).length === 1 };
 }
 
-/** Deletes the stored key and returns a freshly generated one. */
-export function resetUnifiedKey(): string {
+/** Publish a fully staged key; do not delete a working key before rotation. */
+function publishUnifiedKey(file: string, previous: KeySnapshot | null): string {
+  const key = 'sk-ara-' + crypto.randomBytes(24).toString('hex');
+  const tmp = `${file}.ara-tmp-${process.pid}-${crypto.randomBytes(12).toString('hex')}`;
+  let owned = true;
   try {
-    fs.unlinkSync(keyFile());
-  } catch {
-    /* nothing stored */
+    try { fs.writeFileSync(tmp, JSON.stringify({ key }, null, 2), { flag: 'wx', mode: 0o600 }); }
+    catch (err) { if ((err as NodeJS.ErrnoException).code === 'EEXIST') owned = false; throw err; }
+    if (!previous) {
+      fs.linkSync(tmp, file); // no overwrite of a competing first creation
+    } else {
+      if (!previous.plainSchema) throw new Error('Unified key metadata requires review before rotation.');
+      const current = readUnifiedSnapshot(file);
+      if (!current || !current.bytes.equals(previous.bytes)) throw new Error('Unified key changed during rotation.');
+      fs.renameSync(tmp, file);
+    }
+    return key;
+  } finally {
+    if (owned) try { fs.rmSync(tmp, { force: true }); } catch { /* staging key may remain; treat as secret */ }
   }
-  return getUnifiedKey();
+}
+
+/** Reads an existing key; first creation is staged and never overwrites another file. */
+export function getUnifiedKey(): string {
+  const file = keyFile();
+  const current = readUnifiedSnapshot(file);
+  if (current) return current.key;
+  return withWriteLock(file, () => {
+    const winner = readUnifiedSnapshot(file);
+    return winner ? winner.key : publishUnifiedKey(file, null);
+  });
+}
+
+/** Rotate under a cooperative lock while retaining the old key on failure. */
+export function resetUnifiedKey(): string {
+  const file = keyFile();
+  return withWriteLock(file, () => publishUnifiedKey(file, readUnifiedSnapshot(file)));
 }
 
 /** True when the request carries the unified key (x-api-key or Bearer). */
 export function hasUnifiedKey(headers: Record<string, string | string[] | undefined>): boolean {
-  const expected = getUnifiedKey();
+  let expected: string;
+  try { expected = getUnifiedKey(); } catch { return false; }
   const apiKey = headers['x-api-key'];
   const auth = headers['authorization'];
   const provided = Array.isArray(apiKey) ? apiKey[0] : apiKey;

@@ -91,7 +91,7 @@ export function isEncryptionAvailable(): boolean {
   }
 }
 
-function isDecryptionFailure(value: unknown): boolean {
+export function isDecryptionFailure(value: unknown): boolean {
   return value === 'DECRYPTION_FAILED' || value === 'DECRYPTION_FAILED_STORAGE_UNAVAILABLE';
 }
 

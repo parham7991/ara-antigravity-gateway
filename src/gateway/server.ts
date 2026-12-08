@@ -2479,6 +2479,12 @@ function saveCustomModels(models: CustomModel[], snapshot: ModelEditSnapshot): b
         })) {
       throw new Error('Model storage contains unsupported data');
     }
+    // Check the original set, not only the post-delete set: deleting an
+    // unreadable entry must not silently discard potentially recoverable data.
+    const originalModels = cryptoStore.decryptModels(record.models as Parameters<typeof cryptoStore.decryptModels>[0]);
+    if (originalModels.some((model) => cryptoStore.isDecryptionFailure(model.apiKey))) {
+      throw new Error('Model storage contains unreadable credentials');
+    }
     const encrypted = cryptoStore.encryptModels(models as unknown as Parameters<typeof cryptoStore.encryptModels>[0]);
     const tmp = `${filePath}.ara-tmp-${process.pid}-${crypto.randomBytes(12).toString('hex')}`;
     let cleanup = true;

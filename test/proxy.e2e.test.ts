@@ -42,6 +42,7 @@ vi.mock('../src/platform/log', () => ({
 vi.mock('../src/platform/keystore', () => ({
   encryptModels: (m: unknown[]) => m,
   decryptModels: (m: unknown[]) => m,
+  isDecryptionFailure: (v: unknown) => v === 'DECRYPTION_FAILED' || v === 'DECRYPTION_FAILED_STORAGE_UNAVAILABLE',
   backupFile: () => {},
   encryptString: (s: string) => s,
   decryptString: (s: string) => s,

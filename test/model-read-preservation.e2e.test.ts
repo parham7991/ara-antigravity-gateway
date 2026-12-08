@@ -160,6 +160,7 @@ describe('read-only model load with real keystore', () => {
       for (const [route, body] of [
         ['/api/models/toggle', { name: 'models/plain', disabled: true }],
         ['/api/models/delete', { name: 'models/plain' }],
+        ['/api/models/delete', { name: 'models/aes' }],
         ['/api/models', { provider: 'openai', id: 'added', apiKey: 'synthetic-new', apiUrl: 'http://127.0.0.1:1/v1' }],
       ] as Array<[string, object]>) {
         const result = await postJson(route, body);

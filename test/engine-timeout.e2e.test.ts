@@ -15,7 +15,7 @@ vi.mock('../src/platform/paths', async () => {
   return { homeDir: () => h.home, dataDir, dataFile: (name: string) => path.join(dataDir(), name), logDir: () => path.join(dataDir(), 'logs'), migrateLegacyData: () => [] };
 });
 vi.mock('../src/platform/log', () => ({ default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } }));
-vi.mock('../src/platform/keystore', () => ({ encryptModels: (m: unknown[]) => m, decryptModels: (m: unknown[]) => m }));
+vi.mock('../src/platform/keystore', () => ({ encryptModels: (m: unknown[]) => m, decryptModels: (m: unknown[]) => m, isDecryptionFailure: (v: unknown) => v === 'DECRYPTION_FAILED' || v === 'DECRYPTION_FAILED_STORAGE_UNAVAILABLE' }));
 
 import { handleCustomModelRequest, type CustomModel } from '../src/gateway/server';
 import { smartHealth } from '../src/gateway/smartHealth';

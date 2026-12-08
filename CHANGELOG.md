@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 Changes below are not in the existing `v3.7.0` Windows ZIP; the unchanged package version does not identify these fixes. Older entries are historical release notes and may contain claims superseded by current [trust](docs/TRUST.md) and [engine](docs/ENGINE-COMPATIBILITY.md) guidance. The 1,476-command and 262-pair datasets are not available here for independent reproduction. The 65,567 → 34,339 slim-prompt figure is characters, not measured tokens or cost. A name-based free-looking model is not proof of zero price, and its own per-model cap can still apply.
 
 ### Changed and fixed
+- Clarified the Unified API client/model limitations and that Anthropic image blocks become text placeholders; this is a disclosure, not multimodal support.
+- Aligned the bootstrap and doctor Node.js minimum check with the declared stable Node 18.17 minimum; unknown/prerelease Node versions are not assumed supported. This does not prove Node 18 runtime or developer-dependency compatibility.
 - Added optional manually marked first-run milestones; they start unknown, are not verified by ARA and reset on reload. The existing v3.7.0 ZIP does not include this panel.
 - Updated first-run provider tests to require recognizable nonblank text, handle representative Google replies and use the configured Anthropic messages endpoint. Provider test and model-list redirects are rejected; configure the final URL directly.
 - Corrected the Anthropic endpoint used for the ARA compaction judge and prevented judge redirects. Behavior is tested with synthetic fixtures, not all real providers.

@@ -63,6 +63,12 @@ describe('anthropicToGemini', () => {
     expect(result?.response).toEqual({ result: 'file body' });
   });
 
+  it('replaces images with a text placeholder, not image bytes', () => {
+    const out = anthropicToGemini({ messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', data: 'fixture-image' } }] }] });
+    expect(out.contents[0].parts).toEqual([{ text: '[image attached]' }]);
+    expect(JSON.stringify(out)).not.toContain('fixture-image');
+  });
+
   it('maps tools to functionDeclarations', () => {
     const out = anthropicToGemini({
       tools: [{ name: 'Bash', description: 'run a command', input_schema: { type: 'object', properties: {} } }],

@@ -48,3 +48,13 @@ it('does not present a recently seen hook event as a live health check', () => {
     expect(text).not.toContain("hookOn: 'هوک فعال'");
   }
 });
+
+it('does not promise universal Unified API client or model compatibility', () => {
+  for (const file of ['src/gateway/dashboardPage.ts', 'site/demo/index.html']) {
+    const text = readFileSync(file, 'utf8');
+    expect(text).not.toContain('Use all your models from Claude Code or any Anthropic-compatible tool');
+    expect(text).not.toContain('نام مدل‌های Claude خودکار به بهترین مدل شما هدایت می‌شوند');
+    expect(text).toContain('Images become text placeholders');
+    expect(text).toContain('تصویرها به متن جایگزین تبدیل می‌شوند');
+  }
+});

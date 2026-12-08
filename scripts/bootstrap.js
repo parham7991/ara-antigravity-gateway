@@ -120,9 +120,13 @@ async function setup() {
 }
 
 (async () => {
-  const major = Number(process.versions.node.split('.')[0]);
-  if (major < 18) {
-    console.log(red(`Node.js ${process.versions.node} is too old. Install Node.js 18+ from https://nodejs.org`));
+  // Match the documented package minimum; prerelease or malformed versions are
+  // not assumed supported. Check before registry access or starting the CLI.
+  const version = /^(\d+)\.(\d+)\.(\d+)$/.exec(process.versions.node);
+  const valid = version && version.slice(1).every((part) => Number.isSafeInteger(Number(part)));
+  const supported = valid && (Number(version[1]) > 18 || (Number(version[1]) === 18 && Number(version[2]) >= 17));
+  if (!supported) {
+    console.log(red(`Node.js ${process.versions.node} is unsupported or unrecognized. Install stable Node.js 18.17 or newer from https://nodejs.org`));
     process.exit(1);
   }
   if (!(await setup())) process.exit(1);

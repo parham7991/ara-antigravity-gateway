@@ -621,7 +621,7 @@ export function renderDashboardPage(providers: PageProvider[], version: string):
 
       <section class="panel" id="gatewayPanel">
         <div class="ph">${icon('key')}<h2 data-i18n="unified">Unified API key</h2></div>
-        <p class="psub" data-i18n="unifiedSub">Use all your models from Claude Code or any Anthropic-compatible tool. Claude model names route to your best model automatically.</p>
+        <p class="psub" data-i18n="unifiedSub">Anthropic-style API for selected clients and configured models; compatibility varies. Unmatched names need Auto Rotation. Images become text placeholders.</p>
         <label class="l" data-i18n="baseUrl">Base URL</label>
         <div class="copy"><input id="gwBase" readonly><button class="ib" data-copy="gwBase" title="Copy">${icon('copy')}</button></div>
         <label class="l" data-i18n="apiKey">API key</label>
@@ -731,7 +731,7 @@ const CLIENT_JS = String.raw`
       bDaily: 'Tokens / day', bAlert: 'Alert at %', bFall: 'Then use', bAuto: '— any free-looking model —', bTg: 'Telegram alert (phone link)', bHard: 'Hard stop when no eligible fallback is left',
       bPerSub: 'Per-model limits, one per line: <code>model name = 200000</code>', bToday: 'today {0}', bOff: 'no limit', bOf: 'of {0}',
       loopOn: 'Loop guard: ON', loopOff: 'Loop guard: OFF', navPhone: 'Phone · Memory · Tokens',
-      unified: 'Unified API key', unifiedSub: 'Use all your models from Claude Code or any Anthropic-compatible tool. Claude model names route to your best model automatically.',
+      unified: 'Unified API key', unifiedSub: 'Anthropic-style API for selected clients and configured models; compatibility varies. Unmatched names need Auto Rotation. Images become text placeholders.',
       baseUrl: 'Base URL', apiKey: 'API key', setup: 'Setup (new terminal, then run claude)', copySetup: 'Copy setup', regen: 'Regenerate key',
       keyHint: 'Anyone with this key can use your models. Regenerate it if it leaks.', show: 'Show', hide: 'Hide',
       kbdAdd: 'add model', kbdSearch: 'search',
@@ -799,7 +799,7 @@ const CLIENT_JS = String.raw`
       bDaily: 'توکن در روز', bAlert: 'هشدار در ٪', bFall: 'بعدش برو روی', bAuto: '— مدل ظاهراً رایگان —', bTg: 'هشدار تلگرام (اتصال گوشی)', bHard: 'اگر جایگزین واجد شرایط نماند، کامل متوقف کن',
       bPerSub: 'سقف هر مدل، هر خط یکی: <code>model name = 200000</code>', bToday: 'امروز {0}', bOff: 'بدون سقف', bOf: 'از {0}',
       loopOn: 'محافظ لوپ: روشن', loopOff: 'محافظ لوپ: خاموش', navPhone: 'گوشی · حافظه · توکن',
-      unified: 'کلید API واحد', unifiedSub: 'از همهٔ مدل‌هایتان در Claude Code یا هر ابزار سازگار با Anthropic استفاده کنید. نام مدل‌های Claude خودکار به بهترین مدل شما هدایت می‌شوند.',
+      unified: 'کلید API واحد', unifiedSub: 'API به سبک Anthropic برای برخی کلاینت‌ها و مدل‌های تنظیم‌شده است؛ سازگاری متفاوت است. نام نامنطبق به Auto Rotation نیاز دارد. تصویرها به متن جایگزین تبدیل می‌شوند.',
       baseUrl: 'آدرس پایه', apiKey: 'کلید API', setup: 'راه‌اندازی (در ترمینال جدید، بعد claude را اجرا کنید)', copySetup: 'کپی دستورها', regen: 'ساخت کلید جدید',
       keyHint: 'هر کسی این کلید را داشته باشد می‌تواند از مدل‌های شما استفاده کند. اگر لو رفت، کلید جدید بسازید.', show: 'نمایش', hide: 'پنهان',
       kbdAdd: 'افزودن مدل', kbdSearch: 'جستجو',

@@ -46,3 +46,13 @@ After the live OmniRoute sandbox test, the user also confirmed successful testin
 ## Subsequent engine review: compaction judge endpoint and redirects
 
 A fixture reproduced the ARA compaction judge sending Anthropic traffic to an OpenAI-appended endpoint. Newer source uses the configured Anthropic endpoint and rejects redirects for judge requests; an actual loopback redirect fixture checks that a second server is not contacted. Tests use synthetic content and credentials, not a live provider. The unmodified v3.7.0 ZIP retains its own behavior; no blanket compatibility or confidentiality claim is made for other code paths.
+
+
+## Follow-up: Node version boundary
+
+A code review reproduced a discrepancy: `package.json` declares a runtime minimum of Node 18.17, but the old bootstrap and doctor accepted every Node 18 minor. New main checks stable major/minor before bootstrap setup and reports the boundary in doctor. Bootstrap rejects unrecognized/prerelease versions conservatively; doctor warns rather than asserting compatibility. Installer batch's missing-Node message now states 18.17. Regression tests exercise simulated versions in a sandboxed child with mocked filesystem/process/network, not real Node 18 binaries. Existing ZIP behavior is unchanged. CI covers Node 20/22; source builds with development dependencies on 18.17 remain unverified. Separately, the official Linux x64 Node 18.17.0 archive was checked against SHA-256 published over HTTPS on nodejs.org, then ran `node bin/ara.js version` and `test/fixtures/node-runtime-smoke.cjs` against the locally built source: non-stream synthetic generation through actual loopback gateway passed. That digest check is not a signature; this is not Windows, streaming, external provider, real Antigravity, or comprehensive 18.17 coverage. Temporary binary and data are not release artifacts.
+
+
+## Unified API scope and disclosure
+
+`unifiedGateway.ts`, `server.ts` and `test/unifiedGateway.test.ts` implement/test selected Anthropic-style requests and responses, not all real clients/models. Exact model names select configured models; unmatched names require auto routing and an eligible model. Image blocks are currently replaced by a text placeholder. Token counting is estimated. The dashboard no longer promises universal compatibility or an objectively best model; EN/FA engine documentation discloses the image loss. Fixture coverage does not prove current Claude Code or Codex compatibility. Local unified key storage and a write-failure/authentication issue require the security review in Part 4.

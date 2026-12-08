@@ -19,6 +19,18 @@ interface Check {
   hint?: string;
 }
 
+/** Check the stable Node.js version against the minimum in package.json. */
+export function nodeVersionCheck(version: string): Check {
+  const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(version);
+  if (!match || match.slice(1).some((part) => !Number.isSafeInteger(Number(part)))) {
+    return { level: 'warn', label: 'Node.js', detail: version, hint: 'Unrecognized or prerelease version; use stable Node.js 18.17 or newer.' };
+  }
+  const major = Number(match[1]);
+  const minor = Number(match[2]);
+  const supported = major > 18 || (major === 18 && minor >= 17);
+  return { level: supported ? 'ok' : 'bad', label: 'Node.js', detail: version, hint: supported ? undefined : 'Install Node.js 18.17 or newer.' };
+}
+
 function reach(url: string, timeoutMs = 6000): Promise<string> {
   return new Promise((resolve) => {
     const req = https.request(url, { method: 'HEAD', timeout: timeoutMs }, (res) => {
@@ -38,8 +50,7 @@ export async function runDoctor(opts: { json?: boolean } = {}): Promise<number> 
   const checks: Check[] = [];
   const add = (level: Level, label: string, detail: string, hint?: string) => checks.push({ level, label, detail, hint });
 
-  const nodeMajor = Number(process.versions.node.split('.')[0]);
-  add(nodeMajor >= 18 ? 'ok' : 'bad', 'Node.js', process.versions.node, nodeMajor >= 18 ? undefined : 'Install Node.js 18 or newer.');
+  checks.push(nodeVersionCheck(process.versions.node));
   add('info', 'ARA Gateway', `v${appVersion()}  runtime: ${runtimeDir()}`);
 
   const state = readState();

@@ -15,6 +15,10 @@ This page distinguishes the **unreleased source on `main`** from the `v3.7.0` Wi
 | Main, Google and Ollama paths | Endpoint and selected translation/registry fixtures | Live service, credentials, streaming and specific versions not established by these fixtures. |
 | Windows `v3.7.0` ZIP | Archive inspected, downloaded SHA-256 compared with release API; Windows CI fixture tests for main | Not proof of the release's behavior on a given Windows/Antigravity/provider version. The new fixes are not in the ZIP. |
 
+## Node version checks on newer main
+
+The declared runtime minimum is Node.js 18.17. Newer main checks the full stable major/minor version in both bootstrap and doctor; bootstrap rejects versions below that boundary and unrecognized/prerelease versions before setup. Doctor reports unrecognized/prerelease versions as a warning. A bounded Linux smoke run on official Node 18.17.0 exercised CLI version and a synthetic non-stream generation through a loopback gateway; it is not proof of complete runtime compatibility. CI currently tests Node 20 and 22, and developer dependencies may require newer Node versions. In particular, using the source bootstrap where dependencies or builds are missing may require a newer development Node; consult [CONTRIBUTING](../CONTRIBUTING.md). The existing ZIP still has its prior checks.
+
 ## Request, retry and streaming behavior on main
 
 - HTTP 401/403 commonly means credentials or access, 402 billing, 413 request too large and 429 rate limit. These are general hints; the provider's documentation is authoritative. Generic HTTP 400 is normally returned rather than rotating; recognized context-size errors can enter a separate compaction/fallback path. Alternate models need not accept the same request.
@@ -26,6 +30,10 @@ This page distinguishes the **unreleased source on `main`** from the `v3.7.0` Wi
 ## Provider-test and compaction review on newer main
 
 The Anthropic connection test and ARA compaction judge now use the configured Anthropic messages endpoint rather than appending an OpenAI chat-completions path. The connection test recognizes representative Google, Anthropic and OpenAI text response shapes and reports success only when it finds nonblank text; tool-only or unfamiliar responses are reported as inconclusive failures, not as proof the provider is broken. Test generation, provider model listing and the ARA judge no longer follow HTTP redirects, to avoid passing credentials or prompt data to a redirect target. Configure the final endpoint explicitly. Synthetic loopback and mock tests cover selected shapes; other dialects are not verified. These changes are not in v3.7.0.
+
+## Unified Anthropic-style API boundaries on main
+
+The local Unified API accepts a local key and exposes selected `/v1/messages`, token-counting and model-list behavior. For generation, a matching configured model is used; an unmatched name needs Auto Rotation enabled and an eligible model, otherwise the request errors. Routing does not prove the selected model is the best or that every Claude Code/client version, provider, streaming dialect or tool works. The Anthropic request translator currently converts image blocks to the text `[image attached]`, not image data; do not rely on this path to transmit images. Token counting is an estimate, not an authoritative provider count. `test/unifiedGateway.test.ts` covers selected translation fixtures, not a live Claude Code compatibility matrix. The unified key is sensitive; protect its local file and never expose the dashboard or key publicly. See `src/gateway/unifiedGateway.ts` and `src/gateway/server.ts`.
 
 ## Budget is not billing control
 

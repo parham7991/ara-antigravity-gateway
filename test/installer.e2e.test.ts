@@ -10,6 +10,15 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ara-inst-'));
 
+const injected = vi.hoisted(() => ({ binaryWrite: false }));
+vi.mock('../src/installer/binaryRecovery', async (original) => {
+  const real = await original<typeof import('../src/installer/binaryRecovery')>();
+  return { ...real, writeBinaryWithRecovery: (...args: Parameters<typeof real.writeBinaryWithRecovery>) => {
+    if (injected.binaryWrite) throw new Error('synthetic binary failure');
+    return real.writeBinaryWithRecovery(...args);
+  } };
+});
+
 vi.mock('../src/installer/runtime', () => ({
   deployRuntime: () => path.join(root, 'runtime'),
   gatewayEntry: (r: string) => path.join(r || path.join(root, 'runtime'), 'bin', 'ara-gateway.js'),
@@ -101,6 +110,15 @@ describe('installer (classic app)', () => {
     expect(await repairClassic(findClassic()!, process.execPath)).toBe('ok');
   });
 
+  it('does not call an unknown language-server binary a healthy repair', async () => {
+    const target = findClassic()!; const before = fs.readFileSync(target.lsBinary);
+    try {
+      fs.writeFileSync(target.lsBinary, 'unknown synthetic binary');
+      await expect(repairClassic(target, process.execPath)).rejects.toThrow('Cannot verify');
+      expect(fs.readFileSync(target.lsBinary, 'utf8')).toBe('unknown synthetic binary');
+    } finally { fs.writeFileSync(target.lsBinary, before); }
+  });
+
   it('uninstalls back to the original files', async () => {
     await uninstallClassic(findClassic()!, { purge: true, launch: false });
     expect(archiveState(path.join(res, 'app.asar'))).toBe('pristine');
@@ -155,11 +173,27 @@ describe('installer (classic app)', () => {
     const live = fs.readFileSync(target.lsBinary);
     fs.writeFileSync(target.lsBinary, 'unknown synthetic binary');
     await expect(uninstallClassic(target, { purge: true, launch: false })).rejects.toThrow('URL format is unknown');
+    expect(archiveState(target.asar)).toBe('ara');
     expect(readState()).not.toBeNull();
     expect(fs.existsSync(target.asar + '.ara-orig')).toBe(true);
     fs.writeFileSync(target.lsBinary, live);
     await uninstallClassic(target, { purge: false, launch: false });
     expect(readState()).toBeNull();
+  });
+
+  it('blocks retry and auto-repair after partial archive publication until reviewed', async () => {
+    const target = findClassic()!;
+    injected.binaryWrite = true;
+    try {
+      await expect(installClassic(target, opts)).rejects.toThrow('synthetic binary failure');
+      expect(fs.existsSync(target.asar + '.ara-operation')).toBe(true);
+      expect(archiveState(target.asar)).toBe('ara');
+      injected.binaryWrite = false;
+      await expect(installClassic(target, opts)).rejects.toThrow('interrupted');
+      await expect(uninstallClassic(target, { purge: false, launch: false })).rejects.toThrow('interrupted');
+      await expect(repairClassic(target, process.execPath)).rejects.toThrow('interrupted');
+      expect(fs.existsSync(target.asar + '.ara-operation')).toBe(true);
+    } finally { injected.binaryWrite = false; }
   });
 
 });

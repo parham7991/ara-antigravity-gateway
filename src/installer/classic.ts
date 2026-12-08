@@ -11,6 +11,7 @@ import * as S from './system';
 import { withAsyncWriteLock } from '../platform/writeLock';
 import { archivePairsEqual, refuseLegacyStages, stageArchiveCopy, swapArchivePair } from './archiveRecovery';
 import { createBinaryBackupIfAbsent, writeBinaryWithRecovery } from './binaryRecovery';
+import { assertNoClassicOperation, beginClassicOperation } from './operationMarker';
 import { archiveVersion, ClassicTarget, readState, writeState, clearState, runtimeDir } from './targets';
 import { info, ok, step, warn, UserError } from './ui';
 
@@ -104,6 +105,7 @@ export async function installClassic(t: ClassicTarget, opt: InstallOptions): Pro
 }
 
 async function installClassicLocked(t: ClassicTarget, opt: InstallOptions): Promise<void> {
+  assertNoClassicOperation(t.asar);
   refuseLegacyStages(t.asar);
   const total = 7;
   const url = `http://localhost:${opt.port}`;
@@ -121,6 +123,9 @@ async function installClassicLocked(t: ClassicTarget, opt: InstallOptions): Prom
     await stopEverything(t, opt.port);
     ok('closed');
 
+    // Covers backup refresh, archive publication and all subsequent steps.
+    // Runtime deployment above has its own lock and recovery history.
+    const completeOperation = beginClassicOperation(t.asar, 'install');
     step(3, total, 'Checking original files');
     const { version, refreshed } = await ensurePristineBackup(t, opt.force);
     ok(`Antigravity ${version || '(unknown version)'}${refreshed ? ' - backup refreshed' : ''}`);
@@ -198,6 +203,7 @@ async function installClassicLocked(t: ClassicTarget, opt: InstallOptions): Prom
       autoRepair: opt.autoRepair,
       nodePath: opt.nodePath,
     });
+    completeOperation();
     if (opt.launch && S.isWindows && fs.existsSync(t.exe)) {
       S.launchDetached(t.exe);
       ok('Antigravity started');
@@ -212,6 +218,7 @@ export async function uninstallClassic(t: ClassicTarget, opts: { purge: boolean;
 }
 
 async function uninstallClassicLocked(t: ClassicTarget, opts: { purge: boolean; launch: boolean }): Promise<void> {
+  assertNoClassicOperation(t.asar);
   refuseLegacyStages(t.asar);
   const state = readState();
   const port = state?.port || 50999;
@@ -219,47 +226,48 @@ async function uninstallClassicLocked(t: ClassicTarget, opts: { purge: boolean; 
   await stopEverything(t, port);
   ok('closed');
 
-  step(2, 4, 'Restoring app.asar');
+  step(2, 4, 'Checking app.asar and language server');
   const orig = origAsar(t);
   if (!archiveVersion(t.asar) || !A.readText(t.asar, 'dist/main.js')) {
     throw new UserError('Cannot verify app.asar: archive or version is unreadable.', 'Backups and install state were preserved.');
   }
   const liveState = archiveState(t.asar);
+  let restoreArchive = false;
   if (liveState === 'pristine') {
     ok('no known patch markers found');
   } else if (liveState === 'ara' && fs.existsSync(orig) && archiveState(orig) === 'pristine') {
-    const liveVersion = archiveVersion(t.asar);
-    const backupVersion = archiveVersion(orig);
+    const liveVersion = archiveVersion(t.asar); const backupVersion = archiveVersion(orig);
     if (!liveVersion || !backupVersion || liveVersion !== backupVersion) {
       throw new UserError('Cannot safely restore app.asar: backup version is missing or does not match.', 'Backups and install state were preserved. Reinstall Antigravity or investigate before retrying.');
     }
+    restoreArchive = true;
+  } else {
+    throw new UserError('Cannot safely restore app.asar: clean backup missing or the live archive has a foreign modification.', 'Backups and install state were preserved. Reinstall Antigravity or investigate before retrying.');
+  }
+  // Validate the binary before publishing any archive change. Otherwise an
+  // unsupported/missing binary would leave a partly uninstalled app.
+  if (!fs.existsSync(t.lsBinary)) throw new UserError('Cannot verify language_server.exe: file is missing.', 'Backups and install state were preserved. Check the installation or reinstall Antigravity.');
+  const live = fs.readFileSync(t.lsBinary); const lsState = inspectBinary(live);
+  let restored: Buffer | null = null;
+  if (lsState.kind === 'patched') {
+    const result = unpatchBinary(live);
+    if (!result.changed || inspectBinary(result.buf).kind !== 'original') throw new UserError('Cannot verify the language server URL restoration.', 'Backups and install state were preserved.');
+    restored = result.buf;
+  } else if (lsState.kind !== 'original') throw new UserError('Cannot verify language_server.exe: its URL format is unknown.', 'Backups and install state were preserved. Check the installation or reinstall Antigravity.');
+  const completeOperation = beginClassicOperation(t.asar, 'uninstall');
+  if (restoreArchive) {
     const tmp = stageArchiveCopy(orig, t.asar);
     await swapArchivePair(t.asar, tmp);
     try { fs.rmSync(path.dirname(tmp), { recursive: true, force: true }); } catch { /* empty stage may remain */ }
     if (archiveState(t.asar) !== 'pristine') throw new UserError('Could not verify the restored archive.', 'Backups and install state were preserved; inspect the files.');
     ok('restored from matching-version backup');
-  } else {
-    throw new UserError('Cannot safely restore app.asar: clean backup missing or the live archive has a foreign modification.', 'Backups and install state were preserved. Reinstall Antigravity or investigate before retrying.');
   }
-
   step(3, 4, 'Restoring language_server.exe');
-  if (!fs.existsSync(t.lsBinary)) {
-    throw new UserError('Cannot verify language_server.exe: file is missing.', 'Backups and install state were preserved. Check the installation or reinstall Antigravity.');
-  }
-  const live = fs.readFileSync(t.lsBinary);
-  const lsState = inspectBinary(live);
-  if (lsState.kind === 'patched') {
-    // Undo only ARA's known URL bytes in the live binary. An old backup may be
-    // from another Antigravity build, so never blindly replace the entire file.
-    const restored = unpatchBinary(live);
-    if (!restored.changed || inspectBinary(restored.buf).kind !== 'original') {
-      throw new UserError('Cannot verify the language server URL restoration.', 'Backups and install state were preserved.');
-    }
-    writeBinaryWithRecovery(t.lsBinary, live, restored.buf);
+  if (restored) {
+    writeBinaryWithRecovery(t.lsBinary, live, restored);
     if (inspectBinary(fs.readFileSync(t.lsBinary)).kind !== 'original') throw new UserError('Could not verify the written language server URL.');
     ok('ARA URL restored; verify the application before relying on it');
-  } else if (lsState.kind === 'original') ok('known original URL found');
-  else throw new UserError('Cannot verify language_server.exe: its URL format is unknown.', 'Backups and install state were preserved. Check the installation or reinstall Antigravity.');
+  } else ok('known original URL found');
 
   step(4, 4, 'Cleaning up');
   S.removeStartupEntry(TASK_REPAIR);
@@ -271,14 +279,18 @@ async function uninstallClassicLocked(t: ClassicTarget, opts: { purge: boolean; 
     fs.rmSync(runtimeDir(), { recursive: true, force: true });
     ok('backups and runtime removed (your models in ~/.ara are kept)');
   }
+  completeOperation();
   if (opts.launch && S.isWindows && fs.existsSync(t.exe)) S.launchDetached(t.exe);
 }
 
 /** Re-apply after an Antigravity update. Quietly does nothing when not needed. */
 export async function repairClassic(t: ClassicTarget, nodePath: string): Promise<'ok' | 'repaired' | 'skipped'> {
+  assertNoClassicOperation(t.asar);
   const state = readState();
   if (!state || state.target !== 'classic') return 'skipped';
-  if (archiveState(t.asar) === 'ara' && inspectBinary(fs.existsSync(t.lsBinary) ? fs.readFileSync(t.lsBinary) : Buffer.alloc(0)).kind !== 'original') {
+  const binary = inspectBinary(fs.existsSync(t.lsBinary) ? fs.readFileSync(t.lsBinary) : Buffer.alloc(0));
+  if (binary.kind === 'unknown') throw new UserError('Cannot verify language_server.exe during repair.', 'Preserve the application and backups for review.');
+  if (archiveState(t.asar) === 'ara' && binary.kind === 'patched' && binary.port === state.port) {
     return 'ok';
   }
   if (S.isProcessRunning(t.exeName)) {

@@ -29,3 +29,10 @@ it('has a no-JavaScript navigation fallback in both languages', () => {
     expect(html).toContain('<noscript><nav');
   }
 });
+
+it('keeps the source dashboard preview conditional about routing, language and budget', () => {
+  const demo = readFileSync('site/demo/index.html', 'utf8');
+  for (const old of ['Failed requests move to the next good model', 'Language guard: no Arabic answers to Persian', 'over the limit, work moves to a free model', 'درخواست‌های ناموفق به مدل سالم بعدی می‌روند', 'محافظ زبان: جواب عربی به سؤال فارسی نه', 'بعد از سقف، کار به مدل رایگان می‌رود']) expect(demo).not.toContain(old);
+  expect(demo).toContain('not a billing cap');
+  expect(demo).toContain('تضمین سقف صورتحساب نیست');
+});

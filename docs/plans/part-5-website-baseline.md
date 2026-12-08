@@ -27,3 +27,9 @@ New acceptance results will be recorded with the tool, scope and limitations. A 
 - Lighthouse, Firefox, WebKit/Safari, actual mobile devices, screen readers, full keyboard traversal and comprehensive WCAG/contrast review remain **open**. The current check does not establish interoperability, legal compliance, site security or a real-user acceptance outcome.
 
 - Full workspace suite after initial changes: 1087 tests passed and 9 skipped; typecheck, build and generated-site/demo/rule determinism succeeded. Later install-copy changes passed the focused 20-test suite and browser smoke; CI checks the final commit.
+
+## Follow-up: source dashboard in the demo
+
+Live-site review found that the actual embedded main-source dashboard still described language detection, fallback and the daily budget in overly definite terms. The underlying dashboard text and regenerated demo were updated in both languages, without changing engine behavior; budget wording explicitly says it is off by default and not a billing cap, and free-looking model labels do not promise price. A new test failed on the old demo and passed after regeneration. This only addresses selected statements, not every claim in the dashboard. The published v3.7.0 ZIP remains unchanged.
+
+After this follow-up, the complete local suite passed **1088 tests, 9 skipped**; typecheck/build, generator determinism and the scoped Chromium smoke passed. The previous local timing sample remains an example, not an invariant or internet benchmark.

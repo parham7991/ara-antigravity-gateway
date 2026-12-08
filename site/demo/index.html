@@ -528,7 +528,7 @@ body[dir=rtl] .side__intro{letter-spacing:0}
         <div class="ph"><svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 5H3" /> <path d="M12 19H3" /> <path d="M14 3v4" /> <path d="M16 17v4" /> <path d="M21 12h-9" /> <path d="M21 19h-5" /> <path d="M21 5h-7" /> <path d="M8 10v4" /> <path d="M8 12H3" /></svg><h2 data-i18n="router">Router</h2></div>
         <div class="opt">
           <div class="ot"><b><span data-i18n="smartRouter">Smart router &amp; failover</span> <span class="state unknown" id="autoState">…</span></b>
-            <p data-i18n="smartRouterSub">Failed requests move to the next good model, and "Auto (Smart Router)" picks the best model for each request.</p></div>
+            <p data-i18n="smartRouterSub">Eligible failures can use a configured fallback. Auto selects among available models; results and availability vary.</p></div>
           <label class="switch"><input type="checkbox" id="autoToggle" checked aria-label="Smart router"><span class="track"></span><span class="knob"></span></label>
         </div>
         <div class="opt">
@@ -542,7 +542,7 @@ body[dir=rtl] .side__intro{letter-spacing:0}
         </div>
         <div class="opt">
           <div class="ot"><label class="check"><input type="checkbox" id="slimToggle" checked><span data-i18n="slim">Slim history: shorten old tool outputs in long chats</span></label>
-            <p data-i18n="slimSub">Long chats re-send every old file read and command log on each turn. ARA keeps the newest ones whole and shortens older big ones - often half the tokens.</p></div>
+            <p data-i18n="slimSub">Can shorten older large tool results while preserving recent ones; savings depend on the conversation.</p></div>
         </div>
         <div class="opt">
           <div class="ot"><label class="check"><input type="checkbox" id="accessToggle" checked><span data-i18n="access">Sub-agents get full access (commands and file edits)</span></label>
@@ -563,12 +563,12 @@ body[dir=rtl] .side__intro{letter-spacing:0}
           <span class="gstate" id="gHook" title="hook = Antigravity asks you · gateway layer = ARA asks in the chat">…</span>
         </div>
         <div class="opt">
-          <div class="ot"><label class="check"><input type="checkbox" id="gLang" checked><span data-i18n="gLang">Language guard: no Arabic answers to Persian</span></label>
-            <p data-i18n="gLangSub">If a model answers in the wrong language, the answer is thrown away before you see it and asked again (or sent to the next model).</p></div>
+          <div class="ot"><label class="check"><input type="checkbox" id="gLang" checked><span data-i18n="gLang">Language guard: retry some unexpected scripts</span></label>
+            <p data-i18n="gLangSub">Some responses in an unexpected script can trigger a retry or fallback. Detection is not guaranteed.</p></div>
         </div>
         <div class="opt">
           <div class="ot"><label class="check"><input type="checkbox" id="gSlim" checked><span data-i18n="gSlimP">Slim prompt: shorter skill and agent lists</span></label>
-            <p data-i18n="gSlimPSub">Antigravity sends ~65K characters of instructions every turn; half is long skill descriptions. Names and paths stay, descriptions get one line. Your rules are never touched.</p></div>
+            <p data-i18n="gSlimPSub">Can shorten selected skill and agent description blocks when enough space is saved; savings depend on the request.</p></div>
         </div>
         <div class="opt">
           <div class="ot"><label class="check"><input type="checkbox" id="gCache" checked><span data-i18n="gCache">Prompt cache hints</span></label>
@@ -598,7 +598,7 @@ body[dir=rtl] .side__intro{letter-spacing:0}
 
         <div class="gd">
           <b data-i18n="gBudget">Daily budget</b>
-          <p data-i18n="gBudgetSub">A token limit per day. At the alert level you get one Telegram message; over the limit, work moves to a free model.</p>
+          <p data-i18n="gBudgetSub">Optional token limits are off by default and are not a billing cap. Telegram alerts and fallback require configuration; hard stop is optional.</p>
           <div class="meter"><i id="bMeter" style="width:0"></i></div>
           <div class="gsum"><span id="bToday">0</span><span id="bLimit"></span></div>
           <div class="gf">
@@ -607,7 +607,7 @@ body[dir=rtl] .side__intro{letter-spacing:0}
             <span data-i18n="bFall">Then use</span><select id="bFall"></select>
           </div>
           <label class="check"><input type="checkbox" id="bTg"><span data-i18n="bTg">Telegram alert (phone link)</span></label>
-          <label class="check"><input type="checkbox" id="bHard"><span data-i18n="bHard">Hard stop when no free model is left</span></label>
+          <label class="check"><input type="checkbox" id="bHard"><span data-i18n="bHard">Hard stop when no eligible fallback is left</span></label>
           <p class="hint" data-i18n-html="bPerSub">Per-model limits, one per line: <code>model name = 200000</code></p>
           <textarea id="bPer" rows="2" spellcheck="false" dir="ltr"></textarea>
           <div class="gl" id="bEvents"></div>
@@ -710,25 +710,25 @@ body[dir=rtl] .side__intro{letter-spacing:0}
       searchPh: 'Search models, providers, URLs…', testAll: 'Test all', refresh: 'Refresh',
       activity: 'Routing activity', live: 'live', activitySub: 'Who actually answered each request. Antigravity keeps showing the model you picked; switches happen here.',
       noActivity: 'No requests yet', noActivitySub: 'Send a message in Antigravity and it shows up here within a few seconds.',
-      router: 'Router', smartRouter: 'Smart router & failover', smartRouterSub: 'Failed requests move to the next good model, and "Auto (Smart Router)" picks the best model for each request.',
+      router: 'Router', smartRouter: 'Smart router & failover', smartRouterSub: 'Eligible failures can use a configured fallback. Auto selects among available models; results and availability vary.',
       araMode: 'ARA Mode · context compaction', araModeSub: "When a chat outgrows a model's window, a judge model drops old tool output that's no longer needed. What stays is kept word for word.",
       notice: 'Show a short "routed to …" note inside answers',
-      slim: 'Slim history: shorten old tool outputs in long chats', slimSub: 'Long chats re-send every old file read and command log on each turn. ARA keeps the newest ones whole and shortens older big ones - often half the tokens.',
+      slim: 'Slim history: shorten old tool outputs in long chats', slimSub: 'Can shorten older large tool results while preserving recent ones; savings depend on the conversation.',
       slimOn: 'Slim history: ON', slimOff: 'Slim history: OFF',
       access: 'Sub-agents get full access (commands and file edits)', accessSub: 'A custom sub-agent without a "tools" list can only read and search. ARA gives it the main agent\'s working tools for its next start (backup kept) and tells a running one to hand its commands to the main agent instead of looping.',
       accessOn: 'Sub-agent access: ON', accessOff: 'Sub-agent access: OFF',
       loop: 'Loop guard: stop repeated tool calls', loopSub: 'When an agent repeats the same call and gets the same answer (status polling, the same failing command), ARA tells it to stop and change approach.',
       gSave: 'Save guards', gSaved: 'Guards saved', guards: 'Guards', guardsSub: "Controls mainly for custom models. Some Google responses may be modified; the optional tool hook can affect Google models too.",
       gBrake: 'Command brake: ask before risky commands', gBrakeSub: 'Matching rules can request approval for selected commands and edits. Behavior depends on settings and the optional hook; this is not a sandbox.',
-      gLang: 'Language guard: no Arabic answers to Persian', gLangSub: 'If a model answers in the wrong language, the answer is thrown away before you see it and asked again (or sent to the next model).',
-      gSlimP: 'Slim prompt: shorter skill and agent lists', gSlimPSub: "Antigravity sends ~65K characters of instructions every turn; half is long skill descriptions. Names and paths stay, descriptions get one line. Your rules are never touched.",
+      gLang: 'Language guard: retry some unexpected scripts', gLangSub: 'Some responses in an unexpected script can trigger a retry or fallback. Detection is not guaranteed.',
+      gSlimP: 'Slim prompt: shorter skill and agent lists', gSlimPSub: "Can shorten selected skill and agent description blocks when enough space is saved; savings depend on the request.",
       gCache: 'Prompt cache hints', gCacheSub: 'Can add cache hints where supported; pricing and savings depend on the provider.',
       gRules: 'Your brake rules', gRulesSub: 'One per line. <code>ask git push</code> · <code>deny: npm install =&gt; not on my PC</code> · <code>deny path: Modules/Billing</code>. A project can add its own in <code>.agents/ara-guard.txt</code>.',
       gBuilt: 'Built-in rules ({0})', gNoBrakes: 'No brakes yet. Risky steps show up here.', hookOn: 'hook live', hookOff: 'gateway layer',
       gRoutes: 'Task routes', gRoutesSub: 'Send each kind of work to the right model. Empty = the model you picked. In a chat, <code>@ara:model-name</code> picks the model for that turn.',
-      rThink: 'Hard thinking', rLong: 'Long chats', rLongT: '…over tokens', rSub: 'Sub-agents', rBg: 'Small talk', rImg: 'Images', rNone: '— the picked model —', free: 'free',
-      gBudget: 'Daily budget', gBudgetSub: 'A token limit per day. At the alert level you get one Telegram message; over the limit, work moves to a free model.',
-      bDaily: 'Tokens / day', bAlert: 'Alert at %', bFall: 'Then use', bAuto: '— any free model —', bTg: 'Telegram alert (phone link)', bHard: 'Hard stop when no free model is left',
+      rThink: 'Hard thinking', rLong: 'Long chats', rLongT: '…over tokens', rSub: 'Sub-agents', rBg: 'Small talk', rImg: 'Images', rNone: '— the picked model —', free: 'appears free',
+      gBudget: 'Daily budget', gBudgetSub: 'Optional token limits are off by default and are not a billing cap. Telegram alerts and fallback require configuration; hard stop is optional.',
+      bDaily: 'Tokens / day', bAlert: 'Alert at %', bFall: 'Then use', bAuto: '— any free-looking model —', bTg: 'Telegram alert (phone link)', bHard: 'Hard stop when no eligible fallback is left',
       bPerSub: 'Per-model limits, one per line: <code>model name = 200000</code>', bToday: 'today {0}', bOff: 'no limit', bOf: 'of {0}',
       loopOn: 'Loop guard: ON', loopOff: 'Loop guard: OFF', navPhone: 'Phone · Memory · Tokens',
       unified: 'Unified API key', unifiedSub: 'Use all your models from Claude Code or any Anthropic-compatible tool. Claude model names route to your best model automatically.',
@@ -776,25 +776,25 @@ body[dir=rtl] .side__intro{letter-spacing:0}
       searchPh: 'جستجوی مدل، سرویس‌دهنده یا آدرس…', testAll: 'تست همه', refresh: 'بارگذاری دوباره',
       activity: 'فعالیت مسیریابی', live: 'زنده', activitySub: 'اینجا می‌بینید هر درخواست را واقعاً کدام مدل جواب داده است. Antigravity همان مدلی را نشان می‌دهد که انتخاب کرده‌اید؛ جابه‌جایی‌ها اینجا ثبت می‌شوند.',
       noActivity: 'هنوز درخواستی نیامده', noActivitySub: 'در Antigravity پیامی بفرستید؛ چند ثانیه بعد اینجا نمایش داده می‌شود.',
-      router: 'روتر', smartRouter: 'روتر هوشمند و جابه‌جایی خودکار', smartRouterSub: 'درخواست‌های ناموفق به مدل سالم بعدی می‌روند و «Auto (Smart Router)» برای هر درخواست بهترین مدل را انتخاب می‌کند.',
+      router: 'روتر', smartRouter: 'روتر هوشمند و جابه‌جایی خودکار', smartRouterSub: 'در خطاهای واجد شرایط ممکن است مدل جایگزین استفاده شود. Auto از میان مدل‌های در دسترس انتخاب می‌کند؛ نتیجه و دسترس‌پذیری متفاوت است.',
       araMode: 'ARA Mode · فشرده‌سازی کانتکست', araModeSub: 'وقتی گفتگو از ظرفیت مدل بیشتر شود، یک مدل داور خروجی‌های قدیمی و غیرضروری ابزارها را حذف می‌کند. هر چیزی که می‌ماند عیناً حفظ می‌شود.',
       notice: 'نمایش یادداشت کوتاه «مسیریابی به …» داخل پاسخ‌ها',
-      slim: 'تاریخچه سبک: خروجی ابزارهای قدیمی را در چت‌های طولانی کوتاه کن', slimSub: 'چت‌های طولانی در هر نوبت همه فایل‌خوانی‌ها و لاگ‌های قدیمی را دوباره می‌فرستند. ARA جدیدترین‌ها را کامل نگه می‌دارد و قدیمی‌های بزرگ را کوتاه می‌کند - معمولاً نصف توکن.',
+      slim: 'تاریخچه سبک: خروجی ابزارهای قدیمی را در چت‌های طولانی کوتاه کن', slimSub: 'می‌تواند خروجی‌های بزرگ قدیمی ابزار را کوتاه کند و موارد اخیر را حفظ کند؛ میزان صرفه‌جویی به گفتگو بستگی دارد.',
       slimOn: 'تاریخچه سبک: روشن', slimOff: 'تاریخچه سبک: خاموش',
       access: 'دسترسی کامل ساب‌ایجنت‌ها (دستور و ویرایش فایل)', accessSub: 'ساب‌ایجنتی که فهرست tools ندارد فقط می‌تواند بخواند و جستجو کند. ARA برای اجرای بعدی همان ابزارهای ایجنت اصلی را به آن می‌دهد (با بکاپ) و به ساب‌ایجنتِ در حال کار می‌گوید به‌جای چرخیدن دور خودش، دستورها را به ایجنت اصلی بدهد.',
       accessOn: 'دسترسی ساب‌ایجنت: روشن', accessOff: 'دسترسی ساب‌ایجنت: خاموش',
       loop: 'محافظ لوپ: جلوی تکرار بی‌فایده ابزار را بگیر', loopSub: 'وقتی ایجنت یک کار را با همان ورودی تکرار می‌کند و همان جواب را می‌گیرد (مثلاً مدام وضعیت را چک می‌کند یا همان دستور خراب را می‌زند)، ARA به آن می‌گوید دست نگه دارد و راه دیگری برود.',
       gSave: 'ذخیره محافظ‌ها', gSaved: 'محافظ‌ها ذخیره شد', guards: 'محافظ‌ها', guardsSub: 'تنظیمات عمدتاً برای مدل‌های افزوده‌شده‌اند. بعضی پاسخ‌های گوگل ممکن است تغییر کنند؛ هوک اختیاری ابزار هم می‌تواند بر مدل‌های گوگل اثر بگذارد.',
       gBrake: 'ترمز دستور: قبل از کار خطرناک بپرس', gBrakeSub: 'قوانین منطبق می‌توانند برای بعضی دستورها و ویرایش‌ها تأیید بخواهند. رفتار به تنظیمات و هوک اختیاری بستگی دارد؛ این قابلیت sandbox نیست.',
-      gLang: 'محافظ زبان: جواب عربی به سؤال فارسی نه', gLangSub: 'اگر مدل به زبان اشتباه جواب بدهد، جواب قبل از اینکه ببینی دور ریخته می‌شود و دوباره پرسیده می‌شود (یا به مدل بعدی می‌رود).',
-      gSlimP: 'پرامپت سبک: لیست کوتاه‌تر مهارت‌ها و ایجنت‌ها', gSlimPSub: 'Antigravity هر بار حدود ۶۵ هزار کاراکتر دستورالعمل می‌فرستد که نصفش توضیح طولانی مهارت‌هاست. اسم و مسیرها می‌مانند، توضیح‌ها یک‌خطی می‌شوند. قوانین خودت دست نمی‌خورند.',
+      gLang: 'محافظ زبان: تلاش دوباره برای برخی خط‌های نامنتظر', gLangSub: 'برخی پاسخ‌ها با خط نامنتظر ممکن است باعث تلاش دوباره یا جایگزینی شوند؛ تشخیص تضمینی نیست.',
+      gSlimP: 'پرامپت سبک: لیست کوتاه‌تر مهارت‌ها و ایجنت‌ها', gSlimPSub: 'اگر صرفه‌جویی کافی باشد، برخی توضیحات مهارت و عامل کوتاه می‌شوند؛ میزان کاهش به درخواست بستگی دارد.',
       gCache: 'کش پرامپت', gCacheSub: 'در صورت پشتیبانی نشانهٔ کش می‌گذارد؛ قیمت و صرفه‌جویی به سرویس‌دهنده بستگی دارد.',
       gRules: 'قانون‌های ترمز خودت', gRulesSub: 'هر خط یک قانون. <code>ask git push</code> · <code>deny: npm install =&gt; روی کامپیوترم نه</code> · <code>deny path: Modules/Billing</code>. هر پروژه هم می‌تواند در <code>.agents/ara-guard.txt</code> قانون خودش را بگذارد.',
       gBuilt: 'قانون‌های آماده ({0})', gNoBrakes: 'هنوز ترمزی نخورده. کارهای خطرناک اینجا نشان داده می‌شوند.', hookOn: 'هوک فعال', hookOff: 'لایه گیت‌وی',
       gRoutes: 'مسیر کارها', gRoutesSub: 'هر نوع کار را به مدل مناسبش بفرست. خالی = همان مدلی که انتخاب کردی. در چت، <code>@ara:اسم-مدل</code> مدل همان پیام را عوض می‌کند.',
-      rThink: 'فکر سنگین', rLong: 'چت طولانی', rLongT: '…بیشتر از توکن', rSub: 'زیرایجنت‌ها', rBg: 'گپ کوتاه', rImg: 'تصویر', rNone: '— همان مدل انتخابی —', free: 'رایگان',
-      gBudget: 'بودجه روزانه', gBudgetSub: 'سقف توکن در روز. سر حد هشدار یک پیام تلگرام می‌گیری؛ بعد از سقف، کار به مدل رایگان می‌رود.',
-      bDaily: 'توکن در روز', bAlert: 'هشدار در ٪', bFall: 'بعدش برو روی', bAuto: '— هر مدل رایگان —', bTg: 'هشدار تلگرام (اتصال گوشی)', bHard: 'اگر مدل رایگان نماند، کامل متوقف کن',
+      rThink: 'فکر سنگین', rLong: 'چت طولانی', rLongT: '…بیشتر از توکن', rSub: 'زیرایجنت‌ها', rBg: 'گپ کوتاه', rImg: 'تصویر', rNone: '— همان مدل انتخابی —', free: 'ظاهراً رایگان',
+      gBudget: 'بودجه روزانه', gBudgetSub: 'سقف اختیاری توکن پیش‌فرض خاموش است و تضمین سقف صورتحساب نیست. اعلان تلگرام و جایگزینی به تنظیمات نیاز دارند؛ توقف کامل اختیاری است.',
+      bDaily: 'توکن در روز', bAlert: 'هشدار در ٪', bFall: 'بعدش برو روی', bAuto: '— مدل ظاهراً رایگان —', bTg: 'هشدار تلگرام (اتصال گوشی)', bHard: 'اگر جایگزین واجد شرایط نماند، کامل متوقف کن',
       bPerSub: 'سقف هر مدل، هر خط یکی: <code>model name = 200000</code>', bToday: 'امروز {0}', bOff: 'بدون سقف', bOf: 'از {0}',
       loopOn: 'محافظ لوپ: روشن', loopOff: 'محافظ لوپ: خاموش', navPhone: 'گوشی · حافظه · توکن',
       unified: 'کلید API واحد', unifiedSub: 'از همهٔ مدل‌هایتان در Claude Code یا هر ابزار سازگار با Anthropic استفاده کنید. نام مدل‌های Claude خودکار به بهترین مدل شما هدایت می‌شوند.',

@@ -15,5 +15,7 @@ describe('Windows uninstall wrapper', () => {
       expect(result.error).toBeUndefined();
       expect(result.status).toBe(7);
     } finally { fs.rmSync(root, { recursive: true, force: true }); }
-  });
+  // The child has its own 10s timeout; leave Vitest enough time to report it
+  // instead of failing early on a busy Windows CI runner.
+  }, 20000);
 });

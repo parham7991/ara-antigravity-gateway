@@ -41,11 +41,30 @@ with sync_playwright() as p:
      assert ('Show' if lang=='en' else 'نمایش') in page.locator('.nav__expand').get_attribute('aria-label')
      page.keyboard.press('Escape');assert page.locator('.nav__toggle').get_attribute('aria-expanded')=='false'
     demo=page.locator('iframe.demo-frame'); demo.scroll_into_view_if_needed();frame=page.frame_locator('iframe.demo-frame'); frame.locator('#firstRunAdd').click(timeout=10000);assert frame.locator('#addPanel').get_attribute('aria-hidden')=='false'
+    frame.locator('#firstRunProgress summary').focus(); page.keyboard.press('Enter')
+    select=frame.locator('#firstStatus-backup'); assert select.is_visible() and select.input_value()=='unknown'
+    select.focus(); page.keyboard.press('ArrowDown'); assert select.input_value()=='done'
+    assert frame.locator('#firstStatus-install').input_value()=='unknown'
+    assert ('Manually marked only' if lang=='en' else 'صرفاً ثبت دستی') in frame.locator('#firstRunProgress').inner_text()
+    assert frame.locator('#firstStatus-reply').input_value()=='unknown'
     assert page.locator('iframe.demo-frame').get_attribute('sandbox')=='allow-scripts allow-modals'
     assert not err, str(err)
     print('PASS',lang,width,'navigation, routing, brake, sandboxed demo, no overflow')
    except Exception as e:fail.append((lang,width,str(e)))
    finally:c.close()
+ # The progress panel is manual, independent and reset on reload, including direct demo use.
+ for lang in ('en','fa'):
+  c=context(390); page=c.new_page()
+  try:
+   page.goto(f'http://127.0.0.1:{port}/demo/?lang='+lang,wait_until='networkidle',timeout=20000)
+   page.locator('#firstRunProgress summary').click()
+   page.locator('#firstStatus-backup').select_option('done')
+   assert page.locator('#firstStatus-reply').input_value()=='unknown'
+   page.reload(wait_until='networkidle',timeout=20000)
+   assert page.locator('#firstStatus-backup').input_value()=='unknown'
+   print('PASS',lang,'manual progress reset on reload')
+  except Exception as e: fail.append((lang,'progress-reload',str(e)))
+  finally: c.close()
  for lang in ('en','fa'):
   for mode in ('blocked-rules','no-js','reduced-motion','no-webgl-module','no-webgl'):
    c=context(390,js=mode!='no-js',reduced='reduce' if mode=='reduced-motion' else 'no-preference',blockrules=mode=='blocked-rules',blockthree=mode=='no-webgl-module');page=c.new_page()

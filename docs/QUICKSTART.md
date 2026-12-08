@@ -22,8 +22,8 @@ Keys normally use AES-256-GCM, but if encryption is unavailable this release can
 ## 3. Download and install
 
 1. Download `ara-antigravity-gateway-3.7.0-win.zip` from the [`v3.7.0` release](https://github.com/parham7991/ara-antigravity-gateway/releases/tag/v3.7.0). Do not treat the old README bundled in this existing zip as an up-to-date trust disclosure; consult this guide and [trust page](TRUST.md).
-2. Extract the archive. In the extracted folder, run `install.bat` and read every step and warning. The app path attempts to close Antigravity, back up files, patch and start the app. If a step fails, stop and investigate; do not use `--force` to bypass backup checks.
-3. If you need an unused alternate port, open Command Prompt in the extracted folder and run `install.bat --port 51000` **only after confirming that port is unused**. Use the chosen port in the dashboard URL below. `--auto-repair` is optional; it reattempts patching after an app update and does not guarantee compatibility.
+2. Extract the archive and open Command Prompt in the extracted folder. Choose **one** install command: run `install.bat` for the default port, or `install.bat --port 51000` for an alternate port, **only after confirming the chosen port is unused**. Use the same port in the dashboard URL below. `--auto-repair` is optional; it reattempts patching after an app update and does not guarantee compatibility.
+3. Read every step and warning. The app path attempts to close Antigravity, back up files, patch and start the app. If a step fails, stop and investigate; do not use `--force` to bypass backup checks.
 
 Do not assume success based only on a final summary; review warnings and run `doctor.bat` for checks. `doctor` itself cannot establish every aspect of compatibility.
 

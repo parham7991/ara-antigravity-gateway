@@ -371,6 +371,11 @@ body[dir=rtl] .side__intro{letter-spacing:0}
 .first-run li{border:1px solid var(--line);border-radius:9px;padding:12px;font-size:13px;line-height:1.5;min-width:0}
 .first-run li b{color:#b6f5ef;display:block;margin-bottom:4px}.first-run__actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.first-run a{color:#96eee6}
 .first-run__warning{border-inline-start:3px solid #e8bf72;padding-inline-start:10px}
+.first-progress{margin:14px 0;padding:12px;border:1px solid var(--line);border-radius:9px}
+.first-progress summary{font-size:13px}.first-progress__grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px;margin-top:12px}
+.first-progress__grid label{display:flex;flex-direction:column;gap:5px;color:var(--text);font-size:13px}
+.first-progress__grid select{width:100%;padding:8px;border:1px solid var(--line2);border-radius:6px;background:#10212b;color:#fff;font:inherit}
+.first-progress__grid select:focus-visible{outline:2px solid #96eee6;outline-offset:2px}
 @media(max-width:900px){.first-run ol{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){.first-run ol{grid-template-columns:1fr}}
 `;
@@ -463,6 +468,19 @@ export function renderDashboardPage(providers: PageProvider[], version: string):
       <li><b data-i18n="firstStep3">3 · Find in Antigravity</b><span data-i18n="firstDesc3">Look for the enabled model in the picker; compatibility varies.</span></li>
       <li><b data-i18n="firstStep4">4 · Try a reply</b><span data-i18n="firstDesc4">Send a short non-sensitive message and inspect the result.</span></li>
     </ol>
+    <details class="first-progress" id="firstRunProgress">
+      <summary data-i18n="firstStatusTitle">Optional: mark your progress</summary>
+      <p data-i18n="firstStatusNote">Manually marked only; not verified by ARA. Each step is separate. Reset on page reload; progress selections are not sent.</p>
+      <div class="first-progress__grid">
+        <label for="firstStatus-backup"><span data-i18n="firstStatusBackup">Independent backup</span><select id="firstStatus-backup"><option value="unknown" data-i18n="firstStatusUnknown">Unknown / not attempted</option><option value="done" data-i18n="firstStatusDone">I checked this</option><option value="problem" data-i18n="firstStatusProblem">Problem / failed</option></select></label>
+        <label for="firstStatus-install"><span data-i18n="firstStatusInstall">Installation</span><select id="firstStatus-install"><option value="unknown" data-i18n="firstStatusUnknown">Unknown / not attempted</option><option value="done" data-i18n="firstStatusDone">I checked this</option><option value="problem" data-i18n="firstStatusProblem">Problem / failed</option></select></label>
+        <label for="firstStatus-provider-test"><span data-i18n="firstStatusTest">Provider test</span><select id="firstStatus-provider-test"><option value="unknown" data-i18n="firstStatusUnknown">Unknown / not attempted</option><option value="done" data-i18n="firstStatusDone">I checked this</option><option value="problem" data-i18n="firstStatusProblem">Problem / failed</option></select></label>
+        <label for="firstStatus-save"><span data-i18n="firstStatusSave">Model configuration saved</span><select id="firstStatus-save"><option value="unknown" data-i18n="firstStatusUnknown">Unknown / not attempted</option><option value="done" data-i18n="firstStatusDone">I checked this</option><option value="problem" data-i18n="firstStatusProblem">Problem / failed</option></select></label>
+        <label for="firstStatus-picker"><span data-i18n="firstStatusPicker">Model visible in picker</span><select id="firstStatus-picker"><option value="unknown" data-i18n="firstStatusUnknown">Unknown / not attempted</option><option value="done" data-i18n="firstStatusDone">I checked this</option><option value="problem" data-i18n="firstStatusProblem">Problem / failed</option></select></label>
+        <label for="firstStatus-reply"><span data-i18n="firstStatusReply">First reply in Antigravity</span><select id="firstStatus-reply"><option value="unknown" data-i18n="firstStatusUnknown">Unknown / not attempted</option><option value="done" data-i18n="firstStatusDone">I checked this</option><option value="problem" data-i18n="firstStatusProblem">Problem / failed</option></select></label>
+        <label for="firstStatus-restore"><span data-i18n="firstStatusRestore">Restore, if attempted</span><select id="firstStatus-restore"><option value="unknown" data-i18n="firstStatusUnknown">Unknown / not attempted</option><option value="done" data-i18n="firstStatusDone">I checked this</option><option value="problem" data-i18n="firstStatusProblem">Problem / failed</option></select></label>
+      </div>
+    </details>
     <p class="first-run__warning" data-i18n="firstWarning">Hosted providers receive the sent data and may charge for tests. New key writes fail if encryption is unavailable; older Base64 values remain readable.</p>
     <div class="first-run__actions"><button type="button" class="btn sm primary" id="firstRunAdd" data-i18n="addModel">Add model</button><a id="firstRunGuide" href="https://github.com/parham7991/ara-antigravity-gateway/blob/main/docs/QUICKSTART.md" data-i18n="firstGuide">Read the guide and risks ↗</a></div>
   </details>
@@ -680,6 +698,8 @@ const CLIENT_JS = String.raw`
   // ── i18n ──
   var T = {
     en: {
+      firstStatusTitle: 'Optional: mark your progress', firstStatusNote: 'Manually marked only; not verified by ARA. Each step is separate. Reset on page reload; progress selections are not sent.',
+      firstStatusBackup: 'Independent backup', firstStatusInstall: 'Installation', firstStatusTest: 'Provider test', firstStatusSave: 'Model configuration saved', firstStatusPicker: 'Model visible in picker', firstStatusReply: 'First reply in Antigravity', firstStatusRestore: 'Restore, if attempted', firstStatusUnknown: 'Unknown / not attempted', firstStatusDone: 'I checked this', firstStatusProblem: 'Problem / failed',
       firstTitle: 'First model: a practical checklist', firstIntro: 'Configuration, provider test, picker visibility and a reply are separate steps.',
       firstStep1: '1 · Configure', firstDesc1: 'Choose a provider and model ID; verify the endpoint and price.', firstStep2: '2 · Test and save', firstDesc2: 'Test sends a real request; saving does not prove a connection.', firstStep3: '3 · Find in Antigravity', firstDesc3: 'Look for the enabled model in the picker; compatibility varies.', firstStep4: '4 · Try a reply', firstDesc4: 'Send a short non-sensitive message and inspect the result.',
       firstWarning: 'Hosted providers receive the sent data and may charge for tests. New key writes fail if encryption is unavailable; older Base64 values remain readable.', firstGuide: 'Read the guide and risks ↗', firstTestHint: 'Testing sends a generation request and may cost money. An HTTP success without reply text is not proof of a working model. Saving does not test connectivity.',
@@ -746,6 +766,8 @@ const CLIENT_JS = String.raw`
       sameOn: 'Sub-agents stay on the chat model', sameOff: 'Sub-agents may use other tiers'
     },
     fa: {
+      firstStatusTitle: 'اختیاری: ثبت پیشرفت', firstStatusNote: 'صرفاً ثبت دستی؛ بدون تأیید ARA. هر مرحله جداست. با بارگذاری دوباره پاک می‌شود؛ انتخاب‌های پیشرفت ارسال نمی‌شوند.',
+      firstStatusBackup: 'پشتیبان مستقل', firstStatusInstall: 'نصب', firstStatusTest: 'تست سرویس‌دهنده', firstStatusSave: 'ذخیرهٔ تنظیم مدل', firstStatusPicker: 'نمایش مدل در فهرست', firstStatusReply: 'اولین پاسخ در Antigravity', firstStatusRestore: 'بازیابی، در صورت انجام', firstStatusUnknown: 'نامشخص / انجام‌نشده', firstStatusDone: 'خودم بررسی کردم', firstStatusProblem: 'مشکل / ناموفق',
       firstTitle: 'اولین مدل: راهنمای عملی', firstIntro: 'ذخیره، تست سرویس‌دهنده، دیدن مدل و دریافت پاسخ مراحل جداگانه‌اند.',
       firstStep1: '۱ · تنظیم', firstDesc1: 'سرویس‌دهنده و شناسهٔ مدل را انتخاب و آدرس و قیمت را بررسی کنید.', firstStep2: '۲ · تست و ذخیره', firstDesc2: 'تست درخواست واقعی می‌فرستد؛ ذخیره اثبات اتصال نیست.', firstStep3: '۳ · پیدا کردن در Antigravity', firstDesc3: 'مدل فعال را در فهرست برنامه پیدا کنید؛ سازگاری متفاوت است.', firstStep4: '۴ · تلاش برای پاسخ', firstDesc4: 'یک پیام کوتاه بدون اطلاعات حساس بفرستید و نتیجه را بررسی کنید.',
       firstWarning: 'سرویس‌دهندهٔ ابری دادهٔ ارسالی را دریافت می‌کند و تست ممکن است هزینه داشته باشد. در شکست رمزنگاری، ذخیرهٔ کلید تازه متوقف می‌شود؛ مقادیر Base64 قدیمی خوانده می‌شوند.', firstGuide: 'راهنما و ریسک‌ها ↗', firstTestHint: 'تست درخواست تولید پاسخ می‌فرستد و ممکن است هزینه داشته باشد. موفقیت HTTP بدون متن پاسخ، اثبات کارکرد مدل نیست. ذخیره اتصال را تست نمی‌کند.',

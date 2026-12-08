@@ -11,10 +11,25 @@ describe('first-run guidance and simulated provider tests', () => {
     const fa = read('docs/QUICKSTART.fa.md');
     for (const text of ['v3.7.0', 'node.exe', 'Base64', '50999', 'Test Connection', '401/403', '429', 'uninstall.bat', 'Antigravity', 'been validated end to end']) expect(en).toContain(text);
     for (const text of ['v3.7.0', 'node.exe', 'Base64', '50999', 'تست اتصال', '401/403', '429', 'uninstall.bat', 'Antigravity', 'آزمایش نشده‌اند']) expect(fa).toContain(text);
+    expect(en).toContain('Choose **one** install command');
+    expect(fa).toContain('**یکی** از دستورهای نصب');
     expect(read('README.md')).toContain('docs/QUICKSTART.md');
     expect(read('README.fa.md')).toContain('docs/QUICKSTART.fa.md');
     expect(read('site/index.html')).toContain('docs/QUICKSTART.md');
     expect(read('site/fa/index.html')).toContain('docs/QUICKSTART.fa.md');
+  });
+  it('keeps manual first-run milestones independent, unknown by default, and explicitly unverified', () => {
+    const html = buildDashboardHtml();
+    expect(html).toContain('id="firstRunProgress"');
+    for (const step of ['backup', 'install', 'provider-test', 'save', 'picker', 'reply', 'restore']) {
+      expect(html).toContain(`id="firstStatus-${step}"`);
+      expect(html).toContain(`for="firstStatus-${step}"`);
+    }
+    expect(html).toContain('Manually marked only; not verified by ARA');
+    expect(html).toContain('صرفاً ثبت دستی؛ بدون تأیید ARA');
+    expect(html).toContain('value="unknown"');
+    expect(html).toContain('value="done"');
+    expect(html).toContain('value="problem"');
   });
   it('renders an accessible checklist and warns before a user-triggered test', () => {
     const html = buildDashboardHtml();

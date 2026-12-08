@@ -17,7 +17,17 @@ describe('local guard boundary (not local-process authentication)', () => {
     expect(isLocalRequest(request('127.0.0.1:50999'))).toBe(true);
     expect(isLocalRequest(request('localhost:50999', 'http://localhost:50999'))).toBe(true);
   });
-  it('documents that a different loopback port is currently accepted, not authenticated', () => {
-    expect(isLocalRequest(request('127.0.0.1:50999', 'http://localhost:6543'))).toBe(true);
+  it('rejects another local origin, including a different loopback port', () => {
+    expect(isLocalRequest(request('127.0.0.1:50999', 'http://127.0.0.1:6543'))).toBe(false);
+    expect(isLocalRequest(request('127.0.0.1:50999', 'http://localhost:50999'))).toBe(false);
+  });
+  it.each(['localhost:123:456', 'localhost:abc', 'localhost@evil.example', 'localhost/path', 'localhost:99999'])('rejects malformed host %s', (host) => {
+    expect(isLocalRequest(request(host))).toBe(false);
+  });
+  it.each(['https://127.0.0.1:50999', 'http://127.0.0.1:50999/path', 'http://user@127.0.0.1:50999'])('rejects non-origin or wrong-scheme origin %s', (origin) => {
+    expect(isLocalRequest(request('127.0.0.1:50999', origin))).toBe(false);
+  });
+  it('supports bracketed IPv6 same-origin', () => {
+    expect(isLocalRequest(request('[::1]:50999', 'http://[::1]:50999'))).toBe(true);
   });
 });

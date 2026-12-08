@@ -1,36 +1,27 @@
 import type * as http from 'http';
 
-const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]', '::1']);
-
-function hostnameOf(value: string): string {
-  const v = value.trim().toLowerCase();
-  if (v.startsWith('[')) {
-    const end = v.indexOf(']');
-    return end > 0 ? v.slice(0, end + 1) : v;
-  }
-  return v.split(':')[0];
-}
-
 /**
- * The gateway only ever serves this machine. Reject requests whose Host is
- * not a loopback name (DNS-rebinding) and browser requests coming from a
- * non-local web origin (cross-site POSTs to the dashboard API).
+ * Reject non-loopback/malformed Host and cross-origin browser requests.
+ * An absent Origin remains permitted for local non-browser clients, so this
+ * is not authentication against other local processes or same-origin code.
  */
 export function isLocalRequest(req: http.IncomingMessage): boolean {
   const host = req.headers.host;
-  if (host && !LOCAL_HOSTS.has(hostnameOf(host))) return false;
-
+  let authority: URL | undefined;
+  if (host !== undefined) {
+    if (!/^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/i.test(host)) return false;
+    try { authority = new URL('http://' + host); } catch { return false; }
+  }
   const origin = req.headers.origin;
-  if (origin && origin !== 'null') {
+  if (origin !== undefined) {
+    if (!authority || origin === 'null') return false;
     try {
       const u = new URL(origin);
-      if (!LOCAL_HOSTS.has(u.hostname.toLowerCase()) && !LOCAL_HOSTS.has(`[${u.hostname.toLowerCase()}]`)) return false;
-    } catch {
-      return false;
-    }
-  } else if (origin === 'null') {
-    // sandboxed iframes / file:// pages
-    return false;
+      // Browser Origin is a serialized origin, not a URL with credentials,
+      // a path, query or fragment. The gateway listens on HTTP loopback.
+      if (u.protocol !== 'http:' || u.username || u.password || u.pathname !== '/' || u.search || u.hash || u.origin !== origin.toLowerCase()) return false;
+      if (u.hostname !== authority.hostname || u.port !== authority.port) return false;
+    } catch { return false; }
   }
   return true;
 }

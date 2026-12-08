@@ -38,3 +38,7 @@ The source now includes separate Phone copy preparation and explicit offline, sn
 Cross-store key creation checks the two standard data-directory paths and refuses creation if an existing credential might need a missing key, or if known stores cannot be parsed. The check is conservative, not exhaustive for custom/legacy paths, concurrent external edits, unknown schema or an attacker. Cached keys are re-read and a detected removal/change blocks subsequent operations in the process until reviewed/restarted. `resetKeyCache` is an internal test/offline tool mechanism, not a runtime recovery instruction.
 
 Part 4 remains open: independent review, full installer multi-step recovery, live supported no-patch integration, Windows filesystem/ACL/power-loss evidence and full logging/guard security are not established by these fixtures.
+
+## Additional ambiguity guard
+
+Before creating a missing key, standard model/Phone JSON is now also rejected for invalid UTF-8, duplicate escape-equivalent fields, and numbers that cannot round-trip without loss. This is conservative and can prevent creating a key for otherwise readable legacy data; retain and review the original. It does not cover nonstandard paths or external race conditions.

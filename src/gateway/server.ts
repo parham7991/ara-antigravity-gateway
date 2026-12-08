@@ -1581,7 +1581,7 @@ export function handleCustomModelRequest(
   }
 
   log.info(
-    `[Proxy] Routing ${model.name} to ${model.provider} (${model.apiUrl}) (isStream: ${!!isStream})${retryCount > 0 ? ` (retry ${retryCount})` : ''}`,
+    `[Proxy] Routing ${model.name} to ${model.provider} (isStream: ${!!isStream})${retryCount > 0 ? ` (retry ${retryCount})` : ''}`,
   );
 
   const request = client.request(url, options, (apiRes) => {
@@ -1590,12 +1590,12 @@ export function handleCustomModelRequest(
       abandoned = true;
       discardStream();
       if (res.writableEnded || res.destroyed) return;
-      log.error(`[Proxy] Upstream stream error for ${model.name}:`, err.message);
+      log.error(`[Proxy] Upstream stream error for ${model.name}.`);
       smartHealth.reportFailure(healthKey(model));
       // Nothing written yet -> this request can still rotate to the next model.
-      if (!res.headersSent && fallbackToNext('Upstream stream error', err.message)) return;
+      if (!res.headersSent && fallbackToNext('Upstream stream error', 'upstream stream interrupted')) return;
       if (!res.headersSent) {
-        endError(500, 'api_error', 'Upstream connection error: ' + err.message);
+        endError(500, 'api_error', 'Upstream connection error');
       } else {
         recordFrom(false, [...attempts, { model: model.displayName, reason: 'upstream stream interrupted' }]);
         finishInterruptedStream(502, 'Upstream stream interrupted');
@@ -2127,7 +2127,7 @@ export function handleCustomModelRequest(
       handleCustomModelRequest(res, model, geminiBody, isStream, retryCount + 1, fallbacks, attempts, araAttempted);
       return;
     }
-    log.error('[Proxy] Custom Model Request Error:', err);
+    log.error('[Proxy] Custom model network request failed.');
     smartHealth.reportFailure(healthKey(model));
 
     if (retryCount < MAX_RETRIES && shouldSwitch(undefined, err as Error).retrySame) {
@@ -2139,15 +2139,15 @@ export function handleCustomModelRequest(
       return;
     }
 
-    if (fallbackToNext('Network error', err.message)) return;
+    if (fallbackToNext('Network error', 'upstream network error')) return;
     // Part 25: end of a chain - report every attempt honestly.
     if (attempts.length > 0 && !res.headersSent) {
       allFailed(502);
       return;
     }
-    recordFrom(false, [...attempts, { model: model.displayName, reason: err.message }]);
+    recordFrom(false, [...attempts, { model: model.displayName, reason: 'upstream network error' }]);
     if (gwMode) {
-      endError(502, 'api_error', 'Network error: ' + err.message);
+      endError(502, 'api_error', 'Network error contacting provider');
       return;
     }
 
@@ -2157,7 +2157,7 @@ export function handleCustomModelRequest(
           response: {
             candidates: [
               {
-                content: { parts: [{ text: 'Network error: ' + err.message }], role: 'model' },
+                content: { parts: [{ text: 'Network error contacting provider' }], role: 'model' },
                 finishReason: 'STOP',
                 index: 0,
               },
@@ -2172,7 +2172,7 @@ export function handleCustomModelRequest(
     } else {
       if (!res.headersSent) {
         res.writeHead(502, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ error: { message: 'Custom model request failed: ' + err.message } }));
+        res.end(JSON.stringify({ error: { message: 'Custom model request failed: network error' } }));
       }
     }
   });

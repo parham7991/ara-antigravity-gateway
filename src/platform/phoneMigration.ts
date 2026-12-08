@@ -2,7 +2,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { decryptString, encryptString, isDecryptionFailure, resetKeyCache } from './keystore';
-import { readSource, hash, privateWrite, validateRing, rejectDuplicateKeys, validFallback } from './modelMigration';
+import { readSource, hash, privateWrite, validateRing, validFallback } from './modelMigration';
+import { rejectDuplicateKeys } from './jsonSafety';
 
 export function migratePhoneCopy(phoneFile: string, keyFile: string, outputDir: string): string {
   const phone = path.resolve(phoneFile); const key = path.resolve(keyFile); const out = path.resolve(outputDir);

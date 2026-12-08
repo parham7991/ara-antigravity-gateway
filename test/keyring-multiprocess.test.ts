@@ -11,7 +11,7 @@ it('publishes one complete keyring for multiple simultaneous creators', async ()
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ara-keyring-process-'));
   const src = (name: string) => fs.readFileSync(path.resolve('src/platform', name + '.ts'), 'utf8');
   const compile = (name: string) => fs.writeFileSync(path.join(dir, name + '.js'), ts.transpileModule(src(name), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText);
-  compile('paths'); compile('keystore');
+  compile('paths'); compile('jsonSafety'); compile('keystore');
   const start = path.join(dir, 'start'); const ring = path.join(dir, 'keyring.key');
   const worker = path.join(dir, 'worker.cjs');
   fs.writeFileSync(worker, `const fs=require('fs');const k=require('./keystore');process.stdout.write('ready\\n');while(!fs.existsSync(process.argv[2])) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,5);try { process.stdout.write(k.encryptString('synthetic-concurrent-secret')+'\\n'); } catch(e) { process.stderr.write('encryption failed\\n');process.exitCode=1; }`);

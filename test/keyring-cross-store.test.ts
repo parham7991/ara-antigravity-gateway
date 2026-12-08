@@ -16,6 +16,14 @@ describe('cross-store missing-key protection', () => {
   it('does not invent a new key when existing encrypted-store contents are unreadable', () => {
     fs.writeFileSync(path.join(root, 'phone.json'), '{ malformed'); expect(() => encryptString('new synthetic key')).toThrow(); expect(fs.existsSync(key)).toBe(false);
   });
+  it('does not ignore a duplicate escaped token field while considering key creation', () => {
+    fs.writeFileSync(path.join(root, 'phone.json'), '{"token":"ara1:old.cipher.text","\\u0074oken":"plain"}');
+    expect(() => encryptString('new synthetic key')).toThrow(); expect(fs.existsSync(key)).toBe(false);
+  });
+  it('rejects invalid UTF-8 in a known credential store before creating a key', () => {
+    fs.writeFileSync(path.join(root, 'phone.json'), Buffer.concat([Buffer.from('{"token":"'), Buffer.from([0xff]), Buffer.from('"}')]));
+    expect(() => encryptString('new synthetic key')).toThrow(); expect(fs.existsSync(key)).toBe(false);
+  });
   it('does not create a key when an encrypted model record is structurally invalid', () => {
     fs.writeFileSync(path.join(root, 'custom_models.json'), JSON.stringify({ models: [{ encrypted: true }] }));
     expect(() => encryptString('new synthetic key')).toThrow(); expect(fs.existsSync(key)).toBe(false);

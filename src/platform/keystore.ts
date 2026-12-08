@@ -1,6 +1,7 @@
 import * as crypto from 'crypto';
 import * as fs from 'fs';
 import { dataFile } from './paths';
+import { rejectDuplicateKeys } from './jsonSafety';
 
 /**
  * Local API-key store.
@@ -34,7 +35,11 @@ function ensureNoOrphanedCredentials(): void {
     catch (e) { if ((e as NodeJS.ErrnoException).code === 'ENOENT') continue; throw e; }
     if (!stat.isFile() || stat.size > 16 * 1024 * 1024) throw new Error('Existing credential store cannot be checked.');
     let parsed: unknown;
-    try { parsed = JSON.parse(fs.readFileSync(file, 'utf8')); }
+    try {
+      const bytes = fs.readFileSync(file); const text = bytes.toString('utf8');
+      if (!Buffer.from(text, 'utf8').equals(bytes)) throw new Error('Invalid UTF-8');
+      parsed = JSON.parse(text); rejectDuplicateKeys(text);
+    }
     catch { throw new Error('Existing credential store cannot be checked.'); }
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Existing credential store cannot be checked.');
     const obj = parsed as Record<string, unknown>;

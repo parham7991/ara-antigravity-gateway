@@ -241,7 +241,28 @@ describe('model reads preserve existing storage (synthetic fixture)', () => {
   });
 });
 
+describe('browser origin isolation over real loopback', () => {
+  it('allows same-origin and no-origin clients, rejects a different local port', async () => {
+    const port = getProxyPort();
+    expect((await get('/dashboard', { origin: `http://127.0.0.1:${port}` })).status).toBe(200);
+    expect((await get('/dashboard')).status).toBe(200);
+    const other = port === 65535 ? port - 1 : port + 1;
+    expect((await get('/dashboard', { origin: `http://127.0.0.1:${other}` })).status).toBe(403);
+  });
+});
+
 describe('request logging privacy (synthetic values, real loopback)', () => {
+  it('does not log a configured provider URL containing a synthetic query secret', async () => {
+    const id = 'privacy-fixture'; const marker = 'SYNTHETIC-URL-SECRET-4983';
+    vi.mocked(log.info).mockClear(); vi.mocked(log.warn).mockClear(); vi.mocked(log.error).mockClear();
+    const form = { provider: 'openai', id, displayName: id, apiKey: 'synthetic-key', apiUrl: `http://127.0.0.1:${upA.port}/v1/chat/completions?secret=${marker}` };
+    try {
+      expect((await post('/api/models', form)).status).toBe(200);
+      expect((await cloudPost('custom-openai-' + id, false, chatBody)).status).toBe(200);
+      expect(JSON.stringify([vi.mocked(log.info).mock.calls, vi.mocked(log.warn).mock.calls, vi.mocked(log.error).mock.calls])).not.toContain(marker);
+    } finally { await post('/api/models/delete', { name: 'models/' + id }); }
+  });
+
   it('does not log a sensitive URL when rejecting an oversized request', async () => {
     vi.mocked(log.warn).mockClear();
     const marker = 'SYNTHETIC-oversize-query-9912';

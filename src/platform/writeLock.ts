@@ -6,7 +6,7 @@ import * as path from 'path';
  * A lock left by a crash is deliberately not guessed stale or removed.
  * It cannot coordinate older versions or external editors.
  */
-export function withWriteLock<T>(file: string, work: () => T): T {
+function acquire(file: string): () => void {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const lock = file + '.lock';
   let fd: number;
@@ -18,14 +18,22 @@ export function withWriteLock<T>(file: string, work: () => T): T {
     }
     throw new Error('Cannot acquire settings write lock; existing files were not changed.');
   }
-  try {
-    return work();
-  } finally {
-    // Do not delete a lock that was replaced while this operation ran.
+  return () => {
     try {
       const mine = fs.fstatSync(fd); const now = fs.lstatSync(lock);
       if (now.isFile() && mine.ino === now.ino && mine.dev === now.dev) fs.unlinkSync(lock);
     } catch { /* a stale lock may require manual review */ }
     try { fs.closeSync(fd); } catch { /* best effort */ }
-  }
+  };
+}
+
+export function withWriteLock<T>(file: string, work: () => T): T {
+  const release = acquire(file);
+  try { return work(); } finally { release(); }
+}
+
+/** Holds the same cooperative lock across async operations. */
+export async function withAsyncWriteLock<T>(file: string, work: () => Promise<T>): Promise<T> {
+  const release = acquire(file);
+  try { return await work(); } finally { release(); }
 }

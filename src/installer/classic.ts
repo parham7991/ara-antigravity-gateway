@@ -4,10 +4,13 @@ import * as path from 'path';
 import { appVersion } from '../platform/version';
 import * as A from './asarTools';
 import { inspectBinary, patchBinary, unpatchBinary } from './binaryPatch';
-import { NEW_SUFFIX, ORIG_SUFFIX, PREV_SUFFIX, TASK_REPAIR } from './constants';
+import { NEW_SUFFIX, ORIG_SUFFIX, TASK_REPAIR } from './constants';
 import { assertValidJs, buildLauncher, detectState, patchLanguageServer, patchLsDefaults, patchMain, PatchState } from './patches';
 import { deployRuntime, gatewayEntry, cliEntry } from './runtime';
 import * as S from './system';
+import { withAsyncWriteLock } from '../platform/writeLock';
+import { archivePairsEqual, refuseLegacyStages, stageArchiveCopy, swapArchivePair } from './archiveRecovery';
+import { createBinaryBackupIfAbsent, writeBinaryWithRecovery } from './binaryRecovery';
 import { archiveVersion, ClassicTarget, readState, writeState, clearState, runtimeDir } from './targets';
 import { info, ok, step, warn, UserError } from './ui';
 
@@ -31,13 +34,10 @@ export function archiveState(archive: string): PatchState {
 const origAsar = (t: ClassicTarget) => t.asar + ORIG_SUFFIX;
 const origLs = (t: ClassicTarget) => t.lsBinary + ORIG_SUFFIX;
 
-function copyArchive(from: string, to: string): void {
-  fs.copyFileSync(from, to);
-  const fromUnp = from + '.unpacked';
-  const toUnp = to + '.unpacked';
-  fs.rmSync(toUnp, { recursive: true, force: true });
-  if (fs.existsSync(fromUnp)) fs.cpSync(fromUnp, toUnp, { recursive: true });
-  A.uncache(to);
+async function copyArchive(from: string, to: string): Promise<void> {
+  const staged = stageArchiveCopy(from, to);
+  await swapArchivePair(to, staged);
+  try { fs.rmSync(path.dirname(staged), { recursive: true, force: true }); } catch { /* empty stage may remain */ }
 }
 
 /**
@@ -45,14 +45,14 @@ function copyArchive(from: string, to: string): void {
  * installed Antigravity version. After an Antigravity update the live archive
  * is pristine again and becomes the new reference.
  */
-export function ensurePristineBackup(t: ClassicTarget, force: boolean): { version: string | null; refreshed: boolean } {
+export async function ensurePristineBackup(t: ClassicTarget, force: boolean): Promise<{ version: string | null; refreshed: boolean }> {
   const live = archiveState(t.asar);
   const liveVersion = archiveVersion(t.asar);
   if (live === 'pristine') {
     const backup = origAsar(t);
     const same = fs.existsSync(backup) && archiveVersion(backup) === liveVersion && archiveState(backup) === 'pristine' &&
-      fs.statSync(backup).size === fs.statSync(t.asar).size;
-    if (!same) copyArchive(t.asar, backup);
+      archivePairsEqual(backup, t.asar);
+    if (!same) await copyArchive(t.asar, backup);
     return { version: liveVersion, refreshed: !same };
   }
 
@@ -68,7 +68,7 @@ export function ensurePristineBackup(t: ClassicTarget, force: boolean): { versio
         'Reinstall or update Antigravity so the files are original again, then run install. (--force skips this check.)',
       );
     }
-    if (c !== origAsar(t)) copyArchive(c, origAsar(t));
+    if (c !== origAsar(t)) await copyArchive(c, origAsar(t));
     return { version: v, refreshed: false };
   }
   throw new UserError(
@@ -80,22 +80,10 @@ export function ensurePristineBackup(t: ClassicTarget, force: boolean): { versio
 function ensureLsBackup(t: ClassicTarget): Buffer | null {
   if (!fs.existsSync(t.lsBinary)) return null;
   const live = fs.readFileSync(t.lsBinary);
-  const st = inspectBinary(live);
-  if (st.kind === 'original') {
-    const b = origLs(t);
-    if (!fs.existsSync(b) || fs.statSync(b).size !== live.length) fs.writeFileSync(b, live);
-    return live;
-  }
-  for (const c of [origLs(t), t.lsBinary + '.bak']) {
-    if (fs.existsSync(c)) {
-      const buf = fs.readFileSync(c);
-      if (inspectBinary(buf).kind === 'original') {
-        if (c !== origLs(t)) fs.writeFileSync(origLs(t), buf);
-        return buf;
-      }
-    }
-  }
-  return live; // patched with no clean copy: still patchable (re-port)
+  // Keep an existing backup untouched, and patch the current binary rather
+  // than replacing it with a possibly stale version from another app build.
+  if (inspectBinary(live).kind === 'original') createBinaryBackupIfAbsent(t.lsBinary, origLs(t), live);
+  return live;
 }
 
 async function stopEverything(t: ClassicTarget, port: number): Promise<void> {
@@ -111,30 +99,12 @@ async function stopEverything(t: ClassicTarget, port: number): Promise<void> {
   if (S.isWindows) await S.sleep(800);
 }
 
-async function swapArchive(t: ClassicTarget, fresh: string): Promise<void> {
-  const prev = t.asar + PREV_SUFFIX;
-  fs.rmSync(prev, { force: true });
-  fs.rmSync(prev + '.unpacked', { recursive: true, force: true });
-  A.uncache(t.asar);
-  await S.renameRetry(t.asar, prev);
-  const hadUnpacked = fs.existsSync(t.asar + '.unpacked');
-  try {
-    if (hadUnpacked) await S.renameRetry(t.asar + '.unpacked', prev + '.unpacked');
-    await S.renameRetry(fresh, t.asar);
-    if (fs.existsSync(fresh + '.unpacked')) await S.renameRetry(fresh + '.unpacked', t.asar + '.unpacked');
-  } catch (e) {
-    // roll back
-    if (!fs.existsSync(t.asar)) fs.renameSync(prev, t.asar);
-    if (hadUnpacked && !fs.existsSync(t.asar + '.unpacked') && fs.existsSync(prev + '.unpacked')) {
-      fs.renameSync(prev + '.unpacked', t.asar + '.unpacked');
-    }
-    throw e;
-  }
-  fs.rmSync(prev, { force: true });
-  fs.rmSync(prev + '.unpacked', { recursive: true, force: true });
+export async function installClassic(t: ClassicTarget, opt: InstallOptions): Promise<void> {
+  return withAsyncWriteLock(t.asar, () => installClassicLocked(t, opt));
 }
 
-export async function installClassic(t: ClassicTarget, opt: InstallOptions): Promise<void> {
+async function installClassicLocked(t: ClassicTarget, opt: InstallOptions): Promise<void> {
+  refuseLegacyStages(t.asar);
   const total = 7;
   const url = `http://localhost:${opt.port}`;
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'ara-install-'));
@@ -152,7 +122,7 @@ export async function installClassic(t: ClassicTarget, opt: InstallOptions): Pro
     ok('closed');
 
     step(3, total, 'Checking original files');
-    const { version, refreshed } = ensurePristineBackup(t, opt.force);
+    const { version, refreshed } = await ensurePristineBackup(t, opt.force);
     ok(`Antigravity ${version || '(unknown version)'}${refreshed ? ' - backup refreshed' : ''}`);
 
     step(4, total, 'Patching app');
@@ -191,10 +161,11 @@ export async function installClassic(t: ClassicTarget, opt: InstallOptions): Pro
     ok('gateway auto-start added');
 
     step(5, total, 'Packing app.asar');
+    refuseLegacyStages(t.asar);
     const fresh = t.asar + NEW_SUFFIX;
     await A.packLike(dir, fresh, A.listEntries(orig));
     if (archiveState(fresh) !== 'ara') throw new Error('Verification of the new archive failed.');
-    await swapArchive(t, fresh);
+    await swapArchivePair(t.asar, fresh);
     ok('app.asar replaced (original kept as app.asar' + ORIG_SUFFIX + ')');
 
     step(6, total, 'Patching language server binary');
@@ -205,7 +176,7 @@ export async function installClassic(t: ClassicTarget, opt: InstallOptions): Pro
       const r = patchBinary(clean, opt.port);
       if (r.state.kind === 'unknown') warn('Cloud Code URL not found in language_server.exe - skipped (flags still apply)');
       else {
-        fs.writeFileSync(t.lsBinary, r.buf);
+        if (r.changed) writeBinaryWithRecovery(t.lsBinary, clean, r.buf);
         ok(`language_server.exe -> 127.0.0.1:${opt.port}`);
       }
     }
@@ -237,6 +208,11 @@ export async function installClassic(t: ClassicTarget, opt: InstallOptions): Pro
 }
 
 export async function uninstallClassic(t: ClassicTarget, opts: { purge: boolean; launch: boolean }): Promise<void> {
+  return withAsyncWriteLock(t.asar, () => uninstallClassicLocked(t, opts));
+}
+
+async function uninstallClassicLocked(t: ClassicTarget, opts: { purge: boolean; launch: boolean }): Promise<void> {
+  refuseLegacyStages(t.asar);
   const state = readState();
   const port = state?.port || 50999;
   step(1, 4, 'Closing Antigravity and gateway');
@@ -257,9 +233,9 @@ export async function uninstallClassic(t: ClassicTarget, opts: { purge: boolean;
     if (!liveVersion || !backupVersion || liveVersion !== backupVersion) {
       throw new UserError('Cannot safely restore app.asar: backup version is missing or does not match.', 'Backups and install state were preserved. Reinstall Antigravity or investigate before retrying.');
     }
-    const tmp = t.asar + NEW_SUFFIX;
-    copyArchive(orig, tmp);
-    await swapArchive(t, tmp);
+    const tmp = stageArchiveCopy(orig, t.asar);
+    await swapArchivePair(t.asar, tmp);
+    try { fs.rmSync(path.dirname(tmp), { recursive: true, force: true }); } catch { /* empty stage may remain */ }
     if (archiveState(t.asar) !== 'pristine') throw new UserError('Could not verify the restored archive.', 'Backups and install state were preserved; inspect the files.');
     ok('restored from matching-version backup');
   } else {
@@ -279,7 +255,7 @@ export async function uninstallClassic(t: ClassicTarget, opts: { purge: boolean;
     if (!restored.changed || inspectBinary(restored.buf).kind !== 'original') {
       throw new UserError('Cannot verify the language server URL restoration.', 'Backups and install state were preserved.');
     }
-    fs.writeFileSync(t.lsBinary, restored.buf);
+    writeBinaryWithRecovery(t.lsBinary, live, restored.buf);
     if (inspectBinary(fs.readFileSync(t.lsBinary)).kind !== 'original') throw new UserError('Could not verify the written language server URL.');
     ok('ARA URL restored; verify the application before relying on it');
   } else if (lsState.kind === 'original') ok('known original URL found');

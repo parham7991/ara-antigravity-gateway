@@ -10,6 +10,7 @@ const keyFile = path.join(dir, 'keyring.key');
 describe('keystore', () => {
   beforeEach(() => {
     process.env.ARA_KEYRING_FILE = keyFile;
+    vi.stubEnv('ARA_DATA_DIR', dir);
     fs.rmSync(keyFile, { force: true });
     resetKeyCache();
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -17,6 +18,7 @@ describe('keystore', () => {
 
   afterAll(() => {
     delete process.env.ARA_KEYRING_FILE;
+    vi.unstubAllEnvs();
     fs.rmSync(dir, { recursive: true, force: true });
   });
 

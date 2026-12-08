@@ -27,9 +27,9 @@ vi.mock('fs', async (original) => {
 import { PHONE_DEFAULTS, savePhoneSettings, setPhoneSettingsFile, updatePhoneSettings } from '../src/gateway/phone/hub';
 import { resetKeyCache } from '../src/platform/keystore';
 let dir: string; let before: string;
-beforeAll(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ara-phone-fault-')); state.file = path.join(dir, 'phone.json'); process.env.ARA_KEYRING_FILE = path.join(dir, 'keyring.key'); resetKeyCache(); setPhoneSettingsFile(state.file); });
+beforeAll(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ara-phone-fault-')); state.file = path.join(dir, 'phone.json'); process.env.ARA_KEYRING_FILE = path.join(dir, 'keyring.key'); process.env.ARA_DATA_DIR = dir; resetKeyCache(); setPhoneSettingsFile(state.file); });
 beforeEach(() => { state.fault = ''; state.hits = 0; state.collision = ''; fs.rmSync(state.file, { force: true }); savePhoneSettings({ ...PHONE_DEFAULTS, token: 'synthetic-token' }); before = fs.readFileSync(state.file, 'utf8'); });
-afterAll(() => { setPhoneSettingsFile(null); resetKeyCache(); delete process.env.ARA_KEYRING_FILE; fs.rmSync(dir, { recursive: true, force: true }); });
+afterAll(() => { setPhoneSettingsFile(null); resetKeyCache(); delete process.env.ARA_KEYRING_FILE; delete process.env.ARA_DATA_DIR; fs.rmSync(dir, { recursive: true, force: true }); });
 describe('phone staged write fault injection', () => {
   it.each(['partial', 'rename'])('preserves original on %s fault', (fault) => {
     state.fault = fault; expect(() => updatePhoneSettings({ away: true })).toThrow(); expect(state.hits).toBe(1);

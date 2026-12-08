@@ -5,18 +5,18 @@ import * as crypto from 'crypto';
 import { decryptString, encryptString, isDecryptionFailure, resetKeyCache } from './keystore';
 
 const MAX_BYTES = 16 * 1024 * 1024;
-function readSource(file: string): Buffer {
+export function readSource(file: string): Buffer {
   const stat = fs.lstatSync(file);
   if (!stat.isFile() || stat.size > MAX_BYTES) throw new Error('Input must be a regular file no larger than 16 MiB.');
   return fs.readFileSync(file);
 }
-function hash(data: Buffer): string { return crypto.createHash('sha256').update(data).digest('hex'); }
-function privateWrite(file: string, data: Buffer): void {
+export function hash(data: Buffer): string { return crypto.createHash('sha256').update(data).digest('hex'); }
+export function privateWrite(file: string, data: Buffer): void {
   const fd = fs.openSync(file, 'wx', 0o600);
   try { fs.writeFileSync(fd, data); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
   if (!fs.readFileSync(file).equals(data)) throw new Error('Written copy verification failed; retain the output directory for review.');
 }
-function validateRing(raw: Buffer): void {
+export function validateRing(raw: Buffer): void {
   const text = raw.toString('utf8').trim().replace(/\s/g, '').replace(/-/g, '+').replace(/_/g, '/');
   const decoded = Buffer.from(text, 'base64');
   if (!/^[A-Za-z0-9+/]{43}=?$/.test(text) || decoded.length !== 32 || decoded.toString('base64').replace(/=+$/, '') !== text.replace(/=+$/, '')) {
@@ -39,7 +39,7 @@ function canonicalDecimal(raw: string): string {
 
 // JSON.parse silently discards duplicate keys, including escape-equivalent
 // spellings. Reject them before producing a transformed copy.
-function rejectDuplicateKeys(text: string): void {
+export function rejectDuplicateKeys(text: string): void {
   let i = 0;
   const ws = () => { while (/\s/.test(text[i] || '') && i < text.length) i++; };
   const stringToken = (): string => {
@@ -82,7 +82,7 @@ function rejectDuplicateKeys(text: string): void {
   value(0);
 }
 
-function validFallback(value: string): boolean {
+export function validFallback(value: string): boolean {
   const data = value.slice('fallback:'.length);
   if (!/^[A-Za-z0-9+/]+={0,2}$/.test(data)) return false;
   const bytes = Buffer.from(data, 'base64');

@@ -1,4 +1,5 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { resetKeyCache } from '../src/platform/keystore';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -27,6 +28,9 @@ import { setGuardSettingsFile, updateGuardSettings } from '../src/gateway/guardS
 import { resetBrakes, resetHookSeen, recentBrakes } from '../src/gateway/commandGuard';
 
 const tmp = (): string => fs.mkdtempSync(path.join(os.tmpdir(), 'ara-phone-'));
+let storeFixture: string;
+beforeEach(() => { storeFixture = tmp(); vi.stubEnv('ARA_DATA_DIR', storeFixture); vi.stubEnv('ARA_KEYRING_FILE', path.join(storeFixture, 'keyring.key')); resetKeyCache(); });
+afterEach(() => { resetKeyCache(); vi.unstubAllEnvs(); fs.rmSync(storeFixture, { recursive: true, force: true }); });
 
 function transcript(): string {
   const L = [

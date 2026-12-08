@@ -18,7 +18,7 @@ it('publishes one complete keyring for multiple simultaneous creators', async ()
   const children: ChildProcess[] = []; const outputs: string[] = []; const done: Promise<void>[] = []; const ready: Promise<void>[] = [];
   try {
     for (let i = 0; i < 8; i++) {
-      const c = spawn(process.execPath, [worker, start], { env: { ...process.env, ARA_KEYRING_FILE: ring }, stdio: ['ignore', 'pipe', 'pipe'] }); children.push(c); outputs[i] = '';
+      const c = spawn(process.execPath, [worker, start], { env: { ...process.env, ARA_KEYRING_FILE: ring, ARA_DATA_DIR: dir }, stdio: ['ignore', 'pipe', 'pipe'] }); children.push(c); outputs[i] = '';
       ready.push(new Promise((resolve, reject) => { c.stdout!.on('data', (b: Buffer) => { outputs[i] += b.toString(); if (outputs[i].includes('ready\n')) resolve(); }); c.once('error', reject); c.once('exit', (code) => { if (code !== 0 && !outputs[i].includes('ready\n')) reject(new Error('creator exited before barrier')); }); }));
       done.push(new Promise((resolve, reject) => { c.once('error', reject); c.once('exit', (code) => code === 0 ? resolve() : reject(new Error('creator failed: ' + code))); }));
     }

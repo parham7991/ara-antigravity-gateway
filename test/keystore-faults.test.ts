@@ -46,6 +46,7 @@ fault.path = path.join(dir, 'keyring.key');
 
 beforeEach(() => {
   vi.stubEnv('ARA_KEYRING_FILE', fault.path);
+  vi.stubEnv('ARA_DATA_DIR', dir);
   actualFs.rmSync(fault.path, { force: true });
   fault.mode = ''; fault.writes = 0; fault.reads = 0; resetKeyCache();
   vi.spyOn(console, 'error').mockImplementation(() => undefined);

@@ -12,9 +12,9 @@ let key: string;
 beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ara-phone-safety-'));
   file = path.join(dir, 'phone.json'); key = path.join(dir, 'keyring.key');
-  process.env.ARA_KEYRING_FILE = key; resetKeyCache(); setPhoneSettingsFile(file);
+  process.env.ARA_KEYRING_FILE = key; process.env.ARA_DATA_DIR = dir; resetKeyCache(); setPhoneSettingsFile(file);
 });
-afterEach(() => { resetKeyCache(); setPhoneSettingsFile(null); delete process.env.ARA_KEYRING_FILE; fs.rmSync(dir, { recursive: true, force: true }); });
+afterEach(() => { resetKeyCache(); setPhoneSettingsFile(null); delete process.env.ARA_KEYRING_FILE; delete process.env.ARA_DATA_DIR; fs.rmSync(dir, { recursive: true, force: true }); });
 
 describe('phone settings data preservation', () => {
   it.each([

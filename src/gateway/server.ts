@@ -2727,7 +2727,7 @@ function handleDashboardRoute(
             json(500, { error: 'Could not safely save model settings. Retain existing files and check their format, links, recent edits and keyring.' });
             return true;
           }
-          log.info(`[Dashboard] Added model "${model.displayName}" (${model.provider}, ${model.apiUrl})`);
+          log.info('[Dashboard] Added model.');
           json(200, { saved: model.displayName });
           return true;
         }
@@ -3435,7 +3435,7 @@ function handleRequest(req: http.IncomingMessage, res: http.ServerResponse): voi
           }
         }
       } catch (err) {
-        log.error('[Proxy] Failed to parse Cloud Code stream body:', err);
+        log.error('[Proxy] Failed to process Cloud Code stream body.');
       }
     }
 
@@ -3475,7 +3475,7 @@ function handleRequest(req: http.IncomingMessage, res: http.ServerResponse): voi
             });
             return;
           } catch (e) {
-            log.error('[Proxy] JSON parse error in request body:', e);
+            log.error('[Proxy] Invalid or unprocessable request body.');
             res.writeHead(400, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({ error: { message: 'Invalid JSON request body' } }));
             return;
@@ -3499,7 +3499,7 @@ function handleRequest(req: http.IncomingMessage, res: http.ServerResponse): voi
           });
           return;
         } catch (e) {
-          log.error('[Proxy] JSON parse error in request body:', e);
+          log.error('[Proxy] Invalid or unprocessable request body.');
           res.writeHead(400, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({ error: { message: 'Invalid JSON request body' } }));
           return;
@@ -3515,7 +3515,7 @@ function handleRequest(req: http.IncomingMessage, res: http.ServerResponse): voi
           });
           return;
         } catch (e) {
-          log.error('[Proxy] JSON parse error in request body:', e);
+          log.error('[Proxy] Invalid or unprocessable request body.');
           res.writeHead(400, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({ error: { message: 'Invalid JSON request body' } }));
           return;
@@ -3531,7 +3531,7 @@ function handleRequest(req: http.IncomingMessage, res: http.ServerResponse): voi
           });
           return;
         } catch (e) {
-          log.error('[Proxy] JSON parse error in request body:', e);
+          log.error('[Proxy] Invalid or unprocessable request body.');
           res.writeHead(400, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({ error: { message: 'Invalid JSON request body' } }));
           return;

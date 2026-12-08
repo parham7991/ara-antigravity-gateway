@@ -1,4 +1,6 @@
-# Keystore fail-closed and migration — design and copy-only preparation
+# Keystore fail-closed and migration — design, preparation and bounded offline apply
+
+> Historical sections below describe incremental states; the latest follow-up at the end supersedes their status claims.
 
 ## Why this is a blocker
 
@@ -28,3 +30,11 @@ The model transformer retains extra model and top-level fields, rejects duplicat
 Because inputs are untouched, discarding or retaining the output is non-destructive; there is no automated apply or restore. If a user later chooses a manual apply, first stop all writers, privately copy and verify the then-current models and keyring as a matched pair, compare against the prepared source hashes, and retain both current and prepared backups. Applying an older snapshot can discard later edits. Do not publicly share hashes of sensitive files or the output. Full in-place transactional migration, multi-file backup/rollback and phone migration remain unimplemented.
 
 JSON numeric literals whose values would change under JavaScript parse/stringify (including overflow or negative zero) are rejected, rather than silently changing unknown numeric metadata. A keyring's relationship to a source file containing no AES credential cannot be established by decryption; it must be independently identified. The implementation creates backup copies only and has not been independently security-audited.
+
+## Latest follow-up: explicit model and Phone snapshot apply/rollback
+
+The source now includes separate Phone copy preparation and explicit offline, snapshot-matched apply/rollback for both stores. See `part-4-recovery-guide.md` for commands and handling. Existing inputs are never intentionally altered during preparation; apply and rollback retain a verified previous-file and keyring copy and require an exact expected snapshot. A manifest hashes copies but is not authenticated; do not use untrusted prepared data. Tests use synthetic tokens and credentials, injected faults, and real child termination at selected fsync/rename boundaries. They do not establish multi-file atomicity, actual power-loss durability, recovery from every boundary, safety against non-cooperating writers, or privacy of inherited Windows ACLs. Existing `enc:` cannot be recovered here, and without AES ciphertext the historical key match is unprovable.
+
+Cross-store key creation checks the two standard data-directory paths and refuses creation if an existing credential might need a missing key, or if known stores cannot be parsed. The check is conservative, not exhaustive for custom/legacy paths, concurrent external edits, unknown schema or an attacker. Cached keys are re-read and a detected removal/change blocks subsequent operations in the process until reviewed/restarted. `resetKeyCache` is an internal test/offline tool mechanism, not a runtime recovery instruction.
+
+Part 4 remains open: independent review, full installer multi-step recovery, live supported no-patch integration, Windows filesystem/ACL/power-loss evidence and full logging/guard security are not established by these fixtures.

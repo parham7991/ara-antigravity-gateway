@@ -19,14 +19,47 @@ import { dataFile } from './paths';
 
 const PREFIX = 'ara1:';
 let cachedKey: Buffer | null = null;
+let keyRequiresReview = false;
 
 function keyPath(): string {
   return process.env.ARA_KEYRING_FILE || dataFile('keyring.key');
 }
 
+/** Reject new-key creation when a known store could still require an old key. */
+function ensureNoOrphanedCredentials(): void {
+  for (const name of ['custom_models.json', 'phone.json']) {
+    const file = dataFile(name);
+    let stat: fs.Stats;
+    try { stat = fs.lstatSync(file); }
+    catch (e) { if ((e as NodeJS.ErrnoException).code === 'ENOENT') continue; throw e; }
+    if (!stat.isFile() || stat.size > 16 * 1024 * 1024) throw new Error('Existing credential store cannot be checked.');
+    let parsed: unknown;
+    try { parsed = JSON.parse(fs.readFileSync(file, 'utf8')); }
+    catch { throw new Error('Existing credential store cannot be checked.'); }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Existing credential store cannot be checked.');
+    const obj = parsed as Record<string, unknown>;
+    const potentiallyEncrypted = (v: unknown): boolean => typeof v === 'string' && (v.startsWith('ara1:') || v.startsWith('enc:') || isDecryptionFailure(v));
+    if (name === 'phone.json') {
+      if (obj.token !== undefined && typeof obj.token !== 'string') throw new Error('Existing credential store cannot be checked.');
+      if (potentiallyEncrypted(obj.token)) throw new Error('Missing keyring may be needed by the phone credential.');
+    } else {
+      if (!Array.isArray(obj.models)) throw new Error('Existing credential store cannot be checked.');
+      for (const entry of obj.models) {
+        if (!entry || typeof entry !== 'object' || Array.isArray(entry)) throw new Error('Existing credential store cannot be checked.');
+        const model = entry as Record<string, unknown>;
+        if ((model.apiKey !== undefined && typeof model.apiKey !== 'string') ||
+            (model.encrypted !== undefined && typeof model.encrypted !== 'boolean') ||
+            (model.encrypted === true && typeof model.apiKey !== 'string')) throw new Error('Existing credential store cannot be checked.');
+        if (potentiallyEncrypted(model.apiKey)) throw new Error('Missing keyring may be needed by model credentials.');
+      }
+    }
+  }
+}
+
 function loadKey(createIfMissing = true): Buffer {
-  if (cachedKey) return cachedKey;
+  if (keyRequiresReview) throw new Error('Keyring changed or disappeared while in use; restart only after review.');
   const file = keyPath();
+  const prior = cachedKey;
   try {
     const text = fs.readFileSync(file, 'utf-8').trim();
     // Validate a 32-byte key instead of accepting Buffer.from's permissive
@@ -37,13 +70,19 @@ function loadKey(createIfMissing = true): Buffer {
         raw.toString('base64').replace(/=+$/, '') !== normalized.replace(/=+$/, '')) {
       throw new Error('Existing keyring has an invalid format');
     }
+    if (prior && !crypto.timingSafeEqual(prior, raw)) {
+      cachedKey = null;
+      throw new Error('Keyring changed while in use.');
+    }
     cachedKey = raw;
     return raw;
   } catch (err) {
-    // An existing, unreadable, or malformed key must never be replaced.
-    // Decrypting an existing record must not generate a new unrelated key.
+    // A cached key losing its backing file is an error, not permission to
+    // recreate it or continue encrypting with inaccessible cached bytes.
+    if (prior) { cachedKey = null; keyRequiresReview = true; throw err; }
     if ((err as NodeJS.ErrnoException).code !== 'ENOENT' || !createIfMissing) throw err;
   }
+  ensureNoOrphanedCredentials();
   const key = crypto.randomBytes(32);
   // Publish a fully written file without replacing an existing keyring.
   // On filesystems without same-directory hard links, fail closed.
@@ -74,6 +113,7 @@ function loadKey(createIfMissing = true): Buffer {
 /** For tests: forget the cached data key. */
 export function resetKeyCache(): void {
   cachedKey = null;
+  keyRequiresReview = false;
 }
 
 export function backupFile(filePath: string): void {

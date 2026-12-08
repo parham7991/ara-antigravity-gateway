@@ -1,6 +1,6 @@
 # antigravity-gateway.aratm.tech
 
-The project website. Static HTML, CSS and JavaScript with self-hosted fonts.
+The project website. Static HTML, CSS and JavaScript with self-hosted fonts. Trust pages disclose that the separate Unified API key is plaintext and distinguish current main from the unchanged released ZIP.
 
 - `index.html`: English page. `fa/index.html`: Persian page.
 - `tools/build-pages.py`: the shared source of both HTML pages; run `python3 site/tools/build-pages.py` after editing it.

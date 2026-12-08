@@ -1454,6 +1454,11 @@ const CLIENT_JS = String.raw`
     fetch('/api/gateway/regenerate', { method: 'POST' }).then(function (r) { if (!r.ok) throw new Error('rotation failed'); loadGateway(); toast(t('newKey'), 'ok'); }).catch(function () { gwKey.value = ''; gwSnippet.value = ''; toast(t('keyStoreError'), 'bad'); });
   });
 
+  // Firefox can restore form values across reloads; these marks are session-only.
+  window.addEventListener('pageshow', function () {
+    [].forEach.call(document.querySelectorAll('#firstRunProgress select'), function (select) { select.value = 'unknown'; });
+  });
+
   applyLang();
   applyProvider();
   loadGateway();

@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 import os
 from pathlib import Path
 
-# Optional standalone check: Python Playwright plus a locally installed Chromium.
+# Optional standalone check: Python Playwright plus a compatible browser.
 # No remote providers, keys, or production services are contacted.
 os.chdir(Path(__file__).resolve().parent.parent)
 class H(SimpleHTTPRequestHandler):
@@ -13,10 +13,13 @@ class H(SimpleHTTPRequestHandler):
 server=ThreadingHTTPServer(('127.0.0.1',0),H); Thread(target=server.serve_forever,daemon=True).start(); port=server.server_port
 fail=[]; outbound=[]
 with sync_playwright() as p:
+ browser_name=os.environ.get('ARA_QA_BROWSER','chromium')
+ if browser_name not in ('chromium','firefox','webkit'): raise ValueError('ARA_QA_BROWSER must be chromium, firefox or webkit')
  launch = {'headless': True}
- if os.environ.get('CHROMIUM_PATH'): launch['executable_path'] = os.environ['CHROMIUM_PATH']
- if os.environ.get('CHROMIUM_NO_SANDBOX') == '1': launch['args'] = ['--no-sandbox']
- b=p.chromium.launch(**launch)
+ if browser_name=='chromium' and os.environ.get('CHROMIUM_PATH'): launch['executable_path'] = os.environ['CHROMIUM_PATH']
+ if browser_name=='chromium' and os.environ.get('CHROMIUM_NO_SANDBOX') == '1': launch['args'] = ['--no-sandbox']
+ b=getattr(p,browser_name).launch(**launch)
+ print('BROWSER',browser_name,b.version)
  def context(width,js=True,reduced='no-preference',blockrules=False,blockthree=False):
   c=b.new_context(viewport={'width':width,'height':900},locale='en-US',java_script_enabled=js,reduced_motion=reduced)
   def routing(r):

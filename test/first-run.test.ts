@@ -30,6 +30,8 @@ describe('first-run guidance and simulated provider tests', () => {
     expect(html).toContain('value="unknown"');
     expect(html).toContain('value="done"');
     expect(html).toContain('value="problem"');
+    expect(html).toContain("window.addEventListener('pageshow'");
+    expect(html).toContain("select.value = 'unknown'");
   });
   it('renders an accessible checklist and warns before a user-triggered test', () => {
     const html = buildDashboardHtml();

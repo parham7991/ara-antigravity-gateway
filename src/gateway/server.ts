@@ -761,7 +761,9 @@ function isAutoIdentity(name: string | undefined): boolean {
 
 // ─── Model Loading ────────────────────────────────────────────────────────
 
-function loadCustomModels(): CustomModel[] {
+interface ModelEditSnapshot { original?: string }
+
+function loadCustomModels(snapshot?: ModelEditSnapshot): CustomModel[] {
   const filePath = getCustomModelsPath();
 
   if (!fs.existsSync(filePath)) {
@@ -795,7 +797,9 @@ function loadCustomModels(): CustomModel[] {
         (m as unknown as Record<string, unknown>).encrypted = false;
       });
       const encrypted = cryptoStore.encryptModels(defaultModels.models as unknown as Parameters<typeof cryptoStore.encryptModels>[0]);
-      fs.writeFileSync(filePath, JSON.stringify({ models: encrypted }, null, 2), { encoding: 'utf-8', mode: 0o600 });
+      const initialContent = JSON.stringify({ models: encrypted }, null, 2);
+      fs.writeFileSync(filePath, initialContent, { encoding: 'utf-8', mode: 0o600, flag: 'wx' });
+      if (snapshot) snapshot.original = initialContent;
       try {
         fs.chmodSync(filePath, 0o600);
       } catch {
@@ -809,6 +813,7 @@ function loadCustomModels(): CustomModel[] {
 
   try {
     const content = fs.readFileSync(filePath, 'utf-8');
+    if (snapshot) snapshot.original = content;
     const parsed = JSON.parse(content) as { models?: CustomModel[] };
     const models = parsed.models || [];
 
@@ -835,7 +840,7 @@ function loadCustomModels(): CustomModel[] {
 
     return validModels;
   } catch (e) {
-    log.error('[Proxy] Failed to parse custom_models.json', e);
+    log.error('[Proxy] Failed to read or parse custom_models.json');
     return [];
   }
 }
@@ -2448,15 +2453,57 @@ function getModelsVersion(): number {
   return modelsVersion;
 }
 
-function saveCustomModels(models: CustomModel[]): boolean {
+function saveCustomModels(models: CustomModel[], snapshot: ModelEditSnapshot): boolean {
   try {
     const filePath = getCustomModelsPath();
+    // Never replace a file that could not be represented by the loader's
+    // writable model view. Fail closed rather than discarding unknown data.
+    // This is not a lock: another process can still race this check.
+    const initialStat = fs.lstatSync(filePath);
+    if (!initialStat.isFile() || initialStat.nlink !== 1) throw new Error('Model storage is not a private regular file');
+    const currentContent = fs.readFileSync(filePath, 'utf8');
+    if (snapshot.original === undefined || currentContent !== snapshot.original) throw new Error('Model storage changed during edit');
+    const current = JSON.parse(currentContent) as unknown;
+    if (!current || typeof current !== 'object' || Array.isArray(current)) throw new Error('Invalid model storage');
+    const record = current as Record<string, unknown>;
+    if (Object.keys(record).some((key) => key !== 'models') || !Array.isArray(record.models) ||
+        record.models.some((model) => {
+          if (!validateCustomModel(model).valid) return true;
+          const raw = model as Record<string, unknown>;
+          // Dashboard edit paths filter virtual Auto entries; refuse to erase
+          // any persisted ones. Missing encrypted values break the loader.
+          return isAutoModel(model as CustomModel) ||
+            (raw.encrypted !== undefined && typeof raw.encrypted !== 'boolean') ||
+            (raw.apiKey !== undefined && typeof raw.apiKey !== 'string') ||
+            (raw.encrypted === true && typeof raw.apiKey !== 'string');
+        })) {
+      throw new Error('Model storage contains unsupported data');
+    }
     const encrypted = cryptoStore.encryptModels(models as unknown as Parameters<typeof cryptoStore.encryptModels>[0]);
-    fs.writeFileSync(filePath, JSON.stringify({ models: encrypted }, null, 2), 'utf-8');
+    const tmp = `${filePath}.ara-tmp-${process.pid}-${crypto.randomBytes(12).toString('hex')}`;
+    let cleanup = true;
+    try {
+      try {
+        fs.writeFileSync(tmp, JSON.stringify({ models: encrypted }, null, 2), { encoding: 'utf8', mode: 0o600, flag: 'wx' });
+      } catch (err) {
+        // A name collision belongs to someone else, not this operation.
+        if ((err as NodeJS.ErrnoException).code === 'EEXIST') cleanup = false;
+        throw err;
+      }
+      // Detect changes observed while encryption/staging ran. This check is
+      // not an OS-level compare-and-swap; a concurrent write can still race it.
+      const beforeRename = fs.lstatSync(filePath);
+      if (!beforeRename.isFile() || beforeRename.nlink !== 1 || fs.readFileSync(filePath, 'utf8') !== snapshot.original) {
+        throw new Error('Model storage changed during edit');
+      }
+      fs.renameSync(tmp, filePath);
+    } finally {
+      if (cleanup) { try { fs.rmSync(tmp, { force: true }); } catch { /* best effort; temp may remain */ } }
+    }
     modelsVersion += 1;
     return true;
   } catch (e) {
-    log.error('[Dashboard] Failed to write custom_models.json', e);
+    log.error('[Dashboard] Failed to write custom_models.json; original data may need review.');
     return false;
   }
 }
@@ -2643,7 +2690,8 @@ function handleDashboardRoute(
         json(400, { error: error || 'Invalid input' });
         return true;
       }
-      const models = loadCustomModels().filter((m) => !isAutoModel(m));
+      const snapshot: ModelEditSnapshot = {};
+      const models = loadCustomModels(snapshot).filter((m) => !isAutoModel(m));
       // same model ID with a DIFFERENT API URL is a separate entry;
       // only reject when both the ID and the API URL already exist together.
       const existing = models.find((m) => m.name === model.name);
@@ -2662,9 +2710,9 @@ function handleDashboardRoute(
         model.name = `${model.name}-${suffix}`;
         log.info(`[Dashboard] Same model ID with different API URL - saving as "${model.name}"`);
       }
-      const written = saveCustomModels([...models, model]);
+      const written = saveCustomModels([...models, model], snapshot);
       if (!written) {
-        json(500, { error: 'Could not write custom_models.json (see proxy log).' });
+        json(500, { error: 'Could not safely save model settings. Retain existing files and check their format, links, recent edits and keyring.' });
         return true;
       }
       log.info(`[Dashboard] Added model "${model.displayName}" (${model.provider}, ${model.apiUrl})`);
@@ -2676,16 +2724,17 @@ function handleDashboardRoute(
       // "Off Model" switch: keep the model but hide it from the IDE picker.
       const name = String(parsed.name || '');
       const disabled = parsed.disabled === true;
-      const models = loadCustomModels().filter((m) => !isAutoModel(m));
+      const snapshot: ModelEditSnapshot = {};
+      const models = loadCustomModels(snapshot).filter((m) => !isAutoModel(m));
       const target = models.find((m) => m.name === name);
       if (!target) {
         json(404, { error: `No model named "${name}".` });
         return true;
       }
       target.disabled = disabled;
-      const written = saveCustomModels(models);
+      const written = saveCustomModels(models, snapshot);
       if (!written) {
-        json(500, { error: 'Could not write custom_models.json (see proxy log).' });
+        json(500, { error: 'Could not safely save model settings. Retain existing files and check their format, links, recent edits and keyring.' });
         return true;
       }
       log.info(`[Dashboard] Model "${name}" turned ${disabled ? 'OFF (hidden from IDE picker)' : 'ON (visible in IDE picker)'}`);
@@ -2695,15 +2744,16 @@ function handleDashboardRoute(
 
     if (req.method === 'POST' && url === '/api/models/delete') {
       const name = String(parsed.name || '');
-      const models = loadCustomModels().filter((m) => !isAutoModel(m));
+      const snapshot: ModelEditSnapshot = {};
+      const models = loadCustomModels(snapshot).filter((m) => !isAutoModel(m));
       const remaining = models.filter((m) => m.name !== name);
       if (remaining.length === models.length) {
         json(404, { error: `No model named "${name}".` });
         return true;
       }
-      const written = saveCustomModels(remaining);
+      const written = saveCustomModels(remaining, snapshot);
       if (!written) {
-        json(500, { error: 'Could not write custom_models.json (see proxy log).' });
+        json(500, { error: 'Could not safely save model settings. Retain existing files and check their format, links, recent edits and keyring.' });
         return true;
       }
       log.info(`[Dashboard] Deleted model "${name}"`);

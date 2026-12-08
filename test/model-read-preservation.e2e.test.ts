@@ -16,6 +16,7 @@ vi.mock('../src/platform/paths', async () => {
 vi.mock('../src/platform/log', () => ({ default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } }));
 
 import { startProxy, stopProxy, getProxyPort } from '../src/gateway/server';
+import log from '../src/platform/log';
 import { encryptString, resetKeyCache } from '../src/platform/keystore';
 import { setPhoneSettingsFile, savePhoneSettings, updatePhoneSettings, PHONE_DEFAULTS } from '../src/gateway/phone/hub';
 
@@ -42,7 +43,7 @@ beforeAll(async () => {
   const encrypted = encryptString('synthetic-encrypted-secret-123');
   ring = fs.readFileSync(process.env.ARA_KEYRING_FILE!, 'utf8');
   const model = (name: string, apiKey: string, isEncrypted = false) => ({ name: 'models/' + name, displayName: name, provider: 'openai', apiUrl: `http://127.0.0.1:${providerPort}/v1/chat/completions`, externalModelName: name, apiKey, encrypted: isEncrypted });
-  original = JSON.stringify({ metadata: { keep: 'untouched' }, models: [
+  original = JSON.stringify({ models: [
     model('plain', 'synthetic-plain-secret-123'),
     model('aes', encrypted, true),
     model('legacy', 'fallback:' + Buffer.from('synthetic-legacy-secret-123').toString('base64'), true),
@@ -104,6 +105,54 @@ describe('read-only model load with real keystore', () => {
     expect(fs.readFileSync(process.env.ARA_KEYRING_FILE!, 'utf8')).toBe(ring);
     expect(fs.existsSync(file() + '.bak')).toBe(false);
   });
+  it.each([
+    '{ invalid json',
+    JSON.stringify({ models: 'not-an-array' }),
+    JSON.stringify({ models: [{ name: 'models/broken', provider: 'bogus', apiUrl: 'http://127.0.0.1:1' }] }),
+    JSON.stringify({ metadata: { mustBePreserved: true }, models: [] }),
+    JSON.stringify({ models: [{ name: 'models/undecodable', provider: 'openai', apiUrl: 'http://127.0.0.1:1', encrypted: true }] }),
+    JSON.stringify({ models: [{ name: 'models/auto-router', provider: 'custom', apiUrl: 'http://127.0.0.1:1', externalModelName: 'auto-router', apiKey: 'none' }] }),
+  ])('does not overwrite unreadable or incompletely supported model storage on dashboard add', async (current) => {
+    fs.writeFileSync(file(), current);
+    try {
+      const result = await postJson('/api/models', { provider: 'openai', id: 'new', apiKey: 'synthetic-new', apiUrl: 'http://127.0.0.1:1/v1' });
+      expect(result.status).toBe(500);
+      expect(result.body).toContain('Could not safely save model settings');
+      expect(fs.readFileSync(file(), 'utf8')).toBe(current);
+    } finally { fs.writeFileSync(file(), original); resetKeyCache(); }
+  });
+  it('does not put malformed model-file content in the error log', async () => {
+    const marker = 'synthetic-sensitive-marker-1283';
+    fs.writeFileSync(file(), '{ "' + marker + '": ');
+    vi.mocked(log.error).mockClear();
+    try {
+      const result = await postJson('/api/models', { provider: 'openai', id: 'new', apiKey: 'synthetic-new', apiUrl: 'http://127.0.0.1:1/v1' });
+      expect(result.status).toBe(500);
+      const messages = vi.mocked(log.error).mock.calls.flat().map((v) => v instanceof Error ? v.message : String(v)).join(' ');
+      expect(messages).not.toContain(marker);
+      expect(log.error).toHaveBeenCalledWith('[Proxy] Failed to read or parse custom_models.json');
+    } finally { fs.writeFileSync(file(), original); resetKeyCache(); }
+  });
+  it.skipIf(process.platform === 'win32')('refuses to replace a symlink used as model storage', async () => {
+    const target = path.join(fixture.home, 'external-models.json');
+    fs.writeFileSync(target, original); fs.rmSync(file()); fs.symlinkSync(target, file());
+    try {
+      const result = await postJson('/api/models', { provider: 'openai', id: 'new', apiKey: 'synthetic-new', apiUrl: 'http://127.0.0.1:1/v1' });
+      expect(result.status).toBe(500);
+      expect(fs.lstatSync(file()).isSymbolicLink()).toBe(true);
+      expect(fs.readFileSync(target, 'utf8')).toBe(original);
+    } finally { fs.rmSync(file(), { force: true }); fs.writeFileSync(file(), original); fs.rmSync(target, { force: true }); resetKeyCache(); }
+  });
+  it('refuses to detach a hard-linked model file on dashboard edit', async () => {
+    const target = path.join(fixture.home, 'hardlink-models.json');
+    fs.linkSync(file(), target);
+    try {
+      const result = await postJson('/api/models', { provider: 'openai', id: 'new', apiKey: 'synthetic-new', apiUrl: 'http://127.0.0.1:1/v1' });
+      expect(result.status).toBe(500);
+      expect(fs.readFileSync(file(), 'utf8')).toBe(original);
+      expect(fs.readFileSync(target, 'utf8')).toBe(original);
+    } finally { fs.rmSync(target, { force: true }); fs.writeFileSync(file(), original); resetKeyCache(); }
+  });
   it('does not overwrite unreadable ciphertext on a dashboard edit when the keyring is missing', async () => {
     const keyFile = process.env.ARA_KEYRING_FILE!;
     fs.rmSync(keyFile); resetKeyCache();
@@ -122,7 +171,7 @@ describe('read-only model load with real keystore', () => {
   });
   it('does not rewrite plaintext model data if encryption fails on an edit', async () => {
     const keyFile = process.env.ARA_KEYRING_FILE!;
-    const plain = JSON.stringify({ metadata: 'keep', models: [{ name: 'models/plain-only', displayName: 'plain-only', provider: 'openai', apiUrl: 'http://127.0.0.1:1/v1', apiKey: 'synthetic-plain', encrypted: false }] });
+    const plain = JSON.stringify({ models: [{ name: 'models/plain-only', displayName: 'plain-only', provider: 'openai', apiUrl: 'http://127.0.0.1:1/v1', apiKey: 'synthetic-plain', encrypted: false }] });
     fs.writeFileSync(file(), plain); fs.writeFileSync(keyFile, 'invalid'); resetKeyCache();
     try {
       const result = await postJson('/api/models/toggle', { name: 'models/plain-only', disabled: true });

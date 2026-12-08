@@ -51,7 +51,7 @@ describe('keyring fault safety using injected fs failures', () => {
     const original = Buffer.alloc(32, 7).toString('base64');
     actualFs.writeFileSync(fault.path, original);
     fault.writes = 0; fault.reads = 0; fault.mode = 'read-denied';
-    encryptString('synthetic fixture secret');
+    expect(() => encryptString('synthetic fixture secret')).toThrow('encryption');
     expect(fault.reads).toBe(1);
     expect(fault.writes).toBe(0);
     fault.mode = '';
@@ -59,11 +59,10 @@ describe('keyring fault safety using injected fs failures', () => {
   });
   it('does not overwrite a partial key after a simulated disk-full creation failure', () => {
     fault.mode = 'partial-write';
-    const result = encryptString('synthetic fixture secret');
-    expect(result.startsWith('fallback:')).toBe(true); // known open problem
+    expect(() => encryptString('synthetic fixture secret')).toThrow('encryption');
     expect(actualFs.readFileSync(fault.path, 'utf8')).toBe('partial');
     resetKeyCache(); fault.writes = 0;
-    encryptString('another synthetic secret');
+    expect(() => encryptString('another synthetic secret')).toThrow('encryption');
     expect(fault.writes).toBe(0);
     expect(actualFs.readFileSync(fault.path, 'utf8')).toBe('partial');
   });

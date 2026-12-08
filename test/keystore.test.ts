@@ -70,9 +70,7 @@ describe('keystore', () => {
     resetKeyCache();
     expect(decryptString(ciphertext)).toBe('DECRYPTION_FAILED');
     expect(fs.readFileSync(keyFile, 'utf8')).toBe('not-a-valid-keyring\n');
-    // The legacy fallback remains a known open issue: this test does NOT
-    // assert that a new credential is encrypted when the key is invalid.
-    encryptString('new synthetic secret');
+    expect(() => encryptString('new synthetic secret')).toThrow('encryption');
     expect(fs.readFileSync(keyFile, 'utf8')).toBe('not-a-valid-keyring\n');
   });
 
@@ -80,6 +78,12 @@ describe('keystore', () => {
     const ciphertext = encryptString('fixture secret');
     fs.rmSync(keyFile); resetKeyCache();
     expect(decryptString(ciphertext)).toBe('DECRYPTION_FAILED');
+    expect(fs.existsSync(keyFile)).toBe(false);
+  });
+
+  it.each(['DECRYPTION_FAILED', 'DECRYPTION_FAILED_STORAGE_UNAVAILABLE'])('never encrypts the failure sentinel %s as a credential', (marker) => {
+    expect(() => encryptString(marker)).toThrow('unreadable credential');
+    expect(() => encryptModels([{ apiKey: 'new-value' }, { apiKey: marker, encrypted: false }])).toThrow('unreadable credentials');
     expect(fs.existsSync(keyFile)).toBe(false);
   });
 

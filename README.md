@@ -12,7 +12,7 @@
 > [!WARNING]
 > **Read before installing.** The desktop installer modifies Antigravity runtime files. [Google's Antigravity terms](https://antigravity.google/terms/) prohibit modifying or bypassing that runtime; violations may result in suspension of Antigravity access, with an appeal path. The beta IDE installer modifies settings instead. Review the terms and [trust page](https://github.com/parham7991/ara-antigravity-gateway/blob/main/docs/TRUST.md) before deciding. ARA is independent and not affiliated with Google.
 >
-> The gateway is local, but hosted providers receive the prompts and context you send. A local model does not necessarily keep all Antigravity interactions away from Google. API keys normally use AES-256-GCM; if encryption fails, the current version can store reversible Base64 instead. The keyring is local and does not protect against malware running as the same user. This fallback is **not fixed**.
+> The gateway is local, but hosted providers receive the prompts and context you send. A local model does not necessarily keep all Antigravity interactions away from Google. API keys normally use AES-256-GCM; the published `v3.7.0` ZIP can store reversible Base64 if encryption fails. Newer main rejects new writes on encryption failure but still reads legacy values; complete recovery is not implemented. The local keyring does not protect against malware running as the same user.
 
 ## What it does
 

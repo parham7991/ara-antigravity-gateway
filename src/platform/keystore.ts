@@ -91,7 +91,12 @@ export function isEncryptionAvailable(): boolean {
   }
 }
 
+function isDecryptionFailure(value: unknown): boolean {
+  return value === 'DECRYPTION_FAILED' || value === 'DECRYPTION_FAILED_STORAGE_UNAVAILABLE';
+}
+
 export function encryptString(plainText: string): string {
+  if (isDecryptionFailure(plainText)) throw new Error('Cannot save an unreadable credential; recover the original keyring or replace that credential explicitly.');
   if (!plainText || plainText === 'none') return plainText;
   try {
     const key = loadKey();
@@ -101,8 +106,10 @@ export function encryptString(plainText: string): string {
     const tag = cipher.getAuthTag();
     return `${PREFIX}${iv.toString('base64')}.${tag.toString('base64')}.${ct.toString('base64')}`;
   } catch (err) {
-    console.error('[Keystore] Encryption unavailable, storing reversible encoding:', err);
-    return 'fallback:' + Buffer.from(plainText, 'utf-8').toString('base64');
+    console.error('[Keystore] Encryption unavailable:', err);
+    // Never substitute reversible encoding for encryption on a new write.
+    // Older fallback values remain readable through decryptString.
+    throw new Error('Credential encryption unavailable; credential not saved.');
   }
 }
 
@@ -143,6 +150,11 @@ interface ModelWithKey {
 
 export function encryptModels(models: ModelWithKey[] | null): ModelWithKey[] {
   if (!models || !Array.isArray(models)) return [];
+  // Check the whole set before encrypting any entry: encryption could create
+  // a new keyring and strand unreadable ciphertext from another entry.
+  if (models.some((model) => !model.encrypted && isDecryptionFailure(model.apiKey))) {
+    throw new Error('Cannot save models containing unreadable credentials; recover the original keyring first.');
+  }
   return models.map((model) =>
     model.apiKey && model.apiKey !== 'none' && !model.encrypted
       ? { ...model, apiKey: encryptString(model.apiKey), encrypted: true }

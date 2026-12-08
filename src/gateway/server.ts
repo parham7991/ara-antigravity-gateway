@@ -970,39 +970,40 @@ function proxyToGoogle(req: http.IncomingMessage, res: http.ServerResponse, reqB
 
 // ─── File Data Resolver ────────────────────────────────────────────────────
 
-async function resolveFileData(body: GeminiRequestBody, reqHeaders: Record<string, string | string[] | undefined>): Promise<void> {
+/** Reject remote file references on custom-model routes before fetching,
+ * sending any part of the request upstream, or exposing an incoming credential.
+ * Local file references retain the legacy behavior and require separate review. */
+async function resolveFileData(body: GeminiRequestBody, res: http.ServerResponse): Promise<boolean> {
   const contents = body.contents;
-  if (!contents) return;
-  const authHeader = (reqHeaders['authorization'] || reqHeaders['Authorization'] || '') as string;
+  if (!contents) return true;
+  // Validate all parts before resolving any, to avoid partial processing.
+  for (const item of contents) {
+    for (const part of item.parts || []) {
+      const fd = (part as Record<string, unknown>).fileData as { fileUri?: unknown } | undefined;
+      if (fd?.fileUri && (typeof fd.fileUri !== 'string' || !fd.fileUri.startsWith('file://'))) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: { message: 'Remote file references are not supported on custom-model routes. Attach trusted content directly instead.' } }));
+        return false;
+      }
+    }
+  }
   for (const item of contents) {
     if (!item.parts) continue;
     for (let i = 0; i < item.parts.length; i++) {
       const p = item.parts[i] as Record<string, unknown>;
-      const fd = p.fileData as { mimeType?: string; fileUri?: string } | undefined;
+      const fd = p.fileData as { fileUri?: string } | undefined;
       if (!fd?.fileUri) continue;
       try {
-        const uri = fd.fileUri; let fileContent = '';
-        if (uri.startsWith('file://')) {
-          const fp = fileURLToPath(uri);
-          if (fs.existsSync(fp)) fileContent = fs.readFileSync(fp, 'utf-8');
-        } else if (authHeader && uri.startsWith('https://')) {
-          fileContent = await downloadFileContent(uri, authHeader);
-        }
-        if (fileContent) {
-          (item.parts[i] as Record<string, unknown>) = { text: '[File content]:\n\n' + fileContent };
-        }
-      } catch (e) { log.warn('[Proxy] File resolve failed:', (e as Error).message); }
+        const fp = fileURLToPath(fd.fileUri);
+        const fileContent = fs.existsSync(fp) ? fs.readFileSync(fp, 'utf-8') : '';
+        if (fileContent) item.parts[i] = { text: '[File content]:\n\n' + fileContent };
+      } catch {
+        // Do not log file URI or paths: they can contain sensitive information.
+        log.warn('[Proxy] Local file resolve failed');
+      }
     }
   }
-}
-
-async function downloadFileContent(url: string, authHeader: string): Promise<string> {
-  const res = await fetch(url, {
-    headers: { 'Authorization': authHeader },
-    signal: AbortSignal.timeout(30000),
-  });
-  if (!res.ok) throw new Error('HTTP ' + res.status);
-  return res.text();
+  return true;
 }
 
 // ─── Custom Model Request Handler ─────────────────────────────────────────
@@ -3341,7 +3342,8 @@ function handleRequest(req: http.IncomingMessage, res: http.ServerResponse): voi
               );
               const isStream = req.url!.includes('streamGenerateContent') || req.url!.includes('alt=sse');
               const actualGeminiBody = (reqJson.request || reqJson) as GeminiRequestBody;
-              resolveFileData(actualGeminiBody, req.headers as Record<string, string | string[] | undefined>).then(() => {
+              resolveFileData(actualGeminiBody, res).then((resolved) => {
+                if (!resolved) return;
                 handleAutoModelRequest(res, actualGeminiBody, isStream);
               });
               return;
@@ -3356,7 +3358,8 @@ function handleRequest(req: http.IncomingMessage, res: http.ServerResponse): voi
               ? rankFallbacks(matchedCustomModel, customModels, actualGeminiBody as unknown as AutoGeminiBody)
               : [];
             startRouting(res, matchedCustomModel.displayName);
-            resolveFileData(actualGeminiBody, req.headers as Record<string, string | string[] | undefined>).then(async () => {
+            resolveFileData(actualGeminiBody, res).then(async (resolved) => {
+              if (!resolved) return;
               stripRouteNotes(actualGeminiBody);
               const fit = await maybeAraFit(matchedCustomModel, customModels, actualGeminiBody);
               if (fit.ara) noteRoutingAra(res, fit.ara);
@@ -3367,7 +3370,8 @@ function handleRequest(req: http.IncomingMessage, res: http.ServerResponse): voi
             // Stale IDE picker selected a model that is now disabled (Off Model).
             const isStream = req.url!.includes('streamGenerateContent') || req.url!.includes('alt=sse');
             const actualGeminiBody = (reqJson.request || reqJson) as GeminiRequestBody;
-            resolveFileData(actualGeminiBody, req.headers as Record<string, string | string[] | undefined>).then(() => {
+            resolveFileData(actualGeminiBody, res).then((resolved) => {
+                if (!resolved) return;
               stripRouteNotes(actualGeminiBody);
               handleDisabledModelPick(res, disabledPick, actualGeminiBody, isStream);
             });
@@ -3378,7 +3382,8 @@ function handleRequest(req: http.IncomingMessage, res: http.ServerResponse): voi
             log.info(`[Auto] UI selected: ${modelName} (modelId: ${modelId ?? 'n/a'}) -> resolved: custom-auto-router`);
             const isStream = req.url!.includes('streamGenerateContent') || req.url!.includes('alt=sse');
             const actualGeminiBody = (reqJson.request || reqJson) as GeminiRequestBody;
-            resolveFileData(actualGeminiBody, req.headers as Record<string, string | string[] | undefined>).then(() => {
+            resolveFileData(actualGeminiBody, res).then((resolved) => {
+                if (!resolved) return;
               handleAutoModelRequest(res, actualGeminiBody, isStream);
             });
             return;
@@ -3419,7 +3424,8 @@ function handleRequest(req: http.IncomingMessage, res: http.ServerResponse): voi
           );
           try {
             const geminiBody = JSON.parse(bodyStr) as GeminiRequestBody;
-            resolveFileData(geminiBody, req.headers as Record<string, string | string[] | undefined>).then(() => {
+            resolveFileData(geminiBody, res).then((resolved) => {
+              if (!resolved) return;
               handleAutoModelRequest(res, geminiBody, isStandardStream);
             });
             return;
@@ -3439,7 +3445,8 @@ function handleRequest(req: http.IncomingMessage, res: http.ServerResponse): voi
             ? rankFallbacks(matchedCustomModel, customModels, geminiBody as unknown as AutoGeminiBody)
             : [];
           startRouting(res, matchedCustomModel.displayName);
-          resolveFileData(geminiBody, req.headers as Record<string, string | string[] | undefined>).then(async () => {
+          resolveFileData(geminiBody, res).then(async (resolved) => {
+            if (!resolved) return;
             stripRouteNotes(geminiBody);
             const fit = await maybeAraFit(matchedCustomModel, customModels, geminiBody);
             if (fit.ara) noteRoutingAra(res, fit.ara);
@@ -3456,7 +3463,8 @@ function handleRequest(req: http.IncomingMessage, res: http.ServerResponse): voi
         // Stale IDE picker selected a model that is now disabled (Off Model).
         try {
           const geminiBody = JSON.parse(bodyStr) as GeminiRequestBody;
-          resolveFileData(geminiBody, req.headers as Record<string, string | string[] | undefined>).then(() => {
+          resolveFileData(geminiBody, res).then((resolved) => {
+              if (!resolved) return;
             stripRouteNotes(geminiBody);
             handleDisabledModelPick(res, disabledPick, geminiBody, isStandardStream);
           });
@@ -3472,7 +3480,8 @@ function handleRequest(req: http.IncomingMessage, res: http.ServerResponse): voi
         // must still get the actionable error (Part 7).
         try {
           const geminiBody = JSON.parse(bodyStr) as GeminiRequestBody;
-          resolveFileData(geminiBody, req.headers as Record<string, string | string[] | undefined>).then(() => {
+          resolveFileData(geminiBody, res).then((resolved) => {
+              if (!resolved) return;
             handleAutoModelRequest(res, geminiBody, isStandardStream);
           });
           return;

@@ -51,6 +51,7 @@ import { startProxy, stopProxy, getProxyPort, generateModelPlaceholderId } from 
 import { smartHealth } from '../src/gateway/smartHealth';
 import type { CustomModel } from '../src/gateway/server';
 import * as crypto from 'crypto';
+import { pathToFileURL } from 'node:url';
 
 // ─── Mock upstreams ───────────────────────────────────────────────────────
 
@@ -248,6 +249,72 @@ describe('first-run path through the gateway (synthetic provider, real loopback 
       await post('/api/models/delete', { name: 'models/' + id });
     }
   }, 15_000);
+});
+
+describe('part 4: remote file references (synthetic credential)', () => {
+  it.each(['https://fixture.invalid/redirect', 'http://127.0.0.1/private', 'gs://fixture-bucket/object'])(
+    'rejects unsupported remote URI without credentials or upstream request: %s', async (fileUri) => {
+      const fetchSpy = vi.spyOn(globalThis, 'fetch');
+      try {
+        const input = { contents: [{ role: 'user', parts: [{ fileData: { mimeType: 'text/plain', fileUri } }] }] };
+        const r = await cloudPost('custom-openai-model-a', false, input);
+        expect(r.status).toBe(400);
+        expect(fetchSpy).not.toHaveBeenCalled();
+        expect(upstreams.reduce((n, u) => n + u.state.dials, 0)).toBe(0);
+      } finally { fetchSpy.mockRestore(); }
+    },
+  );
+
+  it('rejects a remote reference in the Auto route before any provider dial', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    try {
+      const input = { contents: [{ role: 'user', parts: [{ fileData: { mimeType: 'text/plain', fileUri: 'https://fixture.invalid/file' } }] }] };
+      const r = await cloudPost('custom-auto-router', false, input);
+      expect(r.status).toBe(400);
+      expect(fetchSpy).not.toHaveBeenCalled();
+      expect(upstreams.reduce((n, u) => n + u.state.dials, 0)).toBe(0);
+    } finally { fetchSpy.mockRestore(); }
+  });
+
+  it('still resolves a nonempty local fixture file for the configured provider', async () => {
+    const file = path.join(h.home, 'file-fixture.txt');
+    fs.writeFileSync(file, 'synthetic local file contents');
+    let sent = '';
+    const capture = (req: http.IncomingMessage) => { req.on('data', (chunk: Buffer) => { sent += chunk.toString(); }); };
+    upA.server.on('request', capture);
+    try {
+      const input = { contents: [{ role: 'user', parts: [{ fileData: { mimeType: 'text/plain', fileUri: pathToFileURL(file).href } }] }] };
+      const r = await cloudPost('custom-openai-model-a', false, input);
+      expect(r.status).toBe(200);
+      expect(sent).toContain('synthetic local file contents');
+      expect(upA.state.dials).toBe(1);
+    } finally {
+      upA.server.removeListener('request', capture);
+      fs.rmSync(file, { force: true });
+    }
+  });
+
+  it.each([
+    '/v1internal:generateContent',
+    '/v1internal:streamGenerateContent?alt=sse',
+    '/v1/models/model-a:generateContent',
+  ])('rejects remote references before contacting a file destination or model: %s', async (endpoint) => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+      throw new Error('remote fetch must never happen');
+    });
+    try {
+      const secret = 'synthetic-credential-never-forward';
+      const input = { contents: [{ role: 'user', parts: [{ fileData: { mimeType: 'text/plain', fileUri: 'https://fixture.invalid/path?secret=synthetic' } }] }] };
+      const body = endpoint.startsWith('/v1internal:') ? { model: 'custom-openai-model-a', request: input } : input;
+      const r = await post(endpoint, body, { Authorization: 'Bearer ' + secret });
+      expect(r.status).toBe(400);
+      expect(r.text).toContain('Remote file references');
+      expect(r.text).not.toContain(secret);
+      expect(r.text).not.toContain('fixture.invalid');
+      expect(fetchSpy).not.toHaveBeenCalled();
+      expect(upstreams.reduce((n, u) => n + u.state.dials, 0)).toBe(0);
+    } finally { fetchSpy.mockRestore(); }
+  });
 });
 
 describe('part 3: provider failures over real loopback sockets', () => {

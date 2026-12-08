@@ -42,3 +42,7 @@ The gateway code under test was main commit `8e9be6f427b51467fbb18f083fec770500e
 ### User confirmation of Antigravity
 
 After the live OmniRoute sandbox test, the user also confirmed successful testing from Antigravity. This is user-reported, not independently observed; the tested Gateway/Antigravity versions, model and exact scenarios were not specified. It does not establish that every Part 3 fix, streaming/tool scenario or the current main commit was tested in the native app.
+
+## Subsequent engine review: compaction judge endpoint and redirects
+
+A fixture reproduced the ARA compaction judge sending Anthropic traffic to an OpenAI-appended endpoint. Newer source uses the configured Anthropic endpoint and rejects redirects for judge requests; an actual loopback redirect fixture checks that a second server is not contacted. Tests use synthetic content and credentials, not a live provider. The unmodified v3.7.0 ZIP retains its own behavior; no blanket compatibility or confidentiality claim is made for other code paths.

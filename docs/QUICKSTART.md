@@ -31,7 +31,7 @@ Do not assume success based only on a final summary; review warnings and run `do
 
 1. With the gateway running, open `http://127.0.0.1:50999/dashboard` on the same machine, or use your chosen port. Choose **Add model / افزودن مدل**.
 2. Choose the provider. Enter its exact **Model ID**, optional display name and endpoint; for hosted providers enter the provider key directly on your own dashboard. Never paste it into a GitHub issue or this conversation. For local providers follow that server's configuration; some may not require a key.
-3. **Test Connection / تست اتصال** sends a small generation request to that endpoint, with the configured credentials when required. It can incur provider charges. Review the endpoint before pressing it. The current release can show connection success on a successful HTTP response even when no recognizable reply text is returned; check for an actual reply and investigate failures.
+3. **Test Connection / تست اتصال** sends a small generation request to that endpoint, with the configured credentials when required. It can incur provider charges. Review the endpoint before pressing it. The current release can show connection success on a successful HTTP response even when no recognizable reply text is returned; check for an actual reply and investigate failures. Newer main instead reports an unrecognized or empty reply as a failed test, and no longer follows provider-test or model-list redirects; configure the final endpoint directly. Neither behavior change is in the ZIP.
 4. Press **Save model / ذخیرهٔ مدل**. Saving only means the configuration was accepted; it does not prove the provider works or the model appears inside Antigravity. No background connection test is implied by saving.
 
 ## 5. Try the first reply

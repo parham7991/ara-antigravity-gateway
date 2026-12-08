@@ -489,7 +489,7 @@ body[dir=rtl] .side__intro{letter-spacing:0}
       <li><b data-i18n="firstStep3">3 · Find in Antigravity</b><span data-i18n="firstDesc3">Look for the enabled model in the picker; compatibility varies.</span></li>
       <li><b data-i18n="firstStep4">4 · Try a reply</b><span data-i18n="firstDesc4">Send a short non-sensitive message and inspect the result.</span></li>
     </ol>
-    <p class="first-run__warning" data-i18n="firstWarning">Hosted providers receive the sent data and may charge for tests. Key storage can fall back to reversible Base64 if encryption fails.</p>
+    <p class="first-run__warning" data-i18n="firstWarning">Hosted providers receive the sent data and may charge for tests. New key writes fail if encryption is unavailable; older Base64 values remain readable.</p>
     <div class="first-run__actions"><button type="button" class="btn sm primary" id="firstRunAdd" data-i18n="addModel">Add model</button><a id="firstRunGuide" href="https://github.com/parham7991/ara-antigravity-gateway/blob/main/docs/QUICKSTART.md" data-i18n="firstGuide">Read the guide and risks ↗</a></div>
   </details>
 
@@ -702,7 +702,7 @@ body[dir=rtl] .side__intro{letter-spacing:0}
     en: {
       firstTitle: 'First model: a practical checklist', firstIntro: 'Configuration, provider test, picker visibility and a reply are separate steps.',
       firstStep1: '1 · Configure', firstDesc1: 'Choose a provider and model ID; verify the endpoint and price.', firstStep2: '2 · Test and save', firstDesc2: 'In the product, test sends a request; here it is simulated.', firstStep3: '3 · Find in Antigravity', firstDesc3: 'Look for the enabled model in the picker; compatibility varies.', firstStep4: '4 · Try a reply', firstDesc4: 'Send a short non-sensitive message and inspect the result.',
-      firstWarning: 'Hosted providers receive the sent data and may charge for tests. Key storage can fall back to reversible Base64 if encryption fails.', firstGuide: 'Read the guide and risks ↗', firstTestHint: 'Demo only: no request is sent. A real product test can incur provider charges.',
+      firstWarning: 'Hosted providers receive the sent data and may charge for tests. New key writes fail if encryption is unavailable; older Base64 values remain readable.', firstGuide: 'Read the guide and risks ↗', firstTestHint: 'Demo only: no request is sent. A real product test can incur provider charges.',
       sideWorkspace: 'WORKSPACE', sideOverview: 'Overview', sideLocal: 'Runs on your device', navCustom: 'MCP · Skills · Agents', addModel: 'Add model', heroTitle: 'Your models, <span>inside Antigravity</span>',
       heroSub: "Configure a provider, test it and look for the model in Antigravity. Compatibility varies.",
       stModels: 'Models', stRequests: 'Requests', stRecent: 'recent', stSuccess: 'Success rate', stLatency: 'Avg. latency',
@@ -768,7 +768,7 @@ body[dir=rtl] .side__intro{letter-spacing:0}
     fa: {
       firstTitle: 'اولین مدل: راهنمای عملی', firstIntro: 'ذخیره، تست سرویس‌دهنده، دیدن مدل و دریافت پاسخ مراحل جداگانه‌اند.',
       firstStep1: '۱ · تنظیم', firstDesc1: 'سرویس‌دهنده و شناسهٔ مدل را انتخاب و آدرس و قیمت را بررسی کنید.', firstStep2: '۲ · تست و ذخیره', firstDesc2: 'در محصول تست درخواست واقعی می‌فرستد؛ اینجا شبیه‌سازی است.', firstStep3: '۳ · پیدا کردن در Antigravity', firstDesc3: 'مدل فعال را در فهرست برنامه پیدا کنید؛ سازگاری متفاوت است.', firstStep4: '۴ · تلاش برای پاسخ', firstDesc4: 'یک پیام کوتاه بدون اطلاعات حساس بفرستید و نتیجه را بررسی کنید.',
-      firstWarning: 'سرویس‌دهندهٔ ابری دادهٔ ارسالی را دریافت می‌کند و تست ممکن است هزینه داشته باشد. در صورت شکست رمزنگاری، ذخیرهٔ کلید ممکن است به Base64 برگشت‌پذیر تغییر کند.', firstGuide: 'راهنما و ریسک‌ها ↗', firstTestHint: 'فقط دمو: درخواستی ارسال نمی‌شود. تست محصول واقعی ممکن است هزینه داشته باشد.',
+      firstWarning: 'سرویس‌دهندهٔ ابری دادهٔ ارسالی را دریافت می‌کند و تست ممکن است هزینه داشته باشد. در شکست رمزنگاری، ذخیرهٔ کلید تازه متوقف می‌شود؛ مقادیر Base64 قدیمی خوانده می‌شوند.', firstGuide: 'راهنما و ریسک‌ها ↗', firstTestHint: 'فقط دمو: درخواستی ارسال نمی‌شود. تست محصول واقعی ممکن است هزینه داشته باشد.',
       sideWorkspace: 'محیط کار', sideOverview: 'نمای کلی', sideLocal: 'روی دستگاه شما اجرا می‌شود', navCustom: 'MCP · مهارت · ایجنت', addModel: 'افزودن مدل', heroTitle: 'مدل‌های خودتان، <span>داخل Antigravity</span>',
       heroSub: 'سرویس‌دهنده را تنظیم و تست کنید و مدل را در Antigravity پیدا کنید. سازگاری متفاوت است.',
       stModels: 'مدل‌ها', stRequests: 'درخواست‌ها', stRecent: 'اخیر', stSuccess: 'نرخ موفقیت', stLatency: 'میانگین تأخیر',

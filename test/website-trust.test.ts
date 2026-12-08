@@ -39,6 +39,14 @@ describe('public trust disclosures', () => {
       expect(read(file)).toContain('https://antigravity.google/terms/');
     }
   });
+  it('distinguishes released IDE settings changes from source manual configuration', () => {
+    for (const file of ['README.md', 'docs/TRUST.md', 'site/trust/index.html']) {
+      expect(read(file)).toContain('v3.7.0'); expect(read(file)).toContain('manually'); expect(read(file)).toContain('jetski.cloudCodeUrl');
+    }
+    for (const file of ['README.fa.md', 'docs/TRUST.fa.md', 'site/fa/trust/index.html']) {
+      expect(read(file)).toContain('v3.7.0'); expect(read(file)).toContain('دستی'); expect(read(file)).toContain('jetski.cloudCodeUrl');
+    }
+  });
   it('does not reintroduce high-impact unsupported guarantees', () => {
     const en = read('README.md') + read('site/index.html');
     const fa = read('README.fa.md') + read('site/fa/index.html');

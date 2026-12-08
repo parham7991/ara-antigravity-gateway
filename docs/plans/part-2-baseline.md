@@ -24,3 +24,9 @@ Automated coverage includes a real unrelated Node child listener and a cooperati
 ## User-reported acceptance
 
 The user subsequently reported having personally tested successful installation, model display in Antigravity, a real provider response, and uninstall/restoration. This is user-reported evidence, not an independently observed run; the version/artifact and environment were not specified. It must not be interpreted as proof that the newer main-only installer fixes were exercised. Part 2 is accepted on this basis; publishing a new installer remains a separate, unauthorized action. The v3.7.0 release findings above remain applicable to that old artifact.
+
+## Subsequent first-run review on newer main
+
+A targeted review reproduced three problems: Anthropic's connection-test endpoint was mistakenly given an OpenAI suffix; Google text replies were not recognized; and HTTP 200 with empty/invalid text was reported as success. Newer main fixes the endpoint, recognizes selected Google/Anthropic/OpenAI text shapes, and marks missing recognizable text as a failed/inconclusive test. Non-text-only outputs and unrecognized dialects may be valid upstream but cannot establish the requested text reply. Real loopback synthetic providers and mocked responses tested these cases. A successful provider test still does not verify native picker or user response.
+
+Credential-bearing provider tests and model-list requests now reject redirects rather than forward to a second URL; selected cross-port 307 tests use real loopback sockets and synthetic credentials. Set the final provider endpoint directly. The existing ZIP does not include these changes.

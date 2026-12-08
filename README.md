@@ -10,7 +10,7 @@
 <p align="center"><a href="https://antigravity-gateway.aratm.tech">Website</a> · <b>English</b> · <a href="README.fa.md">فارسی</a> · <a href="https://github.com/parham7991/ara-antigravity-gateway/blob/main/docs/TRUST.md">Trust &amp; limitations</a> · <a href="https://github.com/parham7991/ara-antigravity-gateway/blob/main/docs/QUICKSTART.md">Quickstart</a> · <a href="#install">Install</a> · <a href="https://github.com/parham7991/ara-antigravity-gateway/blob/main/CHANGELOG.md">Changelog</a></p>
 
 > [!WARNING]
-> **Read before installing.** The desktop installer modifies Antigravity runtime files. [Google's Antigravity terms](https://antigravity.google/terms/) prohibit modifying or bypassing that runtime; violations may result in suspension of Antigravity access, with an appeal path. The beta IDE installer modifies settings instead. Review the terms and [trust page](https://github.com/parham7991/ara-antigravity-gateway/blob/main/docs/TRUST.md) before deciding. ARA is independent and not affiliated with Google.
+> **Read before installing.** The desktop installer modifies Antigravity runtime files. [Google's Antigravity terms](https://antigravity.google/terms/) prohibit modifying or bypassing that runtime; violations may result in suspension of Antigravity access, with an appeal path. The v3.7.0 beta IDE installer modifies settings; newer main requires manually configuring `jetski.cloudCodeUrl` instead. Review the terms and [trust page](https://github.com/parham7991/ara-antigravity-gateway/blob/main/docs/TRUST.md) before deciding. ARA is independent and not affiliated with Google.
 >
 > The gateway is local, but hosted providers receive the prompts and context you send. A local model does not necessarily keep all Antigravity interactions away from Google. API keys normally use AES-256-GCM; the published `v3.7.0` ZIP can store reversible Base64 if encryption fails. Newer main rejects new writes on encryption failure but still reads legacy values; complete recovery is not implemented. The local keyring does not protect against malware running as the same user.
 
@@ -31,7 +31,7 @@ Antigravity already has built-in model choices. ARA attempts to add providers yo
 
 ## Requirements
 
-The downloadable installer targets Windows 10 or 11, an Antigravity desktop application and Node.js 18 or newer. The IDE path is beta. Compatibility varies across Antigravity updates; historical version claims are not independently verified for a clean machine here. Check the [latest release](https://github.com/parham7991/ara-antigravity-gateway/releases/latest) and [trust page](https://github.com/parham7991/ara-antigravity-gateway/blob/main/docs/TRUST.md).
+The downloadable installer targets Windows 10 or 11, an Antigravity desktop application and Node.js 18.17 or newer. The IDE path is beta. Compatibility varies across Antigravity updates; historical version claims are not independently verified for a clean machine here. Check the [latest release](https://github.com/parham7991/ara-antigravity-gateway/releases/latest) and [trust page](https://github.com/parham7991/ara-antigravity-gateway/blob/main/docs/TRUST.md).
 
 <a id="install"></a>
 ## Install
@@ -41,7 +41,7 @@ For the full [step-by-step quickstart](https://github.com/parham7991/ara-antigra
 After reviewing the warning above:
 
 1. Download and extract the Windows zip from [Releases](https://github.com/parham7991/ara-antigravity-gateway/releases).
-2. Run `install.bat`; read the output and any errors. The desktop path attempts to close Antigravity, back up and patch its files, and restart it. The IDE path modifies settings instead.
+2. Run `install.bat`; read the output and any errors. The desktop path attempts to close Antigravity, back up and patch its files, and restart it. The v3.7.0 IDE path modifies settings. Newer main requires manually setting `jetski.cloudCodeUrl` before installation.
 3. If installation succeeds, open `http://127.0.0.1:50999/dashboard`, configure a provider and test the model. Hosted provider charges may apply.
 
 Alternatively clone this repository and run `install.bat` from the source folder. Source bootstrap may probe and install dependencies from npm or third-party mirrors; `ARA_NPM_REGISTRY` selects a registry. Inspect the scripts before running them.
@@ -57,7 +57,7 @@ Auto-repair attempts to reapply the patch after updates; compatibility is not gu
 
 ## Uninstall and troubleshooting
 
-Run `uninstall.bat` to attempt restoration of original files. Backups can be missing, invalid or from another version, so check output and verify the app afterward; reinstalling Antigravity may be necessary. `--purge` also removes runtime and backups; models under `~/.ara` are retained. The beta IDE path may restore an earlier settings backup and overwrite subsequent IDE settings changes. Preserve a separate backup first.
+Run `uninstall.bat` to attempt restoration of original files. Backups can be missing, invalid or from another version, so check output and verify the app afterward; reinstalling Antigravity may be necessary. `--purge` also removes runtime and backups; models under `~/.ara` are retained. The v3.7.0 IDE uninstall may restore an earlier settings backup and overwrite subsequent changes. Newer main leaves settings and backups intact and requires manually restoring only `jetski.cloudCodeUrl`. Preserve a separate backup first; see the [recovery guide](docs/plans/part-4-recovery-guide.md).
 
 Run `doctor.bat` for diagnostics or `node bin/ara.js logs -n 60` for recent logs. **Review and redact** paths, conversation content, identifiers and secrets before sharing. The [issue tracker](https://github.com/parham7991/ara-antigravity-gateway/issues) is public; don't publish keys, tokens or sensitive security details there.
 

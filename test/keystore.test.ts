@@ -55,6 +55,34 @@ describe('keystore', () => {
     expect(decryptString(enc)).toBe('DECRYPTION_FAILED');
   });
 
+  it('reads a valid unpadded base64url key without rewriting it', () => {
+    const original = Buffer.alloc(32, 255).toString('base64url');
+    fs.writeFileSync(keyFile, original);
+    const enc = encryptString('fixture');
+    resetKeyCache();
+    expect(decryptString(enc)).toBe('fixture');
+    expect(fs.readFileSync(keyFile, 'utf8')).toBe(original);
+  });
+
+  it('does not overwrite a malformed existing keyring during encryption or decryption', () => {
+    const ciphertext = encryptString('fixture secret');
+    fs.writeFileSync(keyFile, 'not-a-valid-keyring\n');
+    resetKeyCache();
+    expect(decryptString(ciphertext)).toBe('DECRYPTION_FAILED');
+    expect(fs.readFileSync(keyFile, 'utf8')).toBe('not-a-valid-keyring\n');
+    // The legacy fallback remains a known open issue: this test does NOT
+    // assert that a new credential is encrypted when the key is invalid.
+    encryptString('new synthetic secret');
+    expect(fs.readFileSync(keyFile, 'utf8')).toBe('not-a-valid-keyring\n');
+  });
+
+  it('does not create a replacement keyring just to decrypt existing ciphertext', () => {
+    const ciphertext = encryptString('fixture secret');
+    fs.rmSync(keyFile); resetKeyCache();
+    expect(decryptString(ciphertext)).toBe('DECRYPTION_FAILED');
+    expect(fs.existsSync(keyFile)).toBe(false);
+  });
+
   it('reads legacy formats', () => {
     expect(decryptString('fallback:' + Buffer.from('legacy').toString('base64'))).toBe('legacy');
     expect(decryptString('enc:AAAA')).toBe('DECRYPTION_FAILED_STORAGE_UNAVAILABLE');

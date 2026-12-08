@@ -24,22 +24,34 @@ function keyPath(): string {
   return process.env.ARA_KEYRING_FILE || dataFile('keyring.key');
 }
 
-function loadKey(): Buffer {
+function loadKey(createIfMissing = true): Buffer {
   if (cachedKey) return cachedKey;
   const file = keyPath();
   try {
-    if (fs.existsSync(file)) {
-      const raw = Buffer.from(fs.readFileSync(file, 'utf-8').trim(), 'base64');
-      if (raw.length === 32) {
-        cachedKey = raw;
-        return raw;
-      }
+    const text = fs.readFileSync(file, 'utf-8').trim();
+    // Validate a 32-byte key instead of accepting Buffer.from's permissive
+    // parsing. Older manually saved keys may omit padding or use base64url.
+    const normalized = text.replace(/\s/g, '').replace(/-/g, '+').replace(/_/g, '/');
+    const raw = Buffer.from(normalized, 'base64');
+    if (!/^[A-Za-z0-9+/]{43}=?$/.test(normalized) || raw.length !== 32 ||
+        raw.toString('base64').replace(/=+$/, '') !== normalized.replace(/=+$/, '')) {
+      throw new Error('Existing keyring has an invalid format');
     }
-  } catch {
-    /* regenerate below */
+    cachedKey = raw;
+    return raw;
+  } catch (err) {
+    // An existing, unreadable, or malformed key must never be replaced.
+    // Decrypting an existing record must not generate a new unrelated key.
+    if ((err as NodeJS.ErrnoException).code !== 'ENOENT' || !createIfMissing) throw err;
   }
   const key = crypto.randomBytes(32);
-  fs.writeFileSync(file, key.toString('base64'), { mode: 0o600 });
+  try {
+    fs.writeFileSync(file, key.toString('base64'), { mode: 0o600, flag: 'wx' });
+  } catch (err) {
+    // Another creator won: read their key, never overwrite it.
+    if ((err as NodeJS.ErrnoException).code === 'EEXIST') return loadKey(false);
+    throw err;
+  }
   try {
     fs.chmodSync(file, 0o600);
   } catch {
@@ -100,7 +112,7 @@ export function decryptString(encryptedText: string): string {
   if (encryptedText.startsWith(PREFIX)) {
     try {
       const [ivB64, tagB64, ctB64] = encryptedText.substring(PREFIX.length).split('.');
-      const decipher = crypto.createDecipheriv('aes-256-gcm', loadKey(), Buffer.from(ivB64, 'base64'));
+      const decipher = crypto.createDecipheriv('aes-256-gcm', loadKey(false), Buffer.from(ivB64, 'base64'));
       decipher.setAuthTag(Buffer.from(tagB64, 'base64'));
       return Buffer.concat([decipher.update(Buffer.from(ctB64, 'base64')), decipher.final()]).toString('utf-8');
     } catch (err) {

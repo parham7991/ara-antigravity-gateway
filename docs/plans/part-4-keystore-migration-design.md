@@ -2,7 +2,7 @@
 
 ## Why this is a blocker
 
-The existing `src/platform/keystore.ts` can write `fallback:<base64>` when AES/keyring access fails, and `loadKey()` can regenerate an existing unreadable/malformed keyring. Before this increment, `loadCustomModels()` attempted an automatic plaintext migration using a best-effort backup and a direct write. That automatic read-time migration has now been removed from newer main; plaintext files remain plaintext on read. Model load failures return an empty list, and later dashboard writes can act on that incomplete view; the phone settings have a separate encrypted token path. A blanket replacement of the fallback without auditing all these paths could lose credentials or make existing installs unusable.
+The existing `src/platform/keystore.ts` can write `fallback:<base64>` when AES/keyring access fails. Earlier code could regenerate an unreadable/malformed keyring; newer main adds a narrow no-overwrite guard and avoids key creation during decryption. Before this increment, `loadCustomModels()` attempted an automatic plaintext migration using a best-effort backup and a direct write. That automatic read-time migration has now been removed from newer main; plaintext files remain plaintext on read. Model load failures return an empty list, and later dashboard writes can act on that incomplete view; the phone settings have a separate encrypted token path. A blanket replacement of the fallback without auditing all these paths could lose credentials or make existing installs unusable.
 
 An experimental local implementation was **not retained**: review found that simply adding exclusive locks around the final write did not prevent a stale read from overwriting another process's update, and separate phone/model writers and missing keyring cases were not yet covered. No user data or production configuration was touched.
 
@@ -17,4 +17,4 @@ An experimental local implementation was **not retained**: review found that sim
 
 ## Current position
 
-The keystore implementation itself and explicit migration are unchanged; the automatic read-time model migration was disabled separately as a narrow preservation measure. Existing warnings for main and `v3.7.0` remain accurate. Completion of Part 4 is blocked until the contract above has an implementation, fault tests and review. No independent audit or security guarantee is implied.
+A narrow keystore keyring guard and removal of automatic read-time model migration reduce specific risks, but do not implement the fail-closed design or an explicit safe migration. Existing warnings for main and `v3.7.0` remain accurate. Completion of Part 4 is blocked until the contract above has an implementation, fault tests and review. No independent audit or security guarantee is implied.

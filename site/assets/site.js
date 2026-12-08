@@ -13,12 +13,16 @@
   });
 
   // ── brake tester: rules exported from src/gateway/commandGuard.ts at build time ──
-  var BR = window.ARA_BRAKE || { version: '', rules: [] };
-  var RULES = BR.rules.map(function (r) {
-    var re = null;
-    try { re = new RegExp(r.re, r.flags); } catch (e) { re = null; }
-    return { id: r.id, kind: r.kind, re: re, why: r.why, safeWipe: r.safeWipe };
-  }).filter(function (r) { return r.re; });
+  var BR = window.ARA_BRAKE;
+  var rulesValid = !!BR && Array.isArray(BR.rules) && BR.rules.length > 0;
+  var RULES = [];
+  if (rulesValid) BR.rules.forEach(function (r) {
+    try {
+      if (!r || typeof r.id !== 'string' || !r.id || (r.kind !== 'cmd' && r.kind !== 'path') || typeof r.re !== 'string' || typeof r.flags !== 'string' || typeof r.why !== 'string' || typeof r.safeWipe !== 'boolean' || /[gy]/.test(r.flags)) throw new Error('Invalid rule');
+      RULES.push({ id: r.id, kind: r.kind, re: new RegExp(r.re, r.flags), why: r.why, safeWipe: r.safeWipe });
+    } catch (e) { rulesValid = false; }
+  });
+
 
   var WHY_FA = {
     'git-force-push': 'force push تاریخچهٔ مخزن روی سرور را بازنویسی می‌کند',
@@ -88,9 +92,11 @@
   var L = {
     cmdLabel: fa ? 'دستوری که عامل می‌خواهد اجرا کند' : 'Command the agent wants to run',
     pathLabel: fa ? 'فایلی که عامل می‌خواهد تغییر دهد' : 'File the agent wants to change',
-    ask: fa ? 'Antigravity اول از شما می‌پرسد' : 'Antigravity asks you first',
-    ok: fa ? 'بدون توقف اجرا می‌شود' : 'Runs without a stop',
-    okWhy: function (k) { return fa ? 'هیچ قانون پیش‌فرضی به این ' + (k === 'cmd' ? 'دستور' : 'فایل') + ' گیر نمی‌دهد. اگر بخواهید، قانون خودتان را اضافه کنید.' : 'No built-in rule matches this ' + (k === 'cmd' ? 'command' : 'file') + '. Add your own rule if you want it to ask.'; },
+    ask: fa ? 'قانون پیش‌فرض منطبق شد (شبیه‌سازی)' : 'Built-in rule matched (simulation)',
+    ok: fa ? 'هیچ قانون پیش‌فرضی منطبق نشد' : 'No built-in rule matched',
+    okWhy: function () { return fa ? 'این نتیجه تضمین ایمنی یا رفتار واقعی نیست؛ قوانین سفارشی و شرایط اجرا بررسی نمی‌شوند.' : 'This result does not guarantee safety or runtime behavior; custom rules and execution context are not checked.'; },
+    unavailable: fa ? 'آزمونگر در دسترس نیست' : 'Rule tester unavailable',
+    unavailableWhy: fa ? 'قوانین کامل بارگذاری نشدند؛ نتیجه‌ای ارائه نمی‌شود. دوباره بارگذاری کنید.' : 'Rules could not be loaded completely; no result is available. Reload the page.',
     idle: fa ? 'یک دستور بنویسید' : 'Write a command',
     idleWhy: fa ? 'نتیجه همین‌جا با هر حرفی که می‌نویسید عوض می‌شود.' : 'The result changes here as you type.'
   };
@@ -99,6 +105,13 @@
     chips.innerHTML = EXAMPLES[kind].map(function (x) { return '<button type="button">' + esc(x) + '</button>'; }).join('');
   }
   function run() {
+    if (!rulesValid) {
+      verdict.className = 'verdict';
+      $('#vTitle').textContent = L.unavailable;
+      $('#vWhy').textContent = L.unavailableWhy;
+      $('#vRule').textContent = '';
+      return;
+    }
     var hit = check(kind, input.value);
     verdict.className = 'verdict' + (hit ? ' is-ask' : hit === false ? ' is-ok' : '');
     if (hit) {

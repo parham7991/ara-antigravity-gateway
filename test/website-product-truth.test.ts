@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+
+describe('website first-impression claims', () => {
+  it('avoids unconditional nav and metadata claims in both languages', () => {
+    const en = readFileSync('site/index.html', 'utf8');
+    const fa = readFileSync('site/fa/index.html', 'utf8');
+    for (const phrase of ['Stops spend at your limit', '48% smaller instructions', 'Cached input up to 90% off', 'No Arabic answers to Persian']) expect(en).not.toContain(phrase);
+    for (const phrase of ['مصرف را سر سقف نگه می‌دارد', 'دستورالعمل ۴۸٪ کوتاه‌تر', 'ورودی کش‌شده تا ۹۰٪ ارزان‌تر', 'جواب عربی به سؤال فارسی نه']) expect(fa).not.toContain(phrase);
+    expect(en).toContain('Node.js 18.17 or newer');
+    expect(fa).toContain('۱۸٫۱۷');
+    expect(en).toContain('installer can terminate an unrelated listener named node.exe');
+    expect(fa).toContain('listener نامرتبط با نام node.exe');
+    expect(en).toContain('EXAMPLE OUTPUT');
+    expect(fa).toContain('خروجی نمونه');
+  });
+});
+
+it('localizes the generated navigation expansion control', () => {
+  const nav = readFileSync('site/assets/kit/system.js', 'utf8');
+  expect(nav).toContain("document.documentElement.lang === 'fa'");
+  expect(nav).toContain('نمایش پیوندهای');
+});
+
+it('has a no-JavaScript navigation fallback in both languages', () => {
+  for (const file of ['site/index.html', 'site/fa/index.html']) {
+    const html = readFileSync(file, 'utf8');
+    expect(html).toContain('class="nojs-nav"');
+    expect(html).toContain('<noscript><nav');
+  }
+});

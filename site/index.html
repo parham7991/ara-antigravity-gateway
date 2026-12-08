@@ -5,14 +5,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ARA Gateway: your own AI models inside Google Antigravity</title>
-<meta name="description" content="A free gateway for Windows that adds Claude, DeepSeek, Kimi, Groq, Ollama and selected OpenAI-compatible models to Antigravity's model picker, with a command brake and a daily budget.">
+<meta name="description" content="An open-source local gateway for Windows. Configure model providers for Antigravity; compatibility and provider costs vary. Optional token limits are not a billing cap.">
 <link rel="canonical" href="https://antigravity-gateway.aratm.tech/">
 <link rel="alternate" hreflang="en" href="https://antigravity-gateway.aratm.tech/">
 <link rel="alternate" hreflang="fa" href="https://antigravity-gateway.aratm.tech/fa/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://antigravity-gateway.aratm.tech/">
 <meta property="og:title" content="ARA Gateway: your own models in Google Antigravity">
-<meta property="og:description" content="Claude, DeepSeek, Kimi, Groq or Ollama in Antigravity, with a brake for risky commands. Free for Windows.">
+<meta property="og:description" content="Configure model providers for Antigravity with a local gateway. Compatibility and provider costs vary.">
 <meta property="og:image" content="https://antigravity-gateway.aratm.tech/assets/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/branding/gateway.svg" type="image/svg+xml">
@@ -77,14 +77,14 @@
           <div class="wrap grid">
             <div class="menu-col span-3">
               <p class="t-label">Safety</p>
-              <a href="#brake">Command brake<span>Asks before risky commands</span></a>
-              <a href="#guards">Language guard<span>No Arabic answers to Persian</span></a>
-              <a href="#guards">Daily budget<span>Stops spend at your limit</span></a>
+              <a href="#brake">Command brake<span>Can ask for matching commands</span></a>
+              <a href="#guards">Language guard<span>Can retry unexpected scripts</span></a>
+              <a href="#guards">Daily budget<span>Optional token limit; not a bill cap</span></a>
             </div>
             <div class="menu-col span-3">
               <p class="t-label">Cost and speed</p>
-              <a href="#guards">Slim prompt<span>48% smaller instructions</span></a>
-              <a href="#guards">Prompt cache<span>Cached input up to 90% off</span></a>
+              <a href="#guards">Slim prompt<span>Can shorten selected blocks</span></a>
+              <a href="#guards">Prompt cache<span>Savings depend on provider</span></a>
               <a href="#steering">Task routes<span>A model for each kind of work</span></a>
             </div>
             <a class="menu-card span-3 start-10" href="#guards">
@@ -111,6 +111,9 @@
     </button>
   </div>
 </header>
+<noscript><nav class="nojs-nav" aria-label="Navigation without JavaScript">
+  <a class="nav__link" href="fa/" hreflang="fa" lang="fa" data-lang="fa">فارسی</a><a href="#demo">Preview</a><a href="#guards">Guards</a><a href="#install">Install</a><a href="trust/">Trust and risks</a><a href="https://github.com/parham7991/ara-antigravity-gateway">GitHub</a>
+</nav></noscript>
 
 <main id="top">
   <section class="hero hero--split ground-inverse" data-enter aria-labelledby="hero-h">
@@ -231,8 +234,8 @@
           <p class="tester__label">Or pick one</p>
           <div class="tester__chips" id="chips" dir="ltr"></div>
           <div class="verdict" id="verdict" aria-live="polite">
-            <p class="verdict__title" id="vTitle"></p>
-            <p class="verdict__why" id="vWhy"></p>
+            <p class="verdict__title" id="vTitle">Rule tester unavailable</p>
+            <p class="verdict__why" id="vWhy">Enable JavaScript and load the rules to see a simulated result.</p>
             <p class="verdict__rule" id="vRule" dir="ltr"></p>
           </div>
         </div>
@@ -278,15 +281,16 @@
           <h2 id="install-h">Install in 3 steps</h2>
           <p class="t-small">Desktop installation modifies the Antigravity runtime, which Google terms prohibit. Restoration can fail. Read the terms and trust page before installing. <a href="trust/">Read risks and evidence</a></p>
           <p><a class="link" href="https://github.com/parham7991/ara-antigravity-gateway/blob/main/docs/QUICKSTART.md">Full first-run guide and recovery →</a></p>
+          <p class="t-small">Before installing v3.7.0, check the selected port is free: the installer can terminate an unrelated listener named node.exe. Save your work and read the full guide.</p>
           <ol class="steps">
             <li><b>Download the zip</b><span>From the latest release on GitHub. Extract it anywhere.</span></li>
             <li><b>Run install.bat</b><span>It attempts to back up and patch Antigravity; review the output and risks.</span></li>
-            <li><b>Add a model</b><span>Open 127.0.0.1:50999/dashboard, paste a key and pick the model in Antigravity.</span></li>
+            <li><b>Add a model</b><span>Open 127.0.0.1:50999/dashboard, enter credentials if required, test and save; then check whether the model appears in Antigravity. Provider tests can incur charges.</span></li>
           </ol>
-          <p class="t-small muted">Targets Windows 10 or 11 and Node.js 18 or newer. Compatibility depends on the Antigravity version; review the trust page before installing.</p>
+          <p class="t-small muted">Targets Windows 10 or 11 and Node.js 18.17 or newer. Compatibility depends on the Antigravity version; review the trust page before installing.</p>
         </div>
         <div class="span-6 start-7 term" dir="ltr">
-          <div class="term__bar"><span>cmd</span><button class="term__copy" type="button" data-copy="install.bat --auto-repair" aria-label="Copy the auto-repair command">Copy</button></div>
+          <div class="term__bar"><span>EXAMPLE OUTPUT · cmd</span><button class="term__copy" type="button" data-copy="install.bat --auto-repair" aria-label="Copy the auto-repair command">Copy</button></div>
 <pre><span class="k">install.bat</span> --auto-repair   <span class="c">:: re-apply after updates</span>
 <span class="k">install.bat</span> --port 51000    <span class="c">:: use another port</span>
 <span class="k">uninstall.bat</span>               <span class="c">:: attempt restoration</span>
@@ -304,7 +308,7 @@
       <div class="grid grid--top">
         <div class="span-5 stack-4">
           <h2 id="faq-h">Questions</h2>
-          <p class="t-lead">Something else? Open an issue and the answer goes into this list.</p>
+          <p class="t-lead">Have a question? You can open a public issue after removing sensitive details.</p>
           <p><a class="link" href="trust/">Trust, data and limitations</a></p>
           <p><a class="link" href="https://antigravity.google/terms/">Read the official Antigravity terms</a></p>
           <p><a class="link" href="https://github.com/parham7991/ara-antigravity-gateway/issues">Open an issue on GitHub</a></p>

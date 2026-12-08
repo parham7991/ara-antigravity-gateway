@@ -13,6 +13,7 @@ Changes below are not in the existing `v3.7.0` Windows ZIP; the unchanged packag
 - Added limited engine retry, timeout and stream handling, budget checks and compatibility guidance. Local token budgets are not billing caps; compatibility remains conditional.
 - Added fail-closed credential writes, local request checks, selected remote file-reference restrictions, installer interruption markers and recovery/migration tooling. These measures are not a complete security audit or atomic multi-file recovery.
 - Added contribution guidance, public-report templates and a roadmap; real newcomer PR acceptance remains unverified.
+- Improved website claim wording and the command-rule simulation failure state, added no-JavaScript navigation and Persian submenu labels; browser coverage remains limited.
 
 ## [3.7.0] - 2026-12-06
 

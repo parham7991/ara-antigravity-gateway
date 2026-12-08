@@ -5,14 +5,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ARA Gateway: مدل‌های هوش مصنوعی خودتان داخل Google Antigravity</title>
-<meta name="description" content="یک گیت‌وی رایگان برای ویندوز که Claude، DeepSeek، Kimi، Groq، Ollama و برخی مدل‌های سازگار با OpenAI را به فهرست مدل‌های Antigravity اضافه می‌کند؛ با ترمز دستور و سقف مصرف روزانه.">
+<meta name="description" content="گیت‌وی محلی متن‌باز برای ویندوز و تنظیم سرویس‌دهنده‌های مدل در Antigravity؛ سازگاری و هزینه به سرویس‌دهنده بستگی دارند و سقف توکن تضمین صورتحساب نیست.">
 <link rel="canonical" href="https://antigravity-gateway.aratm.tech/fa/">
 <link rel="alternate" hreflang="en" href="https://antigravity-gateway.aratm.tech/">
 <link rel="alternate" hreflang="fa" href="https://antigravity-gateway.aratm.tech/fa/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://antigravity-gateway.aratm.tech/fa/">
 <meta property="og:title" content="ARA Gateway: مدل‌های خودتان در Google Antigravity">
-<meta property="og:description" content="Claude، DeepSeek، Kimi، Groq یا Ollama داخل Antigravity، با ترمز برای دستورهای خطرناک. رایگان برای ویندوز.">
+<meta property="og:description" content="تنظیم سرویس‌دهنده‌های مدل در Antigravity با گیت‌وی محلی؛ سازگاری و هزینه به سرویس‌دهنده بستگی دارند.">
 <meta property="og:image" content="https://antigravity-gateway.aratm.tech/assets/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="../assets/branding/gateway.svg" type="image/svg+xml">
@@ -66,14 +66,14 @@
           <div class="wrap grid">
             <div class="menu-col span-3">
               <p class="t-label">ایمنی</p>
-              <a href="#brake">ترمز دستور<span>پیش از دستور خطرناک می‌پرسد</span></a>
-              <a href="#guards">محافظ زبان<span>جواب عربی به سؤال فارسی نه</span></a>
-              <a href="#guards">سقف روزانه<span>مصرف را سر سقف نگه می‌دارد</span></a>
+              <a href="#brake">ترمز دستور<span>ممکن است برای دستور منطبق بپرسد</span></a>
+              <a href="#guards">محافظ زبان<span>امکان تلاش دوباره برای خط نامنتظر</span></a>
+              <a href="#guards">سقف روزانه<span>سقف توکن اختیاری؛ نه سقف صورتحساب</span></a>
             </div>
             <div class="menu-col span-3">
               <p class="t-label">هزینه و سرعت</p>
-              <a href="#guards">پرامپت سبک<span>دستورالعمل ۴۸٪ کوتاه‌تر</span></a>
-              <a href="#guards">کش پرامپت<span>ورودی کش‌شده تا ۹۰٪ ارزان‌تر</span></a>
+              <a href="#guards">پرامپت سبک<span>کوتاه‌سازی برخی بلوک‌ها</span></a>
+              <a href="#guards">کش پرامپت<span>صرفه‌جویی وابسته به سرویس‌دهنده</span></a>
               <a href="#steering">مسیر کارها<span>برای هر نوع کار یک مدل</span></a>
             </div>
             <a class="menu-card span-3 start-10" href="#guards">
@@ -100,6 +100,9 @@
     </button>
   </div>
 </header>
+<noscript><nav class="nojs-nav" aria-label="ناوبری بدون جاوااسکریپت">
+  <a class="nav__link" href="../?lang=en" hreflang="en" lang="en" data-lang="en">English</a><a href="#demo">پیش‌نمایش</a><a href="#guards">محافظ‌ها</a><a href="#install">نصب</a><a href="trust/">اعتماد و ریسک‌ها</a><a href="https://github.com/parham7991/ara-antigravity-gateway">GitHub</a>
+</nav></noscript>
 
 <main id="top">
   <section class="hero hero--split ground-inverse" data-enter aria-labelledby="hero-h">
@@ -220,8 +223,8 @@
           <p class="tester__label">یا یکی را انتخاب کنید</p>
           <div class="tester__chips" id="chips" dir="ltr"></div>
           <div class="verdict" id="verdict" aria-live="polite">
-            <p class="verdict__title" id="vTitle"></p>
-            <p class="verdict__why" id="vWhy"></p>
+            <p class="verdict__title" id="vTitle">آزمونگر در دسترس نیست</p>
+            <p class="verdict__why" id="vWhy">برای مشاهدهٔ نتیجهٔ شبیه‌سازی، جاوااسکریپت و بارگذاری قوانین لازم است.</p>
             <p class="verdict__rule" id="vRule" dir="ltr"></p>
           </div>
         </div>
@@ -267,15 +270,16 @@
           <h2 id="install-h">نصب در ۳ قدم</h2>
           <p class="t-small">نصب دسکتاپ runtime آنتی‌گرویتی را تغییر می‌دهد که قوانین گوگل ممنوع می‌دانند. بازیابی ممکن است ناموفق باشد. پیش از نصب قوانین و صفحهٔ اعتماد را بخوانید. <a href="trust/">خواندن ریسک‌ها و شواهد</a></p>
           <p><a class="link" href="https://github.com/parham7991/ara-antigravity-gateway/blob/main/docs/QUICKSTART.fa.md">راهنمای کامل شروع و بازیابی ←</a></p>
+          <p class="t-small">پیش از نصب v3.7.0 آزاد بودن پورت انتخابی را بررسی کنید: نصاب ممکن است listener نامرتبط با نام node.exe را متوقف کند. کارتان را ذخیره و راهنمای کامل را بخوانید.</p>
           <ol class="steps">
             <li><b>فایل zip را دانلود کنید</b><span>از آخرین نسخه در GitHub. هر جا خواستید بازش کنید.</span></li>
             <li><b>install.bat را اجرا کنید</b><span>تلاش می‌کند از فایل‌ها پشتیبان بگیرد و Antigravity را وصله کند؛ خروجی و ریسک‌ها را بررسی کنید.</span></li>
-            <li><b>یک مدل اضافه کنید</b><span>127.0.0.1:50999/dashboard را باز کنید، کلید را بچسبانید و مدل را در Antigravity انتخاب کنید.</span></li>
+            <li><b>یک مدل اضافه کنید</b><span>127.0.0.1:50999/dashboard را باز کنید، در صورت نیاز کلید را وارد و مدل را تست و ذخیره کنید؛ سپس وجود آن را در Antigravity بررسی کنید. تست سرویس‌دهنده ممکن است هزینه داشته باشد.</span></li>
           </ol>
-          <p class="t-small muted">برای ویندوز ۱۰ یا ۱۱ و Node.js نسخهٔ ۱۸ یا بالاتر است. سازگاری به نسخهٔ Antigravity بستگی دارد؛ پیش از نصب صفحهٔ اعتماد را بخوانید.</p>
+          <p class="t-small muted">برای ویندوز ۱۰ یا ۱۱ و Node.js نسخهٔ ۱۸٫۱۷ یا بالاتر است. سازگاری به نسخهٔ Antigravity بستگی دارد؛ پیش از نصب صفحهٔ اعتماد را بخوانید.</p>
         </div>
         <div class="span-6 start-7 term" dir="ltr">
-          <div class="term__bar"><span>cmd</span><button class="term__copy" type="button" data-copy="install.bat --auto-repair" aria-label="کپی دستور تعمیر خودکار">کپی</button></div>
+          <div class="term__bar"><span>خروجی نمونه · cmd</span><button class="term__copy" type="button" data-copy="install.bat --auto-repair" aria-label="کپی دستور تعمیر خودکار">کپی</button></div>
 <pre><span class="k">install.bat</span> --auto-repair   <span class="c">:: re-apply after updates</span>
 <span class="k">install.bat</span> --port 51000    <span class="c">:: use another port</span>
 <span class="k">uninstall.bat</span>               <span class="c">:: attempt restoration</span>
@@ -293,7 +297,7 @@
       <div class="grid grid--top">
         <div class="span-5 stack-4">
           <h2 id="faq-h">پرسش‌ها</h2>
-          <p class="t-lead">سؤال دیگری دارید؟ یک issue باز کنید تا جوابش به این فهرست اضافه شود.</p>
+          <p class="t-lead">سؤال دیگری دارید؟ پس از حذف اطلاعات حساس می‌توانید issue عمومی باز کنید.</p>
           <p><a class="link" href="trust/">اعتماد، داده و محدودیت‌ها</a></p>
           <p><a class="link" href="https://antigravity.google/terms/">متن رسمی قوانین Antigravity</a></p>
           <p><a class="link" href="https://github.com/parham7991/ara-antigravity-gateway/issues">باز کردن issue در GitHub</a></p>

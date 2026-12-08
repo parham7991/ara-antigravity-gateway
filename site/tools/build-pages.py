@@ -30,8 +30,8 @@ def build(lang):
     main_action = T("Download for Windows", "دانلود برای ویندوز")
     title = T("ARA Gateway: your own AI models inside Google Antigravity",
               "ARA Gateway: مدل‌های هوش مصنوعی خودتان داخل Google Antigravity")
-    desc = T("A free gateway for Windows that adds Claude, DeepSeek, Kimi, Groq, Ollama and selected OpenAI-compatible models to Antigravity's model picker, with a command brake and a daily budget.",
-             "یک گیت‌وی رایگان برای ویندوز که Claude، DeepSeek، Kimi، Groq، Ollama و برخی مدل‌های سازگار با OpenAI را به فهرست مدل‌های Antigravity اضافه می‌کند؛ با ترمز دستور و سقف مصرف روزانه.")
+    desc = T("An open-source local gateway for Windows. Configure model providers for Antigravity; compatibility and provider costs vary. Optional token limits are not a billing cap.",
+             "گیت‌وی محلی متن‌باز برای ویندوز و تنظیم سرویس‌دهنده‌های مدل در Antigravity؛ سازگاری و هزینه به سرویس‌دهنده بستگی دارند و سقف توکن تضمین صورتحساب نیست.")
     url = "https://antigravity-gateway.aratm.tech/" + ("fa/" if fa else "")
 
     guards = [
@@ -110,7 +110,7 @@ def build(lang):
 <meta property="og:type" content="website">
 <meta property="og:url" content="{url}">
 <meta property="og:title" content="{T('ARA Gateway: your own models in Google Antigravity', 'ARA Gateway: مدل‌های خودتان در Google Antigravity')}">
-<meta property="og:description" content="{T('Claude, DeepSeek, Kimi, Groq or Ollama in Antigravity, with a brake for risky commands. Free for Windows.', 'Claude، DeepSeek، Kimi، Groq یا Ollama داخل Antigravity، با ترمز برای دستورهای خطرناک. رایگان برای ویندوز.')}">
+<meta property="og:description" content="{T('Configure model providers for Antigravity with a local gateway. Compatibility and provider costs vary.', 'تنظیم سرویس‌دهنده‌های مدل در Antigravity با گیت‌وی محلی؛ سازگاری و هزینه به سرویس‌دهنده بستگی دارند.')}">
 <meta property="og:image" content="https://antigravity-gateway.aratm.tech/assets/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="{P}assets/branding/gateway.svg" type="image/svg+xml">
@@ -164,14 +164,14 @@ def build(lang):
           <div class="wrap grid">
             <div class="menu-col span-3">
               <p class="t-label">{T('Safety', 'ایمنی')}</p>
-              <a href="#brake">{T('Command brake', 'ترمز دستور')}<span>{T('Asks before risky commands', 'پیش از دستور خطرناک می‌پرسد')}</span></a>
-              <a href="#guards">{T('Language guard', 'محافظ زبان')}<span>{T('No Arabic answers to Persian', 'جواب عربی به سؤال فارسی نه')}</span></a>
-              <a href="#guards">{T('Daily budget', 'سقف روزانه')}<span>{T('Stops spend at your limit', 'مصرف را سر سقف نگه می‌دارد')}</span></a>
+              <a href="#brake">{T('Command brake', 'ترمز دستور')}<span>{T('Can ask for matching commands', 'ممکن است برای دستور منطبق بپرسد')}</span></a>
+              <a href="#guards">{T('Language guard', 'محافظ زبان')}<span>{T('Can retry unexpected scripts', 'امکان تلاش دوباره برای خط نامنتظر')}</span></a>
+              <a href="#guards">{T('Daily budget', 'سقف روزانه')}<span>{T('Optional token limit; not a bill cap', 'سقف توکن اختیاری؛ نه سقف صورتحساب')}</span></a>
             </div>
             <div class="menu-col span-3">
               <p class="t-label">{T('Cost and speed', 'هزینه و سرعت')}</p>
-              <a href="#guards">{T('Slim prompt', 'پرامپت سبک')}<span>{T('48% smaller instructions', 'دستورالعمل ۴۸٪ کوتاه‌تر')}</span></a>
-              <a href="#guards">{T('Prompt cache', 'کش پرامپت')}<span>{T('Cached input up to 90% off', 'ورودی کش‌شده تا ۹۰٪ ارزان‌تر')}</span></a>
+              <a href="#guards">{T('Slim prompt', 'پرامپت سبک')}<span>{T('Can shorten selected blocks', 'کوتاه‌سازی برخی بلوک‌ها')}</span></a>
+              <a href="#guards">{T('Prompt cache', 'کش پرامپت')}<span>{T('Savings depend on provider', 'صرفه‌جویی وابسته به سرویس‌دهنده')}</span></a>
               <a href="#steering">{T('Task routes', 'مسیر کارها')}<span>{T('A model for each kind of work', 'برای هر نوع کار یک مدل')}</span></a>
             </div>
             <a class="menu-card span-3 start-10" href="#guards">
@@ -198,6 +198,9 @@ def build(lang):
     </button>
   </div>
 </header>
+<noscript><nav class="nojs-nav" aria-label="{T('Navigation without JavaScript', 'ناوبری بدون جاوااسکریپت')}">
+  {other_lang}<a href="#demo">{T('Preview', 'پیش‌نمایش')}</a><a href="#guards">{T('Guards', 'محافظ‌ها')}</a><a href="#install">{T('Install', 'نصب')}</a><a href="trust/">{T('Trust and risks', 'اعتماد و ریسک‌ها')}</a><a href="{REPO}">GitHub</a>
+</nav></noscript>
 
 <main id="top">
   <section class="hero hero--split ground-inverse" data-enter aria-labelledby="hero-h">
@@ -315,8 +318,8 @@ def build(lang):
           <p class="tester__label">{T('Or pick one', 'یا یکی را انتخاب کنید')}</p>
           <div class="tester__chips" id="chips" dir="ltr"></div>
           <div class="verdict" id="verdict" aria-live="polite">
-            <p class="verdict__title" id="vTitle"></p>
-            <p class="verdict__why" id="vWhy"></p>
+            <p class="verdict__title" id="vTitle">{T('Rule tester unavailable', 'آزمونگر در دسترس نیست')}</p>
+            <p class="verdict__why" id="vWhy">{T('Enable JavaScript and load the rules to see a simulated result.', 'برای مشاهدهٔ نتیجهٔ شبیه‌سازی، جاوااسکریپت و بارگذاری قوانین لازم است.')}</p>
             <p class="verdict__rule" id="vRule" dir="ltr"></p>
           </div>
         </div>
@@ -363,15 +366,16 @@ def build(lang):
           <h2 id="install-h">{T('Install in 3 steps', 'نصب در ۳ قدم')}</h2>
           <p class="t-small">{T("Desktop installation modifies the Antigravity runtime, which Google terms prohibit. Restoration can fail. Read the terms and trust page before installing.", "نصب دسکتاپ runtime آنتی‌گرویتی را تغییر می‌دهد که قوانین گوگل ممنوع می‌دانند. بازیابی ممکن است ناموفق باشد. پیش از نصب قوانین و صفحهٔ اعتماد را بخوانید.")} <a href="trust/">{T("Read risks and evidence", "خواندن ریسک‌ها و شواهد")}</a></p>
           <p><a class="link" href="{REPO}/blob/main/docs/{'QUICKSTART.fa.md' if fa else 'QUICKSTART.md'}">{T("Full first-run guide and recovery →", "راهنمای کامل شروع و بازیابی ←")}</a></p>
+          <p class="t-small">{T('Before installing v3.7.0, check the selected port is free: the installer can terminate an unrelated listener named node.exe. Save your work and read the full guide.', 'پیش از نصب v3.7.0 آزاد بودن پورت انتخابی را بررسی کنید: نصاب ممکن است listener نامرتبط با نام node.exe را متوقف کند. کارتان را ذخیره و راهنمای کامل را بخوانید.')}</p>
           <ol class="steps">
             <li><b>{T('Download the zip', 'فایل zip را دانلود کنید')}</b><span>{T('From the latest release on GitHub. Extract it anywhere.', 'از آخرین نسخه در GitHub. هر جا خواستید بازش کنید.')}</span></li>
             <li><b>{T('Run install.bat', 'install.bat را اجرا کنید')}</b><span>{T('It attempts to back up and patch Antigravity; review the output and risks.', 'تلاش می‌کند از فایل‌ها پشتیبان بگیرد و Antigravity را وصله کند؛ خروجی و ریسک‌ها را بررسی کنید.')}</span></li>
-            <li><b>{T('Add a model', 'یک مدل اضافه کنید')}</b><span>{T('Open 127.0.0.1:50999/dashboard, paste a key and pick the model in Antigravity.', '127.0.0.1:50999/dashboard را باز کنید، کلید را بچسبانید و مدل را در Antigravity انتخاب کنید.')}</span></li>
+            <li><b>{T('Add a model', 'یک مدل اضافه کنید')}</b><span>{T('Open 127.0.0.1:50999/dashboard, enter credentials if required, test and save; then check whether the model appears in Antigravity. Provider tests can incur charges.', '127.0.0.1:50999/dashboard را باز کنید، در صورت نیاز کلید را وارد و مدل را تست و ذخیره کنید؛ سپس وجود آن را در Antigravity بررسی کنید. تست سرویس‌دهنده ممکن است هزینه داشته باشد.')}</span></li>
           </ol>
-          <p class="t-small muted">{T('Targets Windows 10 or 11 and Node.js 18 or newer. Compatibility depends on the Antigravity version; review the trust page before installing.', 'برای ویندوز ۱۰ یا ۱۱ و Node.js نسخهٔ ۱۸ یا بالاتر است. سازگاری به نسخهٔ Antigravity بستگی دارد؛ پیش از نصب صفحهٔ اعتماد را بخوانید.')}</p>
+          <p class="t-small muted">{T('Targets Windows 10 or 11 and Node.js 18.17 or newer. Compatibility depends on the Antigravity version; review the trust page before installing.', 'برای ویندوز ۱۰ یا ۱۱ و Node.js نسخهٔ ۱۸٫۱۷ یا بالاتر است. سازگاری به نسخهٔ Antigravity بستگی دارد؛ پیش از نصب صفحهٔ اعتماد را بخوانید.')}</p>
         </div>
         <div class="span-6 start-7 term" dir="ltr">
-          <div class="term__bar"><span>cmd</span><button class="term__copy" type="button" data-copy="install.bat --auto-repair" aria-label="{T('Copy the auto-repair command', 'کپی دستور تعمیر خودکار')}">{T('Copy', 'کپی')}</button></div>
+          <div class="term__bar"><span>{T('EXAMPLE OUTPUT · cmd', 'خروجی نمونه · cmd')}</span><button class="term__copy" type="button" data-copy="install.bat --auto-repair" aria-label="{T('Copy the auto-repair command', 'کپی دستور تعمیر خودکار')}">{T('Copy', 'کپی')}</button></div>
 <pre><span class="k">install.bat</span> --auto-repair   <span class="c">:: re-apply after updates</span>
 <span class="k">install.bat</span> --port 51000    <span class="c">:: use another port</span>
 <span class="k">uninstall.bat</span>               <span class="c">:: attempt restoration</span>
@@ -389,7 +393,7 @@ def build(lang):
       <div class="grid grid--top">
         <div class="span-5 stack-4">
           <h2 id="faq-h">{T('Questions', 'پرسش‌ها')}</h2>
-          <p class="t-lead">{T('Something else? Open an issue and the answer goes into this list.', 'سؤال دیگری دارید؟ یک issue باز کنید تا جوابش به این فهرست اضافه شود.')}</p>
+          <p class="t-lead">{T('Have a question? You can open a public issue after removing sensitive details.', 'سؤال دیگری دارید؟ پس از حذف اطلاعات حساس می‌توانید issue عمومی باز کنید.')}</p>
           <p><a class="link" href="trust/">{T("Trust, data and limitations", "اعتماد، داده و محدودیت‌ها")}</a></p>
           <p><a class="link" href="https://antigravity.google/terms/">{T('Read the official Antigravity terms', 'متن رسمی قوانین Antigravity')}</a></p>
           <p><a class="link" href="{REPO}/issues">{T('Open an issue on GitHub', 'باز کردن issue در GitHub')}</a></p>

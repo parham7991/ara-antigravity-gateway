@@ -18,3 +18,9 @@ cd site && python3 -m http.server 8080
 ```
 
 Deployed by `.github/workflows/pages.yml` to GitHub Pages; custom domain in `CNAME`.
+
+## Optional browser smoke check
+
+`python3 site/tools/qa-website.py` runs a local-only Chromium check using a separately installed Python Playwright and its compatible browser; these optional tools are not project npm dependencies or part of CI. If a Chromium executable is already available, set `CHROMIUM_PATH` to its path. The CI/container-specific environment variable `CHROMIUM_NO_SANDBOX=1` disables the browser sandbox and should only be used inside an appropriate isolated container, not on a normal workstation.
+
+The script checks selected EN/FA responsive interactions, offline demo, missing rules, no JavaScript, reduced-motion preference and 3D fallbacks. It also enforces a **local cold-load budget** for the main document and its resource timing entries: <=1,600,000 decoded bytes and <=30 resources at 1440×900 before interacting with the lazily embedded demo. This is not a compressed transfer budget, real-world timing target, full accessibility/security audit or a substitute for other browsers and real devices. Browser cache, iframe loads, service worker behavior and production hosting can differ. See the [Part 5 evidence](../docs/plans/part-5-website-baseline.md).

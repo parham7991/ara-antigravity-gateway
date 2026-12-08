@@ -325,3 +325,6 @@ main > section.route-lab > .route-lab__wrap:not(.grid){display:grid;grid-templat
 /* The expanded trust FAQ must not overlap the next section on short desktop screens. */
 #faq{height:auto;min-height:100svh}
 #faq>.wrap{height:auto}
+
+/* Basic navigation when scripts cannot initialize the mobile menu. */
+.nojs-nav{display:flex;flex-wrap:wrap;gap:.8rem 1.25rem;padding:1rem 5%;background:#102634;color:#f4fbfd;font-size:.9rem}.nojs-nav a{color:inherit;text-decoration:underline}.nojs-nav a:focus-visible{outline:3px solid #f4c95d;outline-offset:3px}

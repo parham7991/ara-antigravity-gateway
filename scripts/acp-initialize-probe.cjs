@@ -15,6 +15,10 @@ function probe(command, args = [], timeoutMs = 5000) {
       if (finished) return; finished = true; clearTimeout(timer);
       try { child.stdin.end(); } catch { /* already closed */ }
       try { child.kill(); } catch { /* already exited */ }
+      // Do not leave a direct child running if it ignores normal termination.
+      // Descendants are not managed; the agent remains a trusted executable.
+      const force = setTimeout(() => { if (child.exitCode === null && child.signalCode === null) try { child.kill('SIGKILL'); } catch { /* best effort */ } }, 500);
+      force.unref(); child.once('exit', () => clearTimeout(force));
       if (error) reject(error); else resolve({ protocolVersion: 1 });
     };
     child.on('error', () => finish(new Error('Could not launch the selected agent.')));

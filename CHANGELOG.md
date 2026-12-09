@@ -3,9 +3,13 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
-## Unreleased — v3.8.0 candidate (main source only, not published)
+## Unreleased
 
-Changes below are not in the existing `v3.7.0` Windows ZIP. `package.json` says 3.8.0 so that a future tagged build is identifiable; that number alone does not mean a v3.8.0 release exists. Check the [releases page](https://github.com/parham7991/ara-antigravity-gateway/releases). Older entries are historical release notes and may contain claims superseded by current [trust](docs/TRUST.md) and [engine](docs/ENGINE-COMPATIBILITY.md) guidance. The 1,476-command and 262-pair datasets are not available here for independent reproduction. The 65,567 → 34,339 slim-prompt figure is characters, not measured tokens or cost. A name-based free-looking model is not proof of zero price, and its own per-model cap can still apply.
+Nothing yet.
+
+## [3.8.0] — fixes disclosed installer & security risks
+
+Changes below are not in the existing `v3.7.0` Windows ZIP. Release notes: [docs/release-notes/v3.8.0.md](docs/release-notes/v3.8.0.md); assets and `SHA256SUMS` are on the [releases page](https://github.com/parham7991/ara-antigravity-gateway/releases). Older entries are historical release notes and may contain claims superseded by current [trust](docs/TRUST.md) and [engine](docs/ENGINE-COMPATIBILITY.md) guidance. The 1,476-command and 262-pair datasets are not available here for independent reproduction. The 65,567 → 34,339 slim-prompt figure is characters, not measured tokens or cost. A name-based free-looking model is not proof of zero price, and its own per-model cap can still apply.
 
 ### Changed and fixed
 - **Enterprise Gateway mode (experimental):** `ara start --enterprise-gateway` serves the documented Antigravity Enterprise Gateway `genai` protocol on loopback, requires the ARA unified key as a bearer token on every Gemini route (401 otherwise), never falls back to Google and does not forward the caller's key. `ara enterprise-config` writes `admin_settings.json` (no key, 0644), `gateway.env`/`gateway.cmd` (0600) and an `IMPORT-MODELS.md` guide. Verified only with the official `agy` 1.5.27 Linux CLI against a local fake provider; the Antigravity app/IDE, Windows and macOS are not verified. See [Enterprise Gateway](docs/ENTERPRISE-GATEWAY.md).

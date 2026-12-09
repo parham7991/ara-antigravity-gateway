@@ -1,0 +1,51 @@
+name: Publish release
+
+# Second, explicit step after release.yml created a DRAFT for tag vX.Y.Z.
+# Pushing tag publish-vX.Y.Z (after reviewing the notes) re-verifies the exact
+# uploaded assets and only then publishes the draft. Nothing is rebuilt here.
+on:
+  push:
+    tags: ['publish-v*']
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Find the draft and download its assets
+        run: |
+          TAG="${GITHUB_REF_NAME#publish-}"
+          VERSION="${TAG#v}"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"; echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          test "$VERSION" = "$(node -p "require('./package.json').version")" || { echo "package.json is not $VERSION" >&2; exit 1; }
+          RID="$(gh api "repos/$REPO/releases?per_page=100" --jq "[.[] | select(.draft and .tag_name == \"$TAG\")][0].id")"
+          test -n "$RID" && test "$RID" != "null" || { echo "No draft release for $TAG" >&2; exit 1; }
+          echo "RID=$RID" >> "$GITHUB_ENV"
+          mkdir assets
+          gh api "repos/$REPO/releases/$RID/assets" --jq '.[] | "\(.id) \(.name)"' | while read -r id name; do
+            gh api -H 'Accept: application/octet-stream' "repos/$REPO/releases/assets/$id" > "assets/$name"
+          done
+          ls -l assets
+      - name: Verify the exact assets
+        working-directory: assets
+        run: |
+          NAME="ara-antigravity-gateway-${VERSION}"
+          test -s SHA256SUMS && test -s "${NAME}-win.zip" && test -s "${NAME}-cli-experimental.tgz"
+          sha256sum -c SHA256SUMS
+          python3 -m zipfile -t "${NAME}-win.zip"
+          mkdir x && python3 -m zipfile -e "${NAME}-win.zip" x
+          test "$(node -p "require('./x/${NAME}/package.json').version")" = "$VERSION"
+          python3 ../scripts/check-release-docs.py "x/${NAME}"
+          npm install --prefix "$RUNNER_TEMP/cli" --ignore-scripts --no-audit --no-fund "./${NAME}-cli-experimental.tgz"
+          node ../test/fixtures/portable-cli-smoke.cjs "$RUNNER_TEMP/cli/node_modules/ara-antigravity-gateway/bin/ara.js"
+      - name: Publish the verified draft
+        run: gh api -X PATCH "repos/$REPO/releases/$RID" -F draft=false -f make_latest=true --jq '.html_url'

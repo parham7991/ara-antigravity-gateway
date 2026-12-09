@@ -50,12 +50,14 @@ jobs:
           cd release
           sha256sum "${NAME}-win.zip" "${NAME}-cli-experimental.tgz" > SHA256SUMS
           sha256sum -c SHA256SUMS
-      # Created as a DRAFT: a maintainer reviews assets, notes and checksums,
-      # then publishes manually. A tag push alone never publishes a release.
+      # Created as a DRAFT. Publication is a separate step: a maintainer
+      # publishes manually, or pushes tag publish-vX.Y.Z, which re-verifies
+      # the uploaded assets (publish-release.yml). A v* tag alone never publishes.
       - name: Draft release
         uses: softprops/action-gh-release@v2
         with:
           draft: true
+          name: ARA Antigravity Gateway ${{ github.ref_name }}
           body_path: docs/release-notes/${{ github.ref_name }}.md
           files: |
             release/*.zip

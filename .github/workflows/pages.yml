@@ -48,5 +48,7 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+      # If deploy-pages reports "No artifacts named github-pages" (transient on
+      # GitHub's side), re-run the workflow; nothing in the build needs changing.
       - id: deployment
         uses: actions/deploy-pages@v4

@@ -27,7 +27,9 @@ def main(source: Path, output: Path) -> None:
                     if not file.resolve(strict=True).is_relative_to(source) or not file.is_file():
                         raise ValueError('File is outside the release staging directory or is not regular.')
                     archive.write(file, (Path(source.name) / file.relative_to(source)).as_posix())
-            if archive.testzip() is not None:
+        # Finalize the central directory and close the writer before reading.
+        with zipfile.ZipFile(output, 'r') as verification:
+            if verification.testzip() is not None:
                 raise ValueError('ZIP integrity check failed.')
     except Exception:
         try:

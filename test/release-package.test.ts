@@ -24,5 +24,19 @@ it('checks relative links and writes a ZIP with UTF-8 Persian names', () => {
     const before = fs.readFileSync(zip);
     expect(call(zipper, root, zip).status).not.toBe(0);
     expect(fs.readFileSync(zip)).toEqual(before);
+    const modeZip = path.join(temp, 'mode-check.zip');
+    const modeCheck = [
+      'import importlib.util, sys, zipfile',
+      'spec = importlib.util.spec_from_file_location("pkg", sys.argv[1])',
+      'mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)',
+      'original = zipfile.ZipFile.testzip',
+      'def checked(self):',
+      ' assert self.mode == "r", "integrity verification must reopen closed archive"',
+      ' return original(self)',
+      'zipfile.ZipFile.testzip = checked',
+      'mod.main(mod.Path(sys.argv[2]), mod.Path(sys.argv[3]))',
+    ].join('\n');
+    const modeResult = spawnSync(python, ['-c', modeCheck, zipper, root, modeZip], { encoding: 'utf8' });
+    expect(modeResult.status, modeResult.stderr).toBe(0);
   } finally { fs.rmSync(temp, { recursive: true, force: true }); }
 });

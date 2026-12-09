@@ -1,0 +1,11 @@
+# Installer process safety — plan
+
+## Risk and intended behavior
+Classic install/uninstall currently uses forced image-name termination for both the app and `language_server.exe`; the IDE path can force-kill by image to restart. Names do not establish ownership, so this can kill unrelated work. Stop force-terminating either image. Classic operations must require relevant image names to be absent **before runtime deployment, gateway shutdown, or app changes**; fail closed when Windows process enumeration fails. In IDE launch mode, do not kill an already-running IDE; request a manual restart. Keep loopback gateway shutdown protocol behavior unchanged and its impersonation limitation documented.
+
+## Verification
+Write regression tests first with mocked Windows process discovery, confirming active app/LS and unknown enumeration block without termination or mutations, and IDE launch never kills. Run existing install/repair/uninstall, port and settings-preservation fixtures and full suite on Linux plus Windows CI. Mocking process discovery does not prove behavior with a real Antigravity app, tasklist localization, race-free process closure, or all installed IDE variants. The conservative image-name check may block for an unrelated `language_server.exe`; tell the user, do not kill it. Processes can start again after check; this is not a process lock. Updating main does not fix old released ZIP.
+
+## Local results
+
+Fail-first fixture reproduced forced termination calls before the change. The revised implementation checks before changing runtime or sending gateway shutdown, and checks again just before app changes; IDE launch does not force-kill. Windows tasklist errors and empty output now abort instead of being interpreted as no process, with injected failure tests; localized no-match text and image-name matching are not a full ownership verification. Linux targeted fixtures: 27 passed; Windows tasklist integration is Windows-only. Linux build/typecheck and full suite: 1136 passed, 10 skipped (including Windows tasklist and batch test). Windows CI and real clean install/recovery remain separate gates. The previously built candidate `4abb15e` does not contain this change.

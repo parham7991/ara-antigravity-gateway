@@ -87,17 +87,23 @@ function ensureLsBackup(t: ClassicTarget): Buffer | null {
   return live;
 }
 
+function requireProcessesClosed(t: ClassicTarget): void {
+  // Image names are only a conservative blocker, never proof of ownership.
+  // Do not terminate either process; an unrelated application can use the same name.
+  for (const image of [t.exeName, 'language_server.exe']) {
+    if (S.isProcessRunning(image)) {
+      throw new UserError(`A process named ${image} is running; installation or removal stopped.`,
+        'Close the relevant Antigravity application and retry. If it belongs to another application, do not terminate unrelated work; investigate the conflict.');
+    }
+  }
+}
+
 async function stopEverything(t: ClassicTarget, port: number): Promise<void> {
+  requireProcessesClosed(t);
   const port0 = await S.freePort(port);
   if (!port0.freed) {
     throw new UserError(`Port ${port} is unavailable: ${port0.blocker || 'unknown blocker'}.`, `Choose an unused port or stop the known gateway; unrelated processes were not terminated.`);
   }
-  S.killProcess(t.exeName);
-  S.killProcess('language_server.exe');
-  if (!(await S.waitUntilGone([t.exeName, 'language_server.exe']))) {
-    throw new UserError('Antigravity is still running.', 'Close it (also from the system tray) and try again.');
-  }
-  if (S.isWindows) await S.sleep(800);
 }
 
 export async function installClassic(t: ClassicTarget, opt: InstallOptions): Promise<void> {
@@ -107,6 +113,7 @@ export async function installClassic(t: ClassicTarget, opt: InstallOptions): Pro
 async function installClassicLocked(t: ClassicTarget, opt: InstallOptions): Promise<void> {
   assertNoClassicOperation(t.asar);
   refuseLegacyStages(t.asar);
+  requireProcessesClosed(t);
   const total = 7;
   const url = `http://localhost:${opt.port}`;
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'ara-install-'));
@@ -119,7 +126,7 @@ async function installClassicLocked(t: ClassicTarget, opt: InstallOptions): Prom
     const rt = deployRuntime();
     ok(rt);
 
-    step(2, total, 'Closing Antigravity');
+    step(2, total, 'Checking Antigravity is closed');
     await stopEverything(t, opt.port);
     ok('closed');
 
@@ -220,9 +227,10 @@ export async function uninstallClassic(t: ClassicTarget, opts: { purge: boolean;
 async function uninstallClassicLocked(t: ClassicTarget, opts: { purge: boolean; launch: boolean }): Promise<void> {
   assertNoClassicOperation(t.asar);
   refuseLegacyStages(t.asar);
+  requireProcessesClosed(t);
   const state = readState();
   const port = state?.port || 50999;
-  step(1, 4, 'Closing Antigravity and gateway');
+  step(1, 4, 'Checking Antigravity and stopping gateway');
   await stopEverything(t, port);
   ok('closed');
 

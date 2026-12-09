@@ -41,7 +41,7 @@ For the full [step-by-step quickstart](https://github.com/parham7991/ara-antigra
 After reviewing the warning above:
 
 1. Download and extract the Windows zip from [Releases](https://github.com/parham7991/ara-antigravity-gateway/releases).
-2. Run `install.bat`; read the output and any errors. The desktop path attempts to close Antigravity, back up and patch its files, and restart it. The v3.7.0 IDE path modifies settings. Newer main requires manually setting `jetski.cloudCodeUrl` before installation.
+2. Run `install.bat`; read the output and any errors. The published v3.7.0 desktop path attempts to close Antigravity, back up and patch its files, and restart it. Newer main requires the app and language server to be closed manually and refuses to kill processes by name; a same-named unrelated process may conservatively block it. The v3.7.0 IDE path modifies settings. Newer main requires manually setting `jetski.cloudCodeUrl` before installation.
 3. If installation succeeds, open `http://127.0.0.1:50999/dashboard`, configure a provider and test the model. Hosted provider charges may apply.
 
 Alternatively clone this repository and run `install.bat` from the source folder. Source bootstrap may probe and install dependencies from npm or third-party mirrors; `ARA_NPM_REGISTRY` selects a registry. Inspect the scripts before running them.

@@ -30,7 +30,7 @@ vi.mock('../src/installer/runtime', () => ({
 vi.mock('../src/installer/system', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/installer/system')>()),
   isWindows: false,
-  killProcess: vi.fn(),
+  isProcessRunning: () => false,
   waitUntilGone: async () => true,
 }));
 

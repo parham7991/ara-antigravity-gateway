@@ -81,3 +81,5 @@ python3 site/tools/build-pages.py
 ```
 
 [workflow انتشار](https://github.com/parham7991/ara-antigravity-gateway/blob/main/.github/workflows/release.yml) سورس تگ‌شده را بسته‌بندی می‌کند. main ممکن است حتی با شمارهٔ یکسان با آخرین نسخه فرق کند. تست‌ها سازگاری همهٔ دستگاه‌ها، سرویس‌دهنده‌ها یا نسخه‌های Antigravity را ثابت نمی‌کنند. [معماری](https://github.com/parham7991/ara-antigravity-gateway/blob/main/docs/ARCHITECTURE.md) · [تغییرات](https://github.com/parham7991/ara-antigravity-gateway/blob/main/CHANGELOG.md) · [مجوز](LICENSE).
+
+> در سورس جدید `main`، پیش از نصب یا حذف نسخهٔ دسکتاپ، برنامه و language server باید بسته باشند؛ نصاب آن‌ها را با نام فرایند به‌زور نمی‌بندد. فرایند نامرتبط هم‌نام نیز ممکن است محافظه‌کارانه مانع شود. این تغییر در ZIP منتشرشدهٔ v3.7.0 وجود ندارد.

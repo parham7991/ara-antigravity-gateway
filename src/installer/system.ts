@@ -10,27 +10,23 @@ export function sleep(ms: number): Promise<void> {
   return new Promise((r) => setTimeout(r, ms));
 }
 
-export function isProcessRunning(image: string): boolean {
-  if (!isWindows) return false;
+/** Query by image name solely as a conservative blocker, not ownership proof. */
+export function checkWindowsProcess(image: string, run: (image: string) => string = (name) =>
+  cp.execFileSync('tasklist', ['/FI', `IMAGENAME eq ${name}`, '/FO', 'CSV', '/NH'], {
+    encoding: 'utf-8', windowsHide: true, timeout: 10000,
+  })): boolean {
   try {
-    const out = cp.execFileSync('tasklist', ['/FI', `IMAGENAME eq ${image}`, '/FO', 'CSV', '/NH'], {
-      encoding: 'utf-8',
-      windowsHide: true,
-      timeout: 10000,
-    });
+    const out = run(image);
+    if (!out.trim()) throw new Error('empty tasklist response');
     return out.toLowerCase().includes(`"${image.toLowerCase()}"`);
   } catch {
-    return false;
+    throw new Error(`Could not check whether ${image} is running; close the application and check Windows process listing before retrying.`);
   }
 }
 
-export function killProcess(image: string): void {
-  if (!isWindows) return;
-  try {
-    cp.execFileSync('taskkill', ['/F', '/T', '/IM', image], { stdio: 'ignore', windowsHide: true, timeout: 15000 });
-  } catch {
-    /* not running */
-  }
+export function isProcessRunning(image: string): boolean {
+  if (!isWindows) return false;
+  return checkWindowsProcess(image);
 }
 
 export async function waitUntilGone(images: string[], timeoutMs = 15000): Promise<boolean> {

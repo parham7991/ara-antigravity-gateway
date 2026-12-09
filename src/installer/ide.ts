@@ -57,6 +57,7 @@ function requireIdeEndpoint(file: string, port: number): void {
 
 export async function installIde(t: IdeTarget, opt: { port: number; nodePath: string; launch: boolean }): Promise<void> {
   requireIdeEndpoint(t.settingsFile, opt.port);
+  const ideAlreadyRunning = opt.launch && S.isWindows && fs.existsSync(t.exe) ? S.isProcessRunning(t.exeName) : false;
   step(1, 4, 'Installing gateway runtime');
   const priorPort = readState()?.port;
   const available = await S.freePort(opt.port);
@@ -88,10 +89,11 @@ export async function installIde(t: IdeTarget, opt: { port: number; nodePath: st
     nodePath: opt.nodePath,
   });
   if (opt.launch && S.isWindows && fs.existsSync(t.exe)) {
-    S.killProcess(t.exeName);
-    await S.sleep(1000);
-    S.launchDetached(t.exe);
-    ok('IDE restarted');
+    if (ideAlreadyRunning) warn('IDE is already running; close and restart it manually to apply settings. No process was terminated.');
+    else {
+      S.launchDetached(t.exe);
+      ok('IDE start requested');
+    }
   } else ok('restart the IDE to apply');
 }
 

@@ -63,3 +63,9 @@ The token budget is off by default; `hardStop` defaults to false. Counts may be 
 | Budget still exceeded | Check whether it was enabled, `hardStop`, model/global scopes, concurrent requests and provider invoice. The local token limit is not a guaranteed bill cap. |
 
 Do not paste credentials, prompts, private code or raw unreviewed logs in public issues. Provider error bodies and configured URLs may contain sensitive information.
+
+## Custom Gemini endpoint experiment (experimental, not Enterprise)
+
+The documented CLI route — `modelProvider: "gemini"` in `~/.gemini/antigravity-cli/settings.json`, `GEMINI_API_KEY`, and `GOOGLE_GEMINI_BASE_URL` pointing at a custom Gemini-compatible endpoint — was exercised against this gateway's opt-in `start --no-google-fallback` mode using the official `agy` 1.5.27 Linux binary (manifest SHA-512 verified) inside a loopback-only network namespace with a disposable HOME and a fake local provider. One `streamGenerateContent?alt=sse` request was answered with standard top-level `candidates` SSE, the caller's `x-goog-api-key` was not forwarded to the provider, and the CLI exited 0 printing the synthetic reply. Standard `/v1|/v1beta` routes now use that standard envelope; `/v1internal` routes keep the Cloud Code wrapper.
+
+This is not an Enterprise or Google integration: no real endpoint, bearer/service-account auth, TLS, telemetry, entitlement or billing was involved; no App/IDE was launched; `agy models` printed the CLI's built-in catalog instead of querying the base URL; tools, token counting, multi-turn sessions and non-Linux platforms were not exercised. Workspace evidence: `/home/user/ara-artifacts/cli-probe-evidence.md`. The mode is opt-in and experimental, not network isolation or a security certification.

@@ -63,3 +63,9 @@ API واحد محلی با کلید محلی کار می‌کند و بخش‌ه
 ## بازبینی تست provider و فشرده‌سازی در main جدید
 
 تست اتصال Anthropic و judge فشرده‌سازی ARA اکنون از endpoint تنظیم‌شدهٔ messages استفاده می‌کنند و مسیر OpenAI به آن اضافه نمی‌شود. تست اتصال برای قالب‌های متنی نمونهٔ Google، Anthropic و OpenAI فقط با متن غیرخالی موفق است؛ خروجی صرفاً ابزار یا قالب ناشناخته ناموفق/نامشخص است و به‌تنهایی خرابی provider را ثابت نمی‌کند. تست تولید، فهرست مدل و judge دیگر redirect را دنبال نمی‌کنند تا credential یا پرامپت به مقصد تغییرمسیر فرستاده نشود؛ endpoint نهایی را مستقیم تنظیم کنید. آزمون‌ها با سرور و کلید ساختگی بودند و این تغییرات در ZIP نسخهٔ v3.7.0 نیستند.
+
+## آزمایش endpoint سفارشی Gemini (آزمایشی، Enterprise نیست)
+
+مسیر مستند CLI — یعنی `modelProvider: "gemini"` در `~/.gemini/antigravity-cli/settings.json`، متغیر `GEMINI_API_KEY` و `GOOGLE_GEMINI_BASE_URL` به یک endpoint سازگار Gemini — با حالت opt-in `start --no-google-fallback` همین گیت‌وی، با باینری رسمی `agy` نسخهٔ ۱.۵.۲۷ لینوکس (sha512 مانیفست تأییدشده) و داخل network namespace فقط-loopback با HOME موقت و provider ساختگی محلی آزمایش شد: دقیقاً یک درخواست `streamGenerateContent?alt=sse` با SSE استاندارد `candidates` سطح بالا پاسخ گرفت، `x-goog-api-key` caller به provider منتقل نشد و CLI با کد۰ پاسخ ساختگی را چاپ کرد. مسیرهای استاندارد `/v1|/v1beta` اکنون این envelope استاندارد را دارند و `/v1internal` پوشش Cloud Code را حفظ می‌کند.
+
+این یک اتصال Enterprise یا گوگل نیست: هیچ endpoint واقعی، احراز bearer/سرویس‌حساب، TLS، telemetry، entitlement یا billing در کار نبود؛ هیچ App/IDE باز نشد؛ `agy models` فهرست داخلی خود CLI را چاپ کرد نه استعلام از base URL؛ ابزارها، token counting، session چندمرحله‌ای و پلتفرم‌های غیر لینوکس تست نشدند. شواهد workspace: `/home/user/ara-artifacts/cli-probe-evidence.md`. این حالت opt-in و آزمایشی است، نه ایزولهٔ شبکه یا گواهی امنیتی.

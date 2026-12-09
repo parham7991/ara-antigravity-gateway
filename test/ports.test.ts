@@ -11,6 +11,7 @@ vi.mock('../src/platform/log', () => ({
   default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 vi.mock('../src/platform/keystore', () => ({
+  keyringProtectionMode: () => 'plain',
   encryptModels: (m: unknown[]) => m,
   decryptModels: (m: unknown[]) => m,
   isDecryptionFailure: (v: unknown) => v === 'DECRYPTION_FAILED' || v === 'DECRYPTION_FAILED_STORAGE_UNAVAILABLE',

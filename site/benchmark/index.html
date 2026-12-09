@@ -1,0 +1,35 @@
+<!doctype html><html lang="en" dir="ltr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Benchmarks and methodology | ARA Gateway</title><style>
+:root{color-scheme:light;--ink:#112531;--teal:#086e78}*{box-sizing:border-box}body{margin:0;background:#f5f8fa;color:var(--ink);font:17px/1.8 system-ui,"Vazirmatn",sans-serif}header{background:#091621;color:#fff;padding:1.3rem max(1.25rem,calc((100vw - 980px)/2))}header a{color:#63e5da}main{max-width:980px;margin:auto;padding:2rem 1.25rem 5rem}article{background:white;border:1px solid #dbe6e8;border-radius:20px;padding:clamp(1.3rem,4vw,3.5rem)}h1{font-size:clamp(2rem,5vw,3rem);margin-top:0;line-height:1.3}h2{margin-top:2.3rem;font-size:1.35rem}a{color:var(--teal);overflow-wrap:anywhere}table{border-collapse:collapse;width:100%;font-size:.92em}th,td{border-bottom:1px solid #dbe6e8;padding:.6rem;text-align:start;vertical-align:top}code,pre{background:#eaf3f3;border-radius:4px;padding:.1rem .25rem;overflow-wrap:anywhere;font-size:.88em}pre{padding:1rem;overflow:auto}
+</style></head><body><header><a href="../">ARA Gateway</a></header><main><article><h1>Benchmarks and methodology</h1>
+<p><a href="../fa/benchmark/">فارسی</a> · <a href="../">Home</a> · <a href="../trust/">Trust</a></p>
+<p>This page separates historical figures (reported, not reproducible) from synthetic evidence you can rerun from the source. None of it is a guarantee for your prompts, provider, cost or safety.</p>
+<h2>1. Historical figures (hero numbers)</h2>
+<table><thead><tr><th>Feature</th><th>Reported</th><th>Method and limits</th></tr></thead><tbody>
+<tr id="n1"><th>Slim prompt</th><td dir="ltr"><bdi>65,567 → 34,339 characters (−48%)</bdi></td><td>One real Antigravity 2.38 system prompt, measured in characters (not tokens or cost). Source: historical release notes in CHANGELOG.md. The prompt itself is not published, so the figure is not independently reproducible.</td></tr>
+<tr id="n2"><th>Slim history</th><td dir="ltr"><bdi>~43.5K → ~17.5K tokens</bdi></td><td>One long live chat reported in the release notes with a correct answer afterwards. Single sample; the conversation is private and not reproducible here.</td></tr>
+<tr id="n3"><th>Command brake</th><td dir="ltr"><bdi>25 rules · 1,476 commands replayed</bdi></td><td>The 25 rules are exported from src/gateway/commandGuard.ts at every site build and run in the browser tester. The 1,476-command replay is a historical report; its dataset is not public. No false-positive rate or coverage is claimed.</td></tr>
+</tbody></table>
+<h2 id="slim">2. Reproducible: slim prompt on a synthetic prompt</h2>
+<p dir="ltr"><bdi><strong>20,515 → 3,075</strong> UTF-16 code units (−85%)</bdi></p>
+<p>Dataset: <code dir="ltr">generated-fictional-skills-v1</code> · input SHA-256: <code dir="ltr">6c3dd536bf032a6f354f3da345be45b67b242d3c95a807dfaafd5989e6d7abb1</code> · all 32 paths and the selected rule retained: <code>true</code></p>
+<p>Deliberately repetitive fictional input, so the reduction is much larger than on real prompts. Characters are not tokens; no cost or quality claim.</p>
+<h2 id="brake">3. Reproducible: synthetic command-brake replay</h2>
+<p>Five hand-authored commands, compared against the current rule matcher; 5/5 labels match. Commands are never executed. Not a safety benchmark.</p>
+<table><thead><tr><th>Command</th><th>Expected</th></tr></thead><tbody>
+<tr><td><code dir="ltr">git push --force origin main</code></td><td><code>ask</code></td></tr>
+<tr><td><code dir="ltr">git push --delete origin fixture-branch</code></td><td><code>ask</code></td></tr>
+<tr><td><code dir="ltr">git status</code></td><td><code>no-match</code></td></tr>
+<tr><td><code dir="ltr">cat logs/shutdown.log</code></td><td><code>no-match</code></td></tr>
+<tr><td><code dir="ltr">npm install imaginary-fixture</code></td><td><code>deny</code></td></tr>
+</tbody></table>
+<h2>Reproduce</h2>
+<pre dir="ltr">git clone https://github.com/parham7991/ara-antigravity-gateway
+cd ara-antigravity-gateway
+npm ci &amp;&amp; npm run build
+node scripts/benchmark-synthetic.cjs     # slim prompt
+node scripts/replay-synthetic.cjs        # command brake
+npx vitest run test/synthetic-benchmark.test.ts test/synthetic-evidence.test.ts</pre>
+<h2>Download results</h2>
+<ul><li><a href="../benchmark/data/slim-synthetic-result.json">slim-synthetic-result.json</a></li><li><a href="../benchmark/data/brake-synthetic.json">brake-synthetic.json</a> · <a href="../benchmark/data/brake-synthetic-result.txt">brake-synthetic-result.txt</a></li>
+<li><a href="https://github.com/parham7991/ara-antigravity-gateway/blob/main/docs/BENCHMARK.md">BENCHMARK.md</a> · <a href="https://github.com/parham7991/ara-antigravity-gateway/tree/main/evidence">evidence/</a></li></ul>
+<p>A CI test fails if the published slim result drifts from the current source.</p></article></main></body></html>

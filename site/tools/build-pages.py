@@ -6,12 +6,28 @@ The layout system comes from tasteskill (site/assets/kit); page CSS is site/asse
 Trust pages are generated from docs/TRUST*.md; preserve their evidence and limitations.
 """
 import html
+import json
 import os
+import shutil
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPO = "https://github.com/parham7991/ara-antigravity-gateway"
 DL = REPO + "/releases/latest"
-VERSION = "3.7.0"
+# Source version (package.json) vs latest PUBLISHED release (site/release.json).
+# Version-specific warnings and badges follow RELEASED, so publishing v3.8
+# means editing one file; obsolete v3.7 warnings then disappear automatically.
+with open(os.path.join(ROOT, "..", "package.json"), encoding="utf-8") as _f:
+    VERSION = json.load(_f)["version"]
+with open(os.path.join(ROOT, "release.json"), encoding="utf-8") as _f:
+    RELEASED = json.load(_f)["version"]
+RELEASED_MINOR = ".".join(RELEASED.split(".")[:2])
+LEGACY_37 = RELEASED == "3.7.0"  # node.exe kill + Base64 fallback live in this ZIP
+PORTABLE = REPO + "/blob/main/docs/PORTABLE-CLI.md"
+FA_DIGITS = str.maketrans("0123456789.,", "۰۱۲۳۴۵۶۷۸۹٫٬")
+
+
+def fa_num(v):
+    return v.translate(FA_DIGITS)
 
 ARROW = ('<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/>'
          '<path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg>')
@@ -68,8 +84,11 @@ def build(lang):
          T("Google's terms prohibit modifying or bypassing the Antigravity runtime. ARA currently modifies its files. Violations may suspend Antigravity access, with an appeal path. Read the official terms before installing.",
            "قوانین گوگل تغییر یا دور زدن runtime آنتی‌گرویتی را ممنوع می‌دانند و ARA فعلاً فایل‌های آن را تغییر می‌دهد. نقض قوانین ممکن است به تعلیق دسترسی Antigravity منجر شود؛ امکان اعتراض وجود دارد. پیش از نصب متن رسمی را بخوانید.")),
         (T("Where are my API keys stored?", "کلیدهای API کجا ذخیره می‌شوند؟"),
-         T("Keys are stored in ~/.ara and normally encrypted with AES-256-GCM. If encryption is unavailable, the v3.7.0 release can fall back to reversible Base64; newer main rejects new writes. The local keyring does not protect against malware running as your user.",
-           "کلیدها در ‎~/.ara‎ ذخیره و معمولاً با AES-256-GCM رمز می‌شوند. اگر رمزنگاری در دسترس نباشد، نسخهٔ منتشرشدهٔ v3.7.0 ممکن است از Base64 برگشت‌پذیر استفاده کند؛ main جدید نوشتن تازه را متوقف می‌کند. کلید محلی در برابر بدافزار با دسترسی کاربر شما محافظت نمی‌کند.")),
+         T("Keys are stored in ~/.ara and normally encrypted with AES-256-GCM. ", "کلیدها در ‎~/.ara‎ ذخیره و معمولاً با AES-256-GCM رمز می‌شوند. ") +
+         (T(f"If encryption is unavailable, the published v{RELEASED} ZIP can fall back to reversible Base64. ",
+            f"اگر رمزنگاری در دسترس نباشد، ZIP منتشرشدهٔ v{RELEASED} ممکن است از Base64 برگشت‌پذیر استفاده کند. ") if LEGACY_37 else "") +
+         T("Current main never writes Base64 fallback, protects new Windows keyrings and the Unified API key with DPAPI by default, and offers 'ara keyring protect' to migrate older files. The local keyring does not protect against malware running as your user.",
+           "main فعلی هرگز Base64 جایگزین نمی‌نویسد، keyring جدید ویندوز و کلید Unified API را به‌طور پیش‌فرض با DPAPI محافظت می‌کند و برای فایل‌های قدیمی دستور ara keyring protect را دارد. کلید محلی در برابر بدافزار با دسترسی کاربر شما محافظت نمی‌کند.")),
         (T("Does my data stay on my PC?", "آیا داده‌ها روی کامپیوتر می‌مانند؟"),
          T("The gateway runs locally, but a hosted model receives the prompts and context you send to it. Data handling depends on the provider; a local model can keep inference on your device, but other Antigravity interactions may reach Google. Review Google settings and terms.",
            "گیت‌وی محلی اجرا می‌شود، اما مدل ابری پرامپت و محتوای ارسالی را دریافت می‌کند. نحوهٔ نگهداری داده به سرویس‌دهنده بستگی دارد؛ مدل محلی می‌تواند پردازش را روی دستگاه انجام دهد، اما تعاملات دیگر Antigravity ممکن است به گوگل برسند. تنظیمات و قوانین گوگل را بررسی کنید.")),
@@ -80,6 +99,9 @@ def build(lang):
     faq_html = "\n".join(
         f'            <div class="faq__item"><h3>{q}</h3><p>{html.escape(a)}</p></div>' for q, a in faq)
 
+    NODE_WARNING = ('          <p class="t-small">' + html.escape(T(
+        f'Before installing v{RELEASED}, check the selected port is free: the installer can terminate an unrelated listener named node.exe. Save your work and read the full guide. Current main no longer kills processes by name.',
+        f'پیش از نصب v{RELEASED} آزاد بودن پورت انتخابی را بررسی کنید: نصاب ممکن است listener نامرتبط با نام node.exe را متوقف کند. کارتان را ذخیره و راهنمای کامل را بخوانید. main فعلی دیگر پردازه را با نام متوقف نمی‌کند.')) + '</p>\n') if LEGACY_37 else ""
     other_lang = T('<a class="nav__link" href="fa/" hreflang="fa" lang="fa" data-lang="fa">فارسی</a>',
                    '<a class="nav__link" href="../?lang=en" hreflang="en" lang="en" data-lang="en">English</a>')
 
@@ -145,7 +167,7 @@ def build(lang):
 <link rel="modulepreload" href="{P}assets/kit/moments/lib.js">
 <link rel="modulepreload" href="{P}assets/kit/moments/letters-assemble/moment.js">
 <script type="application/ld+json">
-{{"@context":"https://schema.org","@type":"SoftwareApplication","name":"ARA Antigravity Gateway","operatingSystem":"Windows 10, Windows 11","applicationCategory":"DeveloperApplication","softwareVersion":"{VERSION}","offers":{{"@type":"Offer","price":"0","priceCurrency":"USD"}},"license":"https://www.apache.org/licenses/LICENSE-2.0","url":"https://antigravity-gateway.aratm.tech/","downloadUrl":"{DL}"}}
+{{"@context":"https://schema.org","@type":"SoftwareApplication","name":"ARA Antigravity Gateway","operatingSystem":"Windows 10, Windows 11","applicationCategory":"DeveloperApplication","softwareVersion":"{RELEASED}","offers":{{"@type":"Offer","price":"0","priceCurrency":"USD"}},"license":"https://www.apache.org/licenses/LICENSE-2.0","url":"https://antigravity-gateway.aratm.tech/","downloadUrl":"{DL}"}}
 </script>
 </head>
 <body>
@@ -176,7 +198,7 @@ def build(lang):
             </div>
             <a class="menu-card span-3 start-10" href="#guards">
               <div class="menu-card__symbol" aria-hidden="true">✳</div>
-              <span class="t-card">{T('New in 3.7', 'تازهٔ ۳.۷')}</span>
+              <span class="t-card">{T(f'New in {RELEASED_MINOR}', f'تازهٔ {fa_num(RELEASED_MINOR)}')}</span>
               <span class="t-small muted">{T('Six guards, each with its own switch', 'شش محافظ، هر کدام با کلید خودش')}</span>
             </a>
           </div>
@@ -210,12 +232,19 @@ def build(lang):
         <h1 id="hero-h">{T('Your models.<br><span class=hero-accent>Your rules.</span><br>Inside Antigravity.', 'مدل شما.<br><span class=hero-accent>قانون شما.</span><br>در <bdi dir=ltr>Antigravity</bdi>')}</h1>
         <p class="hero__lead">{T("A local gateway can add configured providers to Antigravity and ask before some risky commands. Compatibility varies by version, provider and model.",
                                  "گیت‌وی محلی می‌تواند سرویس‌دهنده‌های تنظیم‌شده را به Antigravity اضافه کند و پیش از برخی دستورها تأیید بخواهد. سازگاری به نسخه، سرویس‌دهنده و مدل بستگی دارد.")}</p>
-        <div class="btn-row"><a class="btn btn--primary" href="{DL}">{main_action}{ARROW}</a><a class="btn btn--secondary" href="#demo">{T('Explore the dashboard', 'پنل را امتحان کنید')}</a></div>
+        <div class="btn-row"><a class="btn btn--primary" href="{DL}">{main_action}{ARROW}</a><a class="btn btn--secondary" href="#video">{T('Watch: download to first reply (90 s)', 'ویدیو: از دانلود تا اولین پاسخ (۹۰ ثانیه)')}</a></div>
+        <p class="hero-alt"><a href="{PORTABLE.replace('PORTABLE-CLI.md', 'PORTABLE-CLI.fa.md') if fa else PORTABLE}">{T('macOS / Linux: experimental CLI (source build) →', 'مک / لینوکس: CLI آزمایشی (ساخت از سورس) ←')}</a> · <a href="#demo">{T('Explore the dashboard', 'پنل را امتحان کنید')}</a></p>
+        <dl class="hero-proof" aria-label="{T('Key numbers with sources', 'اعداد کلیدی با منبع')}">
+          <div><dt><bdi dir="ltr">{T('65,567 → 34,339', fa_num('65,567') + ' → ' + fa_num('34,339'))}</bdi><small> {T('chars (−48%)', 'کاراکتر (−۴۸٪)')}</small><sup><a href="benchmark/#n1">{T('1', '۱')}</a></sup></dt><dd>{T('Slim prompt, Antigravity 2.38 system prompt', 'پرامپت سبک، system prompt آنتی‌گرویتی ۲٫۳۸')}</dd></div>
+          <div><dt><bdi dir="ltr">{T('~43.5K → ~17.5K', '~' + fa_num('43.5') + 'K → ~' + fa_num('17.5') + 'K')}</bdi><small> {T('tokens', 'توکن')}</small><sup><a href="benchmark/#n2">{T('2', '۲')}</a></sup></dt><dd>{T('Slim history, one long live chat', 'تاریخچهٔ سبک، یک چت طولانی زنده')}</dd></div>
+          <div><dt><bdi dir="ltr">{T('25 rules · 1,476', fa_num('25') + ' · ' + fa_num('1,476'))}</bdi><small> {T('commands replayed', 'قانون · فرمان ری‌پلی‌شده')}</small><sup><a href="benchmark/#n3">{T('3', '۳')}</a></sup></dt><dd>{T('Command brake; rules exported from source', 'ترمز دستور؛ قوانین مستقیم از سورس')}</dd></div>
+        </dl>
+        <p class="hero-proof__note">{T('1–3: figures from historical release notes, not independently reproduced; the 25 rules are testable below. Reproducible synthetic evidence and method:', '۱ تا ۳: اعداد یادداشت‌های انتشار قبلی‌اند و مستقل بازتولید نشده‌اند؛ ۲۵ قانون پایین همین صفحه قابل‌آزمون است. شواهد سینتتیک قابل‌بازتولید و روش:')} <a href="benchmark/">{T('benchmarks & methodology', 'بنچ‌مارک و روش‌شناسی')}</a>.</p>
         <div class="hero-providers" aria-label="{T('Example providers', 'نمونهٔ سرویس‌دهنده‌ها')}"><span>Claude</span><span>DeepSeek</span><span>Kimi</span><span>Ollama</span><span>+ API</span></div>
-        <div class="hero__signature"><span>{T('LOCAL FIRST', 'روی دستگاه شما')}</span><i></i><span>{T('OPEN SOURCE', 'متن‌باز')}</span><i></i><span>{T('WINDOWS', 'ویندوز')}</span></div>
+        <div class="hero__signature"><span>{T('LOCAL FIRST', 'روی دستگاه شما')}</span><i></i><span>{T('OPEN SOURCE', 'متن‌باز')}</span><i></i><span>{T('WINDOWS', 'ویندوز')}</span><i></i><span>{T('MACOS/LINUX CLI: EXPERIMENTAL', 'CLI مک/لینوکس: آزمایشی')}</span></div>
       </div>
       <div class="hero__media span-6 start-7 route-stage" data-scene="loading">
-        <div class="route-stage__top"><span>{T('A local gateway for Antigravity', 'گیت‌وی محلی برای Antigravity')}</span><span>ARA / 3.7</span></div>
+        <div class="route-stage__top"><span>{T('A local gateway for Antigravity', 'گیت‌وی محلی برای Antigravity')}</span><span>ARA / {RELEASED_MINOR}</span></div>
         <div class="route-stage__art" role="img" aria-label="{T('Illustration of model routes passing through ARA Gateway', 'تصویر مسیر مدل‌ها از گیت‌وی ARA')}">
           <svg class="route-stage__fallback" viewBox="0 0 500 420" aria-hidden="true"><g transform="translate(250 210)"><path fill="#133247" d="M-154 75 18 150 164 80 -9 5z"/><path fill="#1768b0" d="M-154 39 18 114 164 44 -9 -31z"/><path fill="#2789a3" d="M-154 3 18 78 164 8 -9 -67z"/><path fill="#35c8c0" d="M-154 -33 18 42 164 -28 -9 -103z"/><path fill="#d5f6f5" d="M-154 -69 18 6 164 -64 -9 -139z"/><path d="M-113 -68 20 -9M-113 -31 20 28M-113 5 20 64" fill="none" stroke="#174962" stroke-width="3" opacity=".45"/></g></svg>
           <canvas class="route-stage__canvas" aria-hidden="true"></canvas>
@@ -233,6 +262,12 @@ def build(lang):
   <div class="product-rail" aria-label="{T('Product highlights', 'ویژگی‌های محصول')}"><div class="wrap product-rail__inner">
     <span><b>✳</b> {T('Your model providers', 'سرویس‌دهنده‌های دلخواه')}</span><span><b>↗</b> {T('Smart routing', 'مسیریابی هوشمند')}</span><span><b>◇</b> {T('Built-in guards', 'محافظ‌های داخلی')}</span><span><b>⌘</b> {T('Runs locally', 'اجرا روی دستگاه')}</span>
   </div></div>
+
+  <section class="section video-section" id="video" aria-labelledby="video-h"><div class="wrap">
+    <div class="workspace-heading"><div><p class="micro-label">{T('90 SECONDS', '۹۰ ثانیه')}</p><h2 id="video-h">{T('From download<br>to first reply.', 'از دانلود<br>تا اولین پاسخ.')}</h2></div><p>{T('A silent, captioned recording of a fixture run: the real Antigravity CLI (agy 1.5.27, Linux) talking to ARA main in Enterprise Gateway mode, answered by a local fake provider. The Antigravity app/IDE, Windows and macOS were not part of this run.', 'ضبط بی‌صدا با زیرنویس از یک اجرای آزمایشی: CLI واقعی آنتی‌گرویتی (agy 1.5.27، لینوکس) در حالت Enterprise Gateway به ARA main وصل شده و پاسخ از یک سرویس‌دهندهٔ ساختگی محلی آمده است. اپ/IDE آنتی‌گرویتی، ویندوز و مک در این اجرا نبودند.')}</p></div>
+    <div class="video-frame"><video controls preload="none" playsinline width="1280" height="720" poster="{P}assets/video/first-reply-poster.png" aria-describedby="video-h"><source src="{P}assets/video/first-reply-90s.webm" type="video/webm">{T('Your browser cannot play WebM.', 'مرورگر شما WebM را پخش نمی‌کند.')} <a href="{P}assets/video/first-reply-90s.webm">{T('Download the video', 'دانلود ویدیو')}</a></video></div>
+    <p class="t-small muted">{T('Recorded fixture, not a live provider. Terminal output is taken from the run log and ARA main; long lines are wrapped, some lines and the test wrapper are omitted, and the dashboard scene uses sample data.', 'اجرای آزمایشی ضبط‌شده، نه سرویس‌دهندهٔ واقعی. خروجی ترمینال از لاگ اجرا و ARA main برداشته شده؛ خطوط بلند شکسته، برخی خطوط و پوستهٔ تست حذف شده و صحنهٔ داشبورد داده نمونه دارد.')} <a class="link" href="{REPO}/blob/main/tools/launch-video/render_first_reply.py">{T('Render script', 'اسکریپت ساخت')}</a> · <a class="link" href="{REPO}/blob/main/docs/ENTERPRISE-GATEWAY.md">{T('Enterprise Gateway guide', 'راهنمای Enterprise Gateway')}</a></p>
+  </div></section>
 
   <section class="section workspace-section" id="workspace" aria-labelledby="workspace-h"><div class="wrap">
     <div class="workspace-heading"><div><p class="micro-label">{T('ONE WORKSPACE, MORE CONTROL', 'یک فضای کار، کنترل بیشتر')}</p><h2 id="workspace-h">{T('Everything between<br>you and your models.', 'هر آنچه بین شما<br>و مدل‌هایتان است.')}</h2></div><p>{T('Bring your own models into Antigravity, decide how requests move, and keep the controls close at hand.', 'مدل‌های خودتان را به Antigravity بیاورید، مسیر درخواست‌ها را انتخاب کنید و همه‌چیز را یک‌جا زیر نظر داشته باشید.')}</p></div>
@@ -329,8 +364,8 @@ def build(lang):
 
   <section class="section statement ground-inverse" id="tested" aria-labelledby="tested-h">
     <div class="wrap"><h2 id="tested-h">{T('Know what the demo tests', 'محدودهٔ آزمون دمو')}</h2>
-      <p class="mo-la__sub">{T('The rule tester uses rules exported from the current source. It is a simulation, not proof that every command will be caught or that the release behaves identically. Historical replay numbers cannot be independently reproduced from this repository.', 'آزمونگر از قوانین خروجی‌گرفته‌شده از سورس فعلی استفاده می‌کند. شبیه‌سازی است، نه اثبات گرفتن همهٔ دستورها یا یکسان بودن رفتار نسخهٔ منتشرشده. آمار بازپخش تاریخی از این مخزن به‌طور مستقل بازتولید نمی‌شود.')}</p>
-      <p><a href="trust/">{T('Read the evidence and limitations →', 'شواهد و محدودیت‌ها ←')}</a></p>
+      <p class="mo-la__sub">{T('The rule tester uses rules exported from the current source. It is a simulation, not proof that every command will be caught or that the release behaves identically. Historical replay numbers cannot be independently reproduced from this repository; a reproducible synthetic subset is in evidence/ (5 hand-authored cases, 5/5 expected labels).', 'آزمونگر از قوانین خروجی‌گرفته‌شده از سورس فعلی استفاده می‌کند. شبیه‌سازی است، نه اثبات گرفتن همهٔ دستورها یا یکسان بودن رفتار نسخهٔ منتشرشده. آمار بازپخش تاریخی از این مخزن به‌طور مستقل بازتولید نمی‌شود؛ بخش سینتتیک قابل‌بازتولید در evidence/ موجود است (۵ مورد دست‌نویس، ۵ از ۵ برچسب مورد انتظار).')}</p>
+      <p><a href="benchmark/">{T('Reproduce the synthetic evidence →', 'بازتولید شواهد سینتتیک ←')}</a> · <a href="trust/">{T('Read the evidence and limitations →', 'شواهد و محدودیت‌ها ←')}</a></p>
     </div>
   </section>
 
@@ -364,9 +399,9 @@ def build(lang):
       <div class="grid grid--top">
         <div class="span-5 stack-6">
           <h2 id="install-h">{T('Install in 3 steps', 'نصب در ۳ قدم')}</h2>
-          <p class="t-small">{T("Desktop installation modifies the Antigravity runtime, which Google terms prohibit. Restoration can fail. Read the terms and trust page before installing.", "نصب دسکتاپ runtime آنتی‌گرویتی را تغییر می‌دهد که قوانین گوگل ممنوع می‌دانند. بازیابی ممکن است ناموفق باشد. پیش از نصب قوانین و صفحهٔ اعتماد را بخوانید.")} <a href="trust/">{T("Read risks and evidence", "خواندن ریسک‌ها و شواهد")}</a></p>
+          <p class="t-small">{T("Desktop installation modifies the Antigravity runtime, which Google terms prohibit. Restoration can fail. Read the terms and trust page before installing.", "نصب دسکتاپ runtime آنتی‌گرویتی را تغییر می‌دهد که قوانین گوگل ممنوع می‌دانند. بازیابی ممکن است ناموفق باشد. پیش از نصب قوانین و صفحهٔ اعتماد را بخوانید.")} <a href="trust/">{T("Read risks and evidence", "خواندن ریسک‌ها و شواهد")}</a> · <a href="{REPO}/blob/main/docs/{T('ANTIVIRUS.md', 'ANTIVIRUS.fa.md')}">{T("Antivirus or SmartScreen warning?", "هشدار آنتی‌ویروس یا SmartScreen؟")}</a></p>
           <p><a class="link" href="{REPO}/blob/main/docs/{'QUICKSTART.fa.md' if fa else 'QUICKSTART.md'}">{T("Full first-run guide and recovery →", "راهنمای کامل شروع و بازیابی ←")}</a></p>
-          <p class="t-small">{T('Before installing v3.7.0, check the selected port is free: the installer can terminate an unrelated listener named node.exe. Save your work and read the full guide.', 'پیش از نصب v3.7.0 آزاد بودن پورت انتخابی را بررسی کنید: نصاب ممکن است listener نامرتبط با نام node.exe را متوقف کند. کارتان را ذخیره و راهنمای کامل را بخوانید.')}</p>
+{NODE_WARNING}          <p class="t-small">{T('macOS / Linux: the desktop installer is Windows-only; an experimental standalone CLI can be built from source.', 'مک / لینوکس: نصاب دسکتاپ فقط ویندوزی است؛ CLI مستقل آزمایشی را می‌توان از سورس ساخت.')} <a href="{PORTABLE}">{T('Portable CLI guide', 'راهنمای CLI قابل‌حمل')}</a></p>
           <ol class="steps">
             <li><b>{T('Download the zip', 'فایل zip را دانلود کنید')}</b><span>{T('From the latest release on GitHub. Extract it anywhere.', 'از آخرین نسخه در GitHub. هر جا خواستید بازش کنید.')}</span></li>
             <li><b>{T('Run install.bat', 'install.bat را اجرا کنید')}</b><span>{T('It attempts to back up and patch Antigravity; review the output and risks.', 'تلاش می‌کند از فایل‌ها پشتیبان بگیرد و Antigravity را وصله کند؛ خروجی و ریسک‌ها را بررسی کنید.')}</span></li>
@@ -411,7 +446,7 @@ def build(lang):
     <div class="closing__cta close--type">
       <div class="section-head">
         <h2 id="close-h">{T('Add your first model', 'اولین مدل خودتان را اضافه کنید')}</h2>
-        <p>{T(f'Version {VERSION}, free and open source under Apache-2.0.', 'نسخهٔ ۳.۷.۰، رایگان و متن‌باز با مجوز Apache-2.0.')}</p>
+        <p>{T(f'Latest release {RELEASED}, free and open source under Apache-2.0.', f'آخرین نسخهٔ منتشرشده {fa_num(RELEASED)}، رایگان و متن‌باز با مجوز Apache-2.0.')}</p>
       </div>
       <a class="btn btn--primary btn--xl btn--wide" href="{DL}">{main_action}{ARROW}</a>
     </div>
@@ -423,7 +458,7 @@ def build(lang):
           <div class="parent-brand"><img src="{P}assets/branding/ara-team.svg" alt="" width="32" height="32"><div><strong>ARA TM</strong><span>{T('The team behind the gateway', 'تیم سازندهٔ گیت‌وی')}</span></div></div>
         </div>
         <div class="span-2 footer__col"><h3>{T('Product', 'محصول')}</h3><ul><li><a href="#guards">{T('Guards', 'محافظ‌ها')}</a></li><li><a href="#brake">{T('Brake', 'ترمز')}</a></li><li><a href="#steering">{T('Steering', 'انتخاب مدل')}</a></li></ul></div>
-        <div class="span-2 footer__col"><h3>{T('Project', 'پروژه')}</h3><ul><li><a href="{REPO}">GitHub</a></li><li><a href="{REPO}/releases">{T('Releases', 'نسخه‌ها')}</a></li><li><a href="{REPO}/blob/main/CHANGELOG.md">{T('Changelog', 'تغییرات')}</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>{T('Project', 'پروژه')}</h3><ul><li><a href="{REPO}">GitHub</a></li><li><a href="{REPO}/releases">{T('Releases', 'نسخه‌ها')}</a></li><li><a href="{REPO}/blob/main/CHANGELOG.md">{T('Changelog', 'تغییرات')}</a></li><li><a href="benchmark/">{T('Benchmarks', 'بنچ‌مارک')}</a></li></ul></div>
         <div class="span-2 footer__col"><h3>{T('Guides', 'راهنما')}</h3><ul><li><a href="{REPO}/blob/main/README.md">README</a></li><li><a href="{REPO}/blob/main/README.fa.md" lang="fa">راهنمای فارسی</a></li><li><a href="{REPO}/blob/main/docs/ARCHITECTURE.md">{T('Architecture', 'معماری')}</a></li></ul></div>
         <div class="span-2 footer__col"><h3>{T('Help', 'کمک')}</h3><ul><li><a href="#install">{T('Install', 'نصب')}</a></li><li><a href="#faq">{T('Questions', 'پرسش‌ها')}</a></li><li><a href="{REPO}/issues">{T('Report a bug', 'گزارش مشکل')}</a></li></ul></div>
       </div>
@@ -486,6 +521,65 @@ def trust_page(lang):
 </style></head><body><header><a href="%s"><img src="%sassets/branding/gateway.svg" alt="" width="32" height="32">ARA Gateway</a></header><main><article>%s</article></main></body></html>""" % (lang, "rtl" if fa else "ltr", "اعتماد و محدودیت‌ها" if fa else "Trust and limitations", "../" if not fa else "../", "../../" if fa else "../", "\n".join(body))
 
 
+def benchmark_page(lang):
+    """Separate numbers + methodology + downloadable results page (en/fa)."""
+    fa = lang == "fa"
+    def T(en, f):
+        return f if fa else en
+    up = "../../" if fa else "../"
+    with open(os.path.join(ROOT, "..", "evidence", "slim-synthetic-result.json"), encoding="utf-8") as f:
+        slim = json.load(f)
+    with open(os.path.join(ROOT, "..", "evidence", "brake-synthetic.json"), encoding="utf-8") as f:
+        brake = json.load(f)
+    b, a = slim["beforeUtf16CodeUnits"], slim["afterUtf16CodeUnits"]
+    pct = round(100 * (b - a) / b)
+    n = (lambda v: fa_num(v)) if fa else (lambda v: v)
+    rows_hist = [
+        ("n1", T("Slim prompt", "پرامپت سبک"), n("65,567 → 34,339") + T(" characters (−48%)", " کاراکتر (−۴۸٪)"),
+         T("One real Antigravity 2.38 system prompt, measured in characters (not tokens or cost). Source: historical release notes in CHANGELOG.md. The prompt itself is not published, so the figure is not independently reproducible.",
+           "یک system prompt واقعی آنتی‌گرویتی ۲٫۳۸ که بر حسب کاراکتر (نه توکن یا هزینه) اندازه‌گیری شد. منبع: یادداشت‌های انتشار قدیمی در CHANGELOG.md. خود پرامپت منتشر نشده و این عدد به‌طور مستقل قابل بازتولید نیست.")),
+        ("n2", T("Slim history", "تاریخچهٔ سبک"), n("~43.5K → ~17.5K") + T(" tokens", " توکن"),
+         T("One long live chat reported in the release notes with a correct answer afterwards. Single sample; the conversation is private and not reproducible here.",
+           "یک چت طولانی زنده که در یادداشت انتشار با پاسخ درست گزارش شد. یک نمونه؛ گفتگو خصوصی است و اینجا قابل بازتولید نیست.")),
+        ("n3", T("Command brake", "ترمز دستور"), n("25") + T(" rules · 1,476 commands replayed", " قانون · ری‌پلی " ) + (n("1,476") + " فرمان" if fa else ""),
+         T("The 25 rules are exported from src/gateway/commandGuard.ts at every site build and run in the browser tester. The 1,476-command replay is a historical report; its dataset is not public. No false-positive rate or coverage is claimed.",
+           "۲۵ قانون در هر ساخت سایت از src/gateway/commandGuard.ts استخراج و در آزمونگر مرورگر اجرا می‌شوند. ری‌پلی ۱٬۴۷۶ فرمان گزارشی تاریخی است و داده‌اش عمومی نیست. نرخ مثبت کاذب یا پوشش ادعا نمی‌شود.")),
+    ]
+    hist = "\n".join(f'<tr id="{i}"><th>{html.escape(k)}</th><td dir="ltr"><bdi>{html.escape(v)}</bdi></td><td>{html.escape(d)}</td></tr>' for i, k, v, d in rows_hist)
+    cases = "\n".join(f'<tr><td><code dir="ltr">{html.escape(c["command"])}</code></td><td><code>{html.escape(c["expected"])}</code></td></tr>' for c in brake["cases"])
+    title = T("Benchmarks and methodology", "بنچ‌مارک و روش‌شناسی")
+    body = f"""<h1>{title}</h1>
+<p><a href="{'../../benchmark/' if fa else '../fa/benchmark/'}">{T('فارسی', 'English')}</a> · <a href="{up}">{T('Home', 'خانه')}</a> · <a href="{up}{'fa/' if fa else ''}trust/">{T('Trust', 'اعتماد')}</a></p>
+<p>{T('This page separates historical figures (reported, not reproducible) from synthetic evidence you can rerun from the source. None of it is a guarantee for your prompts, provider, cost or safety.', 'این صفحه اعداد تاریخی (گزارش‌شده، غیرقابل بازتولید) را از شواهد سینتتیکی که از سورس قابل اجرای دوباره‌اند جدا می‌کند. هیچ‌کدام تضمینی برای پرامپت، سرویس‌دهنده، هزینه یا امنیت شما نیست.')}</p>
+<h2>{T('1. Historical figures (hero numbers)', '۱. اعداد تاریخی (اعداد بالای صفحه)')}</h2>
+<table><thead><tr><th>{T('Feature', 'قابلیت')}</th><th>{T('Reported', 'گزارش‌شده')}</th><th>{T('Method and limits', 'روش و محدودیت')}</th></tr></thead><tbody>
+{hist}
+</tbody></table>
+<h2 id="slim">{T('2. Reproducible: slim prompt on a synthetic prompt', '۲. قابل بازتولید: پرامپت سبک روی پرامپت سینتتیک')}</h2>
+<p dir="ltr"><bdi><strong>{n(f'{b:,}')} → {n(f'{a:,}')}</strong> UTF-16 code units (−{n(str(pct))}%)</bdi></p>
+<p>{T('Dataset', 'داده')}: <code dir="ltr">{html.escape(slim['dataset'])}</code> · {T('input SHA-256', 'SHA-256 ورودی')}: <code dir="ltr">{html.escape(slim['inputSha256'])}</code> · {T('all 32 paths and the selected rule retained', 'هر ۳۲ مسیر و قانون انتخابی حفظ شدند')}: <code>{str(slim['allFixturePathsRetained'] and slim['selectedRuleRetained']).lower()}</code></p>
+<p>{T('Deliberately repetitive fictional input, so the reduction is much larger than on real prompts. Characters are not tokens; no cost or quality claim.', 'ورودی خیالی عمداً تکراری است؛ بنابراین کاهش بسیار بیشتر از پرامپت واقعی است. کاراکتر توکن نیست؛ ادعای هزینه یا کیفیت وجود ندارد.')}</p>
+<h2 id="brake">{T('3. Reproducible: synthetic command-brake replay', '۳. قابل بازتولید: ری‌پلی سینتتیک ترمز دستور')}</h2>
+<p>{T('Five hand-authored commands, compared against the current rule matcher; 5/5 labels match. Commands are never executed. Not a safety benchmark.', 'پنج فرمان دست‌نویس با تطبیق‌دهندهٔ فعلی قوانین مقایسه می‌شوند؛ ۵ از ۵ برچسب منطبق است. فرمان‌ها هرگز اجرا نمی‌شوند. معیار امنیت نیست.')}</p>
+<table><thead><tr><th>{T('Command', 'فرمان')}</th><th>{T('Expected', 'مورد انتظار')}</th></tr></thead><tbody>
+{cases}
+</tbody></table>
+<h2>{T('Reproduce', 'بازتولید')}</h2>
+<pre dir="ltr">git clone https://github.com/parham7991/ara-antigravity-gateway
+cd ara-antigravity-gateway
+npm ci &amp;&amp; npm run build
+node scripts/benchmark-synthetic.cjs     # slim prompt
+node scripts/replay-synthetic.cjs        # command brake
+npx vitest run test/synthetic-benchmark.test.ts test/synthetic-evidence.test.ts</pre>
+<h2>{T('Download results', 'دانلود نتایج')}</h2>
+<ul><li><a href="{up}benchmark/data/slim-synthetic-result.json">slim-synthetic-result.json</a></li><li><a href="{up}benchmark/data/brake-synthetic.json">brake-synthetic.json</a> · <a href="{up}benchmark/data/brake-synthetic-result.txt">brake-synthetic-result.txt</a></li>
+<li><a href="{REPO}/blob/main/docs/BENCHMARK.md">BENCHMARK.md</a> · <a href="{REPO}/tree/main/evidence">evidence/</a></li></ul>
+<p>{T('A CI test fails if the published slim result drifts from the current source.', 'اگر نتیجهٔ منتشرشده با سورس فعلی ناهمگام شود، تست CI شکست می‌خورد.')}</p>"""
+    return """<!doctype html><html lang="%s" dir="%s"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>%s | ARA Gateway</title><style>
+:root{color-scheme:light;--ink:#112531;--teal:#086e78}*{box-sizing:border-box}body{margin:0;background:#f5f8fa;color:var(--ink);font:17px/1.8 system-ui,"Vazirmatn",sans-serif}header{background:#091621;color:#fff;padding:1.3rem max(1.25rem,calc((100vw - 980px)/2))}header a{color:#63e5da}main{max-width:980px;margin:auto;padding:2rem 1.25rem 5rem}article{background:white;border:1px solid #dbe6e8;border-radius:20px;padding:clamp(1.3rem,4vw,3.5rem)}h1{font-size:clamp(2rem,5vw,3rem);margin-top:0;line-height:1.3}h2{margin-top:2.3rem;font-size:1.35rem}a{color:var(--teal);overflow-wrap:anywhere}table{border-collapse:collapse;width:100%%;font-size:.92em}th,td{border-bottom:1px solid #dbe6e8;padding:.6rem;text-align:start;vertical-align:top}code,pre{background:#eaf3f3;border-radius:4px;padding:.1rem .25rem;overflow-wrap:anywhere;font-size:.88em}pre{padding:1rem;overflow:auto}
+</style></head><body><header><a href="%s">ARA Gateway</a></header><main><article>%s</article></main></body></html>""" % (lang, "rtl" if fa else "ltr", title, up, body)
+
+
 if __name__ == "__main__":
     for lang, rel in (("en", "index.html"), ("fa", "fa/index.html")):
         path = os.path.join(ROOT, rel)
@@ -493,6 +587,17 @@ if __name__ == "__main__":
         with open(path, "w", encoding="utf-8") as f:
             f.write(build(lang))
         print("wrote", rel)
+
+    for lang, rel in (("en", "benchmark/index.html"), ("fa", "fa/benchmark/index.html")):
+        path = os.path.join(ROOT, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(benchmark_page(lang))
+        print("wrote", rel)
+    data = os.path.join(ROOT, "benchmark", "data")
+    os.makedirs(data, exist_ok=True)
+    for name in ("slim-synthetic-result.json", "brake-synthetic.json", "brake-synthetic-result.txt"):
+        shutil.copyfile(os.path.join(ROOT, "..", "evidence", name), os.path.join(data, name))
 
     for lang, rel in (("en", "trust/index.html"), ("fa", "fa/trust/index.html")):
         path = os.path.join(ROOT, rel)

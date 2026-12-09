@@ -33,6 +33,7 @@ vi.mock('../src/platform/log', () => ({
   default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 vi.mock('../src/platform/keystore', () => ({
+  keyringProtectionMode: () => 'plain',
   encryptModels: (m: unknown[]) => m,
   decryptModels: (m: unknown[]) => m,
   isDecryptionFailure: (v: unknown) => v === 'DECRYPTION_FAILED' || v === 'DECRYPTION_FAILED_STORAGE_UNAVAILABLE',
@@ -864,5 +865,29 @@ describe('context-overflow recovery (auto-switch instead of agent termination)',
     } finally {
       fs.rmSync(settingsPath, { force: true });
     }
+  });
+});
+
+describe('429 RESOURCE_EXHAUSTED quota failover across requests', () => {
+  it('one hard-quota 429 puts the model on cooldown, so the NEXT request skips it', async () => {
+    const A = mk('model-a');
+    const B = mk('model-b');
+    const C = mk('model-c');
+    // Request 1: B is the primary and answers with a Google-style quota error.
+    let n = 0;
+    responder = () => (n++ === 0
+      ? { status: 429, body: '{"error":{"code":429,"status":"RESOURCE_EXHAUSTED","message":"Resource has been exhausted (e.g. check quota)."}}' }
+      : { status: 200, body: OK });
+    handleCustomModelRequest(fakeRes(), B, { contents: [] } as never, false, 0, [C]);
+    await flush();
+    expect(smartHealth.isOpen(healthKey(B))).toBe(true);
+    // Request 2: A fails with 401; B (exhausted) is skipped, C is dialed.
+    dials.length = 0;
+    let m = 0;
+    responder = () => (m++ === 0 ? { status: 401, body: '{"error":{}}' } : { status: 200, body: OK });
+    handleCustomModelRequest(fakeRes(), A, { contents: [] } as never, false, 0, [B, C]);
+    await flush();
+    expect(dials.some((d) => d.body.includes('model-b'))).toBe(false);
+    expect(dials.some((d) => d.body.includes('model-c'))).toBe(true);
   });
 });

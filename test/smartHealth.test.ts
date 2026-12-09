@@ -69,3 +69,30 @@ describe('HealthMonitor', () => {
     expect(h.isOpen('m')).toBe(false);
   });
 });
+
+describe('reportQuotaExhausted', () => {
+  it('opens the breaker at once, honouring Retry-After within [30 s, 300 s]', () => {
+    const h = new HealthMonitor();
+    const t0 = Date.now();
+    h.reportQuotaExhausted('m');
+    expect(h.isOpen('m')).toBe(true);
+    h.reportQuotaExhausted('long', 3_600_000);
+    h.reportQuotaExhausted('short', 1_000);
+    // internal clamp: verify through time travel
+    const real = Date.now;
+    try {
+      Date.now = () => t0 + 31_000; expect(h.isOpen('short')).toBe(false); expect(h.isOpen('long')).toBe(true);
+      Date.now = () => t0 + 301_000; expect(h.isOpen('long')).toBe(false);
+    } finally { Date.now = real; }
+    h.reportSuccess('m', 10);
+    expect(h.isOpen('m')).toBe(false);
+  });
+});
+
+describe('Google RESOURCE_EXHAUSTED bodies are hard quota', () => {
+  it('matches the gRPC status name and the "has been exhausted" message', () => {
+    expect(shouldSwitchBody(429, '{"error":{"code":429,"status":"RESOURCE_EXHAUSTED"}}').reason).toBe('quota exhausted');
+    expect(shouldSwitchBody(429, '{"error":{"message":"Resource has been exhausted (e.g. check quota)."}}').reason).toBe('quota exhausted');
+    expect(shouldSwitchBody(429, '{"error":{"message":"slow down"}}').reason).toBe('rate limited');
+  });
+});

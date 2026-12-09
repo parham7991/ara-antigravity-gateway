@@ -29,6 +29,16 @@ Commands
   doctor             Diagnose the installation                      (--json)
   start              Run the gateway in the foreground
       --no-google-fallback   experimental: reject unmatched Google proxy routes
+      --enterprise-gateway   experimental: Antigravity Enterprise Gateway mode
+                             (implies --no-google-fallback; requires the
+                             unified key as Authorization: Bearer)
+  enterprise-config  Write admin_settings.json + gateway.env for this gateway
+      --out <dir>        output directory (default ./ara-enterprise-gateway)
+      --models <a,b>     model ids to list (default: configured models)
+  keyring status     Show how keys are stored (formats only, no secrets)
+  keyring protect    Stop the gateway first. Re-encrypt legacy Base64 credentials,
+                     wrap a plaintext keyring with DPAPI (Windows) and encrypt
+                     the Unified API key at rest      (--no-backup)
   stop               Stop a running gateway
   status             Show gateway status
   dashboard          Open the model dashboard in the browser
@@ -49,7 +59,7 @@ export function parseArgs(argv: string[]): Args {
     if (a.startsWith('--')) {
       const [k, v] = a.slice(2).split('=', 2);
       if (v !== undefined) flags[k] = v;
-      else if (argv[i + 1] && !argv[i + 1].startsWith('-') && ['port', 'target', 'n'].includes(k)) flags[k] = argv[++i];
+      else if (argv[i + 1] && !argv[i + 1].startsWith('-') && ['port', 'target', 'n', 'out', 'models'].includes(k)) flags[k] = argv[++i];
       else flags[k] = true;
     } else if (a === '-n' && argv[i + 1]) flags.n = argv[++i];
     else if (a === '-h') flags.help = true;
@@ -120,7 +130,8 @@ async function cmdRepair(flags: Args['flags']): Promise<void> {
 }
 
 async function cmdStart(flags: Args['flags']): Promise<void> {
-  if (flags['no-google-fallback']) process.env.ARA_EXPERIMENTAL_NO_GOOGLE_FALLBACK = '1';
+  if (flags['no-google-fallback'] || flags['enterprise-gateway']) process.env.ARA_EXPERIMENTAL_NO_GOOGLE_FALLBACK = '1';
+  if (flags['enterprise-gateway']) process.env.ARA_ENTERPRISE_GATEWAY = '1';
   process.env.ARA_PORT = String(portOf(flags));
   if (!process.env.ARA_PARENT_PID) process.env.ARA_RESIDENT = '1';
   // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -185,6 +196,38 @@ export async function main(argv: string[]): Promise<number> {
       case 'logs':
         cmdLogs(flags);
         break;
+      case 'enterprise-config': {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const { writeEnterpriseConfig } = require('./gateway/enterpriseConfig') as typeof import('./gateway/enterpriseConfig');
+        const out = typeof flags.out === 'string' ? flags.out : path.resolve('ara-enterprise-gateway');
+        const models = typeof flags.models === 'string' ? flags.models.split(',').map((m) => m.trim()).filter(Boolean) : undefined;
+        const r = writeEnterpriseConfig({ outDir: out, port: portOf(flags), models });
+        console.log(`Wrote ${r.files.join(', ')} (${r.models.length} model(s)).`);
+        console.log('gateway.env contains your local unified key: keep it private (owner-only permissions where supported).');
+        console.log('Start the gateway with: ara start --enterprise-gateway');
+        break;
+      }
+      case 'keyring': {
+        const sub = argv.filter((a) => !a.startsWith('-'))[1] || 'status';
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const km = require('./platform/keyMigration') as typeof import('./platform/keyMigration');
+        if (sub === 'status') {
+          const st = km.keyStatus();
+          console.log(`Keyring:          ${st.keyring}${st.keyring === 'plain' && S.isWindows ? '  (run "ara keyring protect")' : ''}`);
+          console.log(`Unified API key:  ${st.unifiedKey}`);
+          console.log(`Legacy Base64 model credentials: ${st.legacyFallbackModels}`);
+          console.log(`Unencrypted model credentials:   ${st.plaintextModels}`);
+          console.log(`Phone token legacy Base64:       ${st.phoneLegacyFallback ? 'yes (use scripts/phone-migration.cjs)' : 'no'}`);
+          break;
+        }
+        if (sub !== 'protect') throw new UserError(`Unknown keyring command: ${sub}`, 'Use "ara keyring status" or "ara keyring protect".');
+        const h = await S.getHealth(portOf(flags));
+        if (h) throw new UserError('A gateway is running on this port.', 'Stop every ARA gateway ("ara stop"), then run "ara keyring protect" again.');
+        const steps = km.protectAll({ keepBackup: !flags['no-backup'], workDir: path.join(path.dirname(dataFile('x')), 'migrations') });
+        console.log(steps.length ? steps.join('\n') : 'Nothing to change.');
+        console.log('Private migration copies may contain plaintext secrets; keep or delete them deliberately.');
+        break;
+      }
       case 'version':
       case '-v':
         console.log(appVersion());

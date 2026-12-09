@@ -386,6 +386,11 @@ const routingContexts = new WeakMap<http.ServerResponse, RoutingContext>();
 // clients (google-genai SDK, Antigravity CLI via GOOGLE_GEMINI_BASE_URL)
 // parse top-level candidates and read a wrapper as an empty reply.
 const geminiEnvelopeRoutes = new WeakSet<http.ServerResponse>();
+/** Gemini wire-protocol routes that Enterprise Gateway clients call. */
+export function isEnterpriseGatewayRoute(routePath: string): boolean {
+  return routePath === '/v1beta/models' || routePath.startsWith('/v1beta/') || routePath.startsWith('/v1/models/');
+}
+
 function markGeminiEnvelope(res: http.ServerResponse): void {
   geminiEnvelopeRoutes.add(res);
 }
@@ -1616,6 +1621,7 @@ export function handleCustomModelRequest(
           smartHealth.reportFailure(healthKey(model));
           // Part 3: hard-quota bodies skip the retry budget entirely.
           const verdict = shouldSwitchBody(apiRes.statusCode, errorBody);
+          if (verdict.reason === 'quota exhausted') smartHealth.reportQuotaExhausted(healthKey(model), parseRetryAfter(apiRes.headers));
           if (apiRes.statusCode === 429 && parseRetryAfter(apiRes.headers) > 0) {
             fallbacks = fallbacks.filter((f) => !sameRateLimitIdentity(model, f));
           }
@@ -1916,6 +1922,7 @@ export function handleCustomModelRequest(
           log.error(`[Proxy] API error (${apiRes.statusCode}) for ${model.name}`);
           smartHealth.reportFailure(healthKey(model));
           const verdict = shouldSwitchBody(apiRes.statusCode, body);
+          if (verdict.reason === 'quota exhausted') smartHealth.reportQuotaExhausted(healthKey(model), parseRetryAfter(apiRes.headers));
           // "Prompt too long" is a 400 the router CAN fix: compact, then rotate.
           if (recoverContextOverflow('API error', apiRes.statusCode!, body)) return;
           // Part 2: switchable failures rotate the chain; client errors fail fast.
@@ -2930,6 +2937,19 @@ function handleRequest(req: http.IncomingMessage, res: http.ServerResponse): voi
       res.writeHead(404, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: { message: 'No configured route for this request.' } }));
       return;
+    }
+
+    // Enterprise Gateway mode (Antigravity AGY_LLM_GATEWAY_* / admin_settings.json):
+    // the client sends the gateway key as a bearer token. Gemini-shaped
+    // routes require the local unified key; the key is never forwarded.
+    if (process.env.ARA_ENTERPRISE_GATEWAY === '1' && isEnterpriseGatewayRoute(routePath)) {
+      if (!hasUnifiedKey(req.headers as Record<string, string | string[] | undefined>)) {
+        res.writeHead(401, { 'Content-Type': 'application/json', 'WWW-Authenticate': 'Bearer' });
+        res.end(JSON.stringify({ error: { code: 401, status: 'UNAUTHENTICATED', message: 'Invalid or missing ARA gateway API key.' } }));
+        return;
+      }
+      delete req.headers.authorization;
+      delete req.headers['x-api-key'];
     }
 
     // 0. Dashboard UI + model management API (must run before the /models

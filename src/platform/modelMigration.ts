@@ -18,6 +18,14 @@ export function privateWrite(file: string, data: Buffer): void {
   if (!fs.readFileSync(file).equals(data)) throw new Error('Written copy verification failed; retain the output directory for review.');
 }
 export function validateRing(raw: Buffer): void {
+  // A DPAPI-protected keyring is accepted on Windows only; loadKey() unwraps
+  // it for the same Windows user and fails closed otherwise.
+  const trimmed = raw.toString('utf8').trim();
+  if (trimmed.startsWith('dpapi1:')) {
+    if (process.platform !== 'win32') throw new Error('A DPAPI-protected keyring can only be migrated on Windows by the same user.');
+    if (!/^dpapi1:[A-Za-z0-9+/]+={0,2}$/.test(trimmed)) throw new Error('A valid existing keyring is required; no replacement key was created.');
+    return;
+  }
   const text = raw.toString('utf8').trim().replace(/\s/g, '').replace(/-/g, '+').replace(/_/g, '/');
   const decoded = Buffer.from(text, 'base64');
   if (!/^[A-Za-z0-9+/]{43}=?$/.test(text) || decoded.length !== 32 || decoded.toString('base64').replace(/=+$/, '') !== text.replace(/=+$/, '')) {

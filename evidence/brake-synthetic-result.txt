@@ -1,0 +1,6 @@
+PASS force-push: expected=ask observed=ask
+PASS delete-branch: expected=ask observed=ask
+PASS status: expected=no-match observed=no-match
+PASS mentions-shutdown: expected=no-match observed=no-match
+PASS custom-deny: expected=deny observed=deny
+Synthetic fixture only: 5/5 matched; not a safety benchmark.

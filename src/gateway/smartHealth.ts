@@ -45,7 +45,7 @@ export function shouldSwitch(status?: number, err?: Error): SwitchVerdict {
  * budget - switch immediately. Snippets are matched, never logged.
  */
 const QUOTA_PATTERN =
-  /quota\s*(?:exceeded|exhausted)|rate\s*limit\s*(?:exceeded|reached|hit)|resource\s*exhausted|too many requests|daily\s*limit|(?:tokens?|requests?)\s*per\s*minute|insufficient\s*(?:quota|credits?)|capacity|temporarily unavailable|exceeded your current quota/i;
+  /quota\s*(?:exceeded|exhausted)|rate\s*limit\s*(?:exceeded|reached|hit)|resource[\s_]*(?:has\s+been\s+)?exhausted|too many requests|daily\s*limit|(?:tokens?|requests?)\s*per\s*minute|insufficient\s*(?:quota|credits?)|capacity|temporarily unavailable|exceeded your current quota/i;
 
 /**
  * Body snippets meaning the request does not fit the model's context window.
@@ -144,6 +144,21 @@ export class HealthMonitor {
       const backoff = Math.min(BASE_BACKOFF_MS * 2 ** (e.fails - FAILS_TO_OPEN), MAX_BACKOFF_MS);
       e.openUntil = Date.now() + backoff;
     }
+  }
+
+  /**
+   * Hard quota exhaustion (429 RESOURCE_EXHAUSTED, "quota exceeded", ...):
+   * open the breaker immediately instead of after FAILS_TO_OPEN failures, so
+   * the next requests skip the exhausted model at once (quota failover across
+   * requests). Duration follows Retry-After when the provider sends one,
+   * clamped to [BASE_BACKOFF_MS, MAX_BACKOFF_MS]. In-memory only; a restart
+   * forgets it, and a provider-wide limit can still affect other models.
+   */
+  reportQuotaExhausted(key: string, retryAfterMs = 0): void {
+    const e = this.entry(key);
+    e.fails = Math.max(e.fails, FAILS_TO_OPEN);
+    const ms = Math.min(Math.max(retryAfterMs, BASE_BACKOFF_MS), MAX_BACKOFF_MS);
+    e.openUntil = Math.max(e.openUntil, Date.now() + ms);
   }
 
   /** Test hook. */

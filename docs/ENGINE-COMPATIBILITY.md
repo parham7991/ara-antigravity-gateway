@@ -14,6 +14,20 @@ This page distinguishes the **unreleased source on `main`** from the `v3.7.0` Wi
 | Main, OpenAI and Anthropic translation | Unit fixtures for request/response/streaming and tools (`openai.test.ts`, `anthropic.test.ts`, `toolSchema.test.ts`) | Not all provider dialects, models or complex tools; fixture schema is not a live compatibility guarantee. |
 | Main, Google and Ollama paths | Endpoint and selected translation/registry fixtures | Live service, credentials, streaming and specific versions not established by these fixtures. |
 | Windows `v3.7.0` ZIP | Archive inspected, downloaded SHA-256 compared with release API; Windows CI fixture tests for main | Not proof of the release's behavior on a given Windows/Antigravity/provider version. The new fixes are not in the ZIP. |
+| Main, Enterprise Gateway mode, official Antigravity CLI `agy` **1.5.27** (Linux x64, sha512-verified), loopback-only namespace, fake provider | Correct key → exit 0 `fixture-pong`; wrong key → exit 3 / 401; provider saw only its own key; `test/enterprise-gateway.e2e.test.ts` | App/IDE, Windows, macOS, real providers, tools. See [Enterprise Gateway](ENTERPRISE-GATEWAY.md). |
+
+### Antigravity version matrix
+
+A clean run on at least three Antigravity versions is the exit criterion for the Enterprise Gateway beta. Status:
+
+| Antigravity build | Obtainable here | Enterprise Gateway mode | Patching installer path |
+|---|---|---|---|
+| `agy` CLI 1.5.27 (Linux x64) | Yes, from the official installer manifest | **Pass** (fixture, 2026-12-09) | n/a (CLI is not patched) |
+| Older `agy` CLI builds | No: the release bucket listing returns 401 and the manifest only names the current build | Not tested | n/a |
+| Antigravity App ≥ 2.15 (Windows/macOS/Linux) | Not in this sandbox (desktop, sign-in required) | Not tested | User report only (version unknown) |
+| Antigravity IDE / ACP clients | Not in this sandbox | Not tested | Not tested |
+
+Rows are added only from recorded runs. To contribute one, run the "Check" step of the [Enterprise Gateway guide](ENTERPRISE-GATEWAY.md) with a fake or low-cost provider and include the client version, OS, command, exit code and a redacted gateway log.
 
 ## Antigravity update: documented hook shapes and native API keys
 
@@ -36,6 +50,13 @@ The declared runtime minimum is Node.js 18.17. Newer main checks the full stable
 - Main parses `Retry-After` delta-seconds or HTTP-date and waits inline only up to eight seconds. For a 429 with a valid positive wait it skips fallback models using the same URL origin and identical configured key **for that request**. That is a conservative heuristic: different keys or origins can still share an account or limit, and a missing/invalid header is not covered. It does not retain a provider cooldown across requests. A model-specific limit may be more granular. Read provider policies, stop or wait when required; this is not complete rate-limit enforcement.
 - If a stream times out or the upstream disconnects **after output is committed**, main does not append an alternative answer. It sends an SSE error event and closes; HTTP status is already committed, and clients may display that event differently. Before output, an eligible bounded retry or fallback may occur. A provider can already have processed or billed a failed/cancelled attempt. A clean, no-content upstream response with no usable fallback/retry produces HTTP 502 on main rather than a fabricated successful response. These behavior changes are not in `v3.7.0`.
 - A user-initiated disconnect prevents scheduled retries from starting, but does not prove the provider cancelled work already received. Tool-call translation depends on provider dialect; incomplete buffered OpenAI-style calls are discarded on a timed-out stream in the tested path.
+
+## 429 / RESOURCE_EXHAUSTED quota failover on main
+
+- A body that clearly says the quota is gone counts as **hard quota exhaustion**: Google's `RESOURCE_EXHAUSTED` / "Resource has been exhausted", "quota exceeded", "insufficient credits", tokens/requests per minute, and similar. It skips same-model retries and switches to the next model in the chain at once. Previously the literal `RESOURCE_EXHAUSTED` was not recognized.
+- That model's circuit breaker also opens **immediately**, for Retry-After clamped to 30–300 s (30 s when no header is sent). Later requests skip it as a fallback and the Auto router ranks it down until the cooldown ends or a request succeeds. An ordinary 429 still needs three failures before the breaker opens.
+- If every remaining fallback is cooling down, they are dialled anyway rather than failing. A model you pinned as the primary is still tried first.
+- The cooldown is in memory only (a restart forgets it). It is keyed per model, so another model on the same account can hit the same limit. This is not quota accounting: watch the provider dashboard. Tests: `test/smartHealth.test.ts`, `test/rotation.test.ts` ("quota failover across requests").
 
 ## Provider-test and compaction review on newer main
 

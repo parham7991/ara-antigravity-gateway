@@ -9,3 +9,8 @@ it('reproduces only a bounded synthetic slim-prompt measurement', () => {
   expect(a.selectedRuleRetained).toBe(true); expect(a.allFixturePathsRetained).toBe(true);
   expect(a.limitation).toContain('no real user data');
 });
+it('keeps the published evidence/slim-synthetic-result.json in sync with the current source', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const published = JSON.parse(require('node:fs').readFileSync(require('node:path').resolve('evidence/slim-synthetic-result.json'), 'utf8'));
+  expect(published).toEqual(JSON.parse(JSON.stringify(run(slimPromptText))));
+});

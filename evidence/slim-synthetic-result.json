@@ -1,0 +1,14 @@
+{
+  "dataset": "generated-fictional-skills-v1",
+  "inputSha256": "6c3dd536bf032a6f354f3da345be45b67b242d3c95a807dfaafd5989e6d7abb1",
+  "blocks": [
+    "skills"
+  ],
+  "beforeUtf16CodeUnits": 20515,
+  "afterUtf16CodeUnits": 3075,
+  "beforeUtf8Bytes": 20515,
+  "afterUtf8Bytes": 3075,
+  "selectedRuleRetained": true,
+  "allFixturePathsRetained": true,
+  "limitation": "Synthetic selected markers only; no real user data, token count, cost, model quality, or historical benchmark reproduced."
+}

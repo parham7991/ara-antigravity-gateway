@@ -122,9 +122,16 @@
         <p class="hero__kicker"><span class="dot" aria-hidden="true"></span>A local gateway by ARA Team</p>
         <h1 id="hero-h">Your models.<br><span class=hero-accent>Your rules.</span><br>Inside Antigravity.</h1>
         <p class="hero__lead">A local gateway can add configured providers to Antigravity and ask before some risky commands. Compatibility varies by version, provider and model.</p>
-        <div class="btn-row"><a class="btn btn--primary" href="https://github.com/parham7991/ara-antigravity-gateway/releases/latest">Download for Windows<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a><a class="btn btn--secondary" href="#demo">Explore the dashboard</a></div>
+        <div class="btn-row"><a class="btn btn--primary" href="https://github.com/parham7991/ara-antigravity-gateway/releases/latest">Download for Windows<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a><a class="btn btn--secondary" href="#video">Watch: download to first reply (90 s)</a></div>
+        <p class="hero-alt"><a href="https://github.com/parham7991/ara-antigravity-gateway/blob/main/docs/PORTABLE-CLI.md">macOS / Linux: experimental CLI (source build) →</a> · <a href="#demo">Explore the dashboard</a></p>
+        <dl class="hero-proof" aria-label="Key numbers with sources">
+          <div><dt><bdi dir="ltr">65,567 → 34,339</bdi><small> chars (−48%)</small><sup><a href="benchmark/#n1">1</a></sup></dt><dd>Slim prompt, Antigravity 2.38 system prompt</dd></div>
+          <div><dt><bdi dir="ltr">~43.5K → ~17.5K</bdi><small> tokens</small><sup><a href="benchmark/#n2">2</a></sup></dt><dd>Slim history, one long live chat</dd></div>
+          <div><dt><bdi dir="ltr">25 rules · 1,476</bdi><small> commands replayed</small><sup><a href="benchmark/#n3">3</a></sup></dt><dd>Command brake; rules exported from source</dd></div>
+        </dl>
+        <p class="hero-proof__note">1–3: figures from historical release notes, not independently reproduced; the 25 rules are testable below. Reproducible synthetic evidence and method: <a href="benchmark/">benchmarks & methodology</a>.</p>
         <div class="hero-providers" aria-label="Example providers"><span>Claude</span><span>DeepSeek</span><span>Kimi</span><span>Ollama</span><span>+ API</span></div>
-        <div class="hero__signature"><span>LOCAL FIRST</span><i></i><span>OPEN SOURCE</span><i></i><span>WINDOWS</span></div>
+        <div class="hero__signature"><span>LOCAL FIRST</span><i></i><span>OPEN SOURCE</span><i></i><span>WINDOWS</span><i></i><span>MACOS/LINUX CLI: EXPERIMENTAL</span></div>
       </div>
       <div class="hero__media span-6 start-7 route-stage" data-scene="loading">
         <div class="route-stage__top"><span>A local gateway for Antigravity</span><span>ARA / 3.7</span></div>
@@ -145,6 +152,12 @@
   <div class="product-rail" aria-label="Product highlights"><div class="wrap product-rail__inner">
     <span><b>✳</b> Your model providers</span><span><b>↗</b> Smart routing</span><span><b>◇</b> Built-in guards</span><span><b>⌘</b> Runs locally</span>
   </div></div>
+
+  <section class="section video-section" id="video" aria-labelledby="video-h"><div class="wrap">
+    <div class="workspace-heading"><div><p class="micro-label">90 SECONDS</p><h2 id="video-h">From download<br>to first reply.</h2></div><p>A silent, captioned recording of a fixture run: the real Antigravity CLI (agy 1.5.27, Linux) talking to ARA main in Enterprise Gateway mode, answered by a local fake provider. The Antigravity app/IDE, Windows and macOS were not part of this run.</p></div>
+    <div class="video-frame"><video controls preload="none" playsinline width="1280" height="720" poster="assets/video/first-reply-poster.png" aria-describedby="video-h"><source src="assets/video/first-reply-90s.webm" type="video/webm">Your browser cannot play WebM. <a href="assets/video/first-reply-90s.webm">Download the video</a></video></div>
+    <p class="t-small muted">Recorded fixture, not a live provider. Terminal output is taken from the run log and ARA main; long lines are wrapped, some lines and the test wrapper are omitted, and the dashboard scene uses sample data. <a class="link" href="https://github.com/parham7991/ara-antigravity-gateway/blob/main/tools/launch-video/render_first_reply.py">Render script</a> · <a class="link" href="https://github.com/parham7991/ara-antigravity-gateway/blob/main/docs/ENTERPRISE-GATEWAY.md">Enterprise Gateway guide</a></p>
+  </div></section>
 
   <section class="section workspace-section" id="workspace" aria-labelledby="workspace-h"><div class="wrap">
     <div class="workspace-heading"><div><p class="micro-label">ONE WORKSPACE, MORE CONTROL</p><h2 id="workspace-h">Everything between<br>you and your models.</h2></div><p>Bring your own models into Antigravity, decide how requests move, and keep the controls close at hand.</p></div>
@@ -245,8 +258,8 @@
 
   <section class="section statement ground-inverse" id="tested" aria-labelledby="tested-h">
     <div class="wrap"><h2 id="tested-h">Know what the demo tests</h2>
-      <p class="mo-la__sub">The rule tester uses rules exported from the current source. It is a simulation, not proof that every command will be caught or that the release behaves identically. Historical replay numbers cannot be independently reproduced from this repository.</p>
-      <p><a href="trust/">Read the evidence and limitations →</a></p>
+      <p class="mo-la__sub">The rule tester uses rules exported from the current source. It is a simulation, not proof that every command will be caught or that the release behaves identically. Historical replay numbers cannot be independently reproduced from this repository; a reproducible synthetic subset is in evidence/ (5 hand-authored cases, 5/5 expected labels).</p>
+      <p><a href="benchmark/">Reproduce the synthetic evidence →</a> · <a href="trust/">Read the evidence and limitations →</a></p>
     </div>
   </section>
 
@@ -279,9 +292,10 @@
       <div class="grid grid--top">
         <div class="span-5 stack-6">
           <h2 id="install-h">Install in 3 steps</h2>
-          <p class="t-small">Desktop installation modifies the Antigravity runtime, which Google terms prohibit. Restoration can fail. Read the terms and trust page before installing. <a href="trust/">Read risks and evidence</a></p>
+          <p class="t-small">Desktop installation modifies the Antigravity runtime, which Google terms prohibit. Restoration can fail. Read the terms and trust page before installing. <a href="trust/">Read risks and evidence</a> · <a href="https://github.com/parham7991/ara-antigravity-gateway/blob/main/docs/ANTIVIRUS.md">Antivirus or SmartScreen warning?</a></p>
           <p><a class="link" href="https://github.com/parham7991/ara-antigravity-gateway/blob/main/docs/QUICKSTART.md">Full first-run guide and recovery →</a></p>
-          <p class="t-small">Before installing v3.7.0, check the selected port is free: the installer can terminate an unrelated listener named node.exe. Save your work and read the full guide.</p>
+          <p class="t-small">Before installing v3.7.0, check the selected port is free: the installer can terminate an unrelated listener named node.exe. Save your work and read the full guide. Current main no longer kills processes by name.</p>
+          <p class="t-small">macOS / Linux: the desktop installer is Windows-only; an experimental standalone CLI can be built from source. <a href="https://github.com/parham7991/ara-antigravity-gateway/blob/main/docs/PORTABLE-CLI.md">Portable CLI guide</a></p>
           <ol class="steps">
             <li><b>Download the zip</b><span>From the latest release on GitHub. Extract it anywhere.</span></li>
             <li><b>Run install.bat</b><span>It attempts to back up and patch Antigravity; review the output and risks.</span></li>
@@ -317,7 +331,7 @@
             <div class="faq__item"><h3>Is it free?</h3><p>ARA is open source under Apache-2.0. Providers set their own prices and limits; verify current charges with them.</p></div>
             <div class="faq__item"><h3>Does it change how Gemini works?</h3><p>Google traffic is forwarded to Google, but some responses can be modified. Gateway guards mainly target added models; the optional tool hook can affect any model.</p></div>
             <div class="faq__item"><h3>Is it allowed by Antigravity's terms?</h3><p>Google&#x27;s terms prohibit modifying or bypassing the Antigravity runtime. ARA currently modifies its files. Violations may suspend Antigravity access, with an appeal path. Read the official terms before installing.</p></div>
-            <div class="faq__item"><h3>Where are my API keys stored?</h3><p>Keys are stored in ~/.ara and normally encrypted with AES-256-GCM. If encryption is unavailable, the v3.7.0 release can fall back to reversible Base64; newer main rejects new writes. The local keyring does not protect against malware running as your user.</p></div>
+            <div class="faq__item"><h3>Where are my API keys stored?</h3><p>Keys are stored in ~/.ara and normally encrypted with AES-256-GCM. If encryption is unavailable, the published v3.7.0 ZIP can fall back to reversible Base64. Current main never writes Base64 fallback, protects new Windows keyrings and the Unified API key with DPAPI by default, and offers &#x27;ara keyring protect&#x27; to migrate older files. The local keyring does not protect against malware running as your user.</p></div>
             <div class="faq__item"><h3>Does my data stay on my PC?</h3><p>The gateway runs locally, but a hosted model receives the prompts and context you send to it. Data handling depends on the provider; a local model can keep inference on your device, but other Antigravity interactions may reach Google. Review Google settings and terms.</p></div>
             <div class="faq__item"><h3>What happens when Antigravity updates?</h3><p>An update can replace patched files. Repair may reapply them, but compatibility and restoration are not guaranteed; check backups and output.</p></div>
         </div>
@@ -331,7 +345,7 @@
     <div class="closing__cta close--type">
       <div class="section-head">
         <h2 id="close-h">Add your first model</h2>
-        <p>Version 3.7.0, free and open source under Apache-2.0.</p>
+        <p>Latest release 3.7.0, free and open source under Apache-2.0.</p>
       </div>
       <a class="btn btn--primary btn--xl btn--wide" href="https://github.com/parham7991/ara-antigravity-gateway/releases/latest">Download for Windows<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
     </div>
@@ -343,7 +357,7 @@
           <div class="parent-brand"><img src="assets/branding/ara-team.svg" alt="" width="32" height="32"><div><strong>ARA TM</strong><span>The team behind the gateway</span></div></div>
         </div>
         <div class="span-2 footer__col"><h3>Product</h3><ul><li><a href="#guards">Guards</a></li><li><a href="#brake">Brake</a></li><li><a href="#steering">Steering</a></li></ul></div>
-        <div class="span-2 footer__col"><h3>Project</h3><ul><li><a href="https://github.com/parham7991/ara-antigravity-gateway">GitHub</a></li><li><a href="https://github.com/parham7991/ara-antigravity-gateway/releases">Releases</a></li><li><a href="https://github.com/parham7991/ara-antigravity-gateway/blob/main/CHANGELOG.md">Changelog</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Project</h3><ul><li><a href="https://github.com/parham7991/ara-antigravity-gateway">GitHub</a></li><li><a href="https://github.com/parham7991/ara-antigravity-gateway/releases">Releases</a></li><li><a href="https://github.com/parham7991/ara-antigravity-gateway/blob/main/CHANGELOG.md">Changelog</a></li><li><a href="benchmark/">Benchmarks</a></li></ul></div>
         <div class="span-2 footer__col"><h3>Guides</h3><ul><li><a href="https://github.com/parham7991/ara-antigravity-gateway/blob/main/README.md">README</a></li><li><a href="https://github.com/parham7991/ara-antigravity-gateway/blob/main/README.fa.md" lang="fa">راهنمای فارسی</a></li><li><a href="https://github.com/parham7991/ara-antigravity-gateway/blob/main/docs/ARCHITECTURE.md">Architecture</a></li></ul></div>
         <div class="span-2 footer__col"><h3>Help</h3><ul><li><a href="#install">Install</a></li><li><a href="#faq">Questions</a></li><li><a href="https://github.com/parham7991/ara-antigravity-gateway/issues">Report a bug</a></li></ul></div>
       </div>

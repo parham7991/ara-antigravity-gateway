@@ -8,6 +8,15 @@ it('guards candidate version and includes documentation and checksum in the rele
   expect(workflow).toContain('python3 scripts/check-release-docs.py');
   expect(workflow).toContain('python3 scripts/package-release.py');
   expect(workflow).toContain('python3 -m zipfile -t');
-  expect(workflow).toContain('sha256sum "${NAME}-win.zip" > SHA256SUMS');
+  expect(workflow).toContain('sha256sum "${NAME}-win.zip" "${NAME}-cli-experimental.tgz" > SHA256SUMS');
   expect(workflow).toContain('release/SHA256SUMS');
+});
+it('creates only a DRAFT release with reviewed notes and the experimental CLI tarball', () => {
+  const workflow = readFileSync('.github/workflows/release.yml', 'utf8');
+  expect(workflow).toContain('draft: true');
+  expect(workflow).not.toContain('generate_release_notes');
+  expect(workflow).toContain('body_path: docs/release-notes/${{ github.ref_name }}.md');
+  expect(workflow).toContain('test -s "$NOTES"');
+  expect(workflow).toContain('release/*.tgz');
+  expect(workflow).toContain('portable-cli-smoke.cjs');
 });

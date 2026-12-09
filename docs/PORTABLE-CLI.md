@@ -24,6 +24,22 @@ node bin/ara.js stop --port 50999
 
 Alternatively stop the foreground process with Ctrl+C. Choose an unused port; do not stop unrelated programs to free it. The identifying health/shutdown protocol is not authentication against a malicious local process. This gateway is intended for loopback, not exposure to an untrusted network.
 
+## Connect the Antigravity CLI (Enterprise Gateway mode, experimental)
+
+The standalone gateway can serve the official Antigravity CLI (`agy`) through Google's documented Enterprise Gateway settings, without modifying Antigravity:
+
+```sh
+node bin/ara.js start --enterprise-gateway --port 50999      # terminal 1
+node bin/ara.js enterprise-config --out ./ara-enterprise-gateway --port 50999
+source ./ara-enterprise-gateway/gateway.env && agy -p "hello" --model <your-model-id>
+```
+
+This was verified only with `agy` 1.5.27 on Linux x64 against a local fake provider; macOS and the Antigravity app/IDE are not verified. Full steps and limits: [Enterprise Gateway](ENTERPRISE-GATEWAY.md).
+
+## Release asset
+
+Future tagged releases attach `ara-antigravity-gateway-<version>-cli-experimental.tgz`, covered by `SHA256SUMS`. It is the same npm tarball as below, smoke-tested in CI, and **not** published to the npm registry. The published v3.7.0 release has no such asset. Install it with `npx --package=./<file>.tgz ara version` after verifying the checksum.
+
 ## Local `npx` package (not published)
 
 You can create and use an **unpublished local** npm tarball; it includes the built CLI and instructions, not `node_modules`. From the built checkout:
@@ -31,14 +47,14 @@ You can create and use an **unpublished local** npm tarball; it includes the bui
 ```sh
 npm pack
 # Replace with the actual absolute path printed by npm pack; do not use a public package name.
-npm_config_ignore_scripts=true npx --yes --package="/absolute/path/to/ara-antigravity-gateway-3.7.0.tgz" ara version
-npm_config_ignore_scripts=true npx --yes --package="/absolute/path/to/ara-antigravity-gateway-3.7.0.tgz" ara start --port 50999
+npm_config_ignore_scripts=true npx --yes --package="/absolute/path/to/ara-antigravity-gateway-3.8.0.tgz" ara version
+npm_config_ignore_scripts=true npx --yes --package="/absolute/path/to/ara-antigravity-gateway-3.8.0.tgz" ara start --port 50999
 ```
 
-`npx` may download runtime dependencies from the npm registry and use its cache; review the package and dependencies before use. An existing public package, if any, is not represented as this checkout. The `3.7.0` in the example is package metadata, **not** evidence this source matches the Windows v3.7.0 release. No binary signature is provided. Check the printed filename if the package version changes.
+`npx` may download runtime dependencies from the npm registry and use its cache; review the package and dependencies before use. An existing public package, if any, is not represented as this checkout. The version in the filename is package metadata, **not** evidence that a matching release was published. No binary signature is provided. Check the printed filename if the package version changes.
 
 ## Data, costs and removal
 
-By default configuration, logs and key material live under `~/.ara/gateway`; starting can import legacy config from `~/.gemini/antigravity` when corresponding ARA files are absent. Back up and inspect data before starting or removing anything. Hosted providers receive prompts and may charge for requests; the dashboard provider test is a real request. Encryption uses a local keyring and does not protect against malware with the same user access; the Unified API key can be plaintext. Never paste keys into issues or share unredacted logs. See the repository's trust/security docs.
+By default configuration, logs and key material live under `~/.ara/gateway`; starting can import legacy config from `~/.gemini/antigravity` when corresponding ARA files are absent. Back up and inspect data before starting or removing anything. Hosted providers receive prompts and may charge for requests; the dashboard provider test is a real request. Encryption uses a local keyring and does not protect against malware with the same user access; on main the Unified API key is stored encrypted, and older plaintext keys can be migrated with `ara keyring protect` ([key protection](KEY-PROTECTION.md)). Never paste keys into issues or share unredacted logs. See the repository's trust/security docs.
 
 Stop the gateway first. Deleting a source checkout or npm tarball does **not** delete `~/.ara/gateway`, any npm cache, or legacy data. Remove those separately only after reviewing/backing up what you want to keep; no automatic uninstall is provided for this standalone mode. Never run the Windows patch uninstall on macOS/Linux.

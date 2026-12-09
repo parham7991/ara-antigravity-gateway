@@ -8,9 +8,10 @@ import { dpapiKey } from './dpapi';
  * Local API-key store.
  *
  * Keys are encrypted at rest with AES-256-GCM. The data key lives in
- * ~/.ara/gateway/keyring.key (owner-only permissions where supported). By
- * default the key is plaintext; experimental Windows opt-in can wrap a new
- * key with DPAPI. Legacy keys remain plaintext until explicitly migrated.
+ * ~/.ara/gateway/keyring.key (owner-only permissions where supported). On Windows new keyrings are DPAPI-protected by default
+ * (ARA_KEYRING_PROTECTION=plain opts out); elsewhere DPAPI is unavailable and
+ * the key file is owner-only. Legacy keys remain plaintext until explicitly
+ * migrated with `ara keyring protect`.
  * This keeps keys out of plain sight in custom_models.json, backups and screenshots; it is not a
  * defence against malware running as the same user.
  *
@@ -26,12 +27,34 @@ let cachedKey: Buffer | null = null;
 let cachedDiskValue: string | null = null;
 let keyRequiresReview = false;
 
-function keyPath(): string {
+/**
+ * Protection for newly created keyrings (and the Unified API key).
+ * Windows: DPAPI CurrentUser by default. Other platforms: no OS wrapper.
+ * Never silently degrades: an unavailable DPAPI fails closed.
+ */
+export function keyringProtectionMode(platform: NodeJS.Platform = process.platform, env: NodeJS.ProcessEnv = process.env): 'dpapi' | 'plain' {
+  const v = env.ARA_KEYRING_PROTECTION;
+  if (v === undefined || v === '') return platform === 'win32' ? 'dpapi' : 'plain';
+  if (v === 'dpapi' || v === 'plain') return v;
+  throw new Error('Unknown keyring protection mode.');
+}
+
+export function keyPath(): string {
   return process.env.ARA_KEYRING_FILE || dataFile('keyring.key');
 }
 
 /** Reject new-key creation when a known store could still require an old key. */
 function ensureNoOrphanedCredentials(): void {
+  const unifiedFile = process.env.ARA_UNIFIED_KEY_FILE || dataFile('unified_key.json');
+  try {
+    const text = fs.readFileSync(unifiedFile, 'utf8');
+    if (text.includes('"ara1:')) throw new Error('Missing keyring may be needed by the Unified API key.');
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') {
+      if (e instanceof Error && e.message.startsWith('Missing keyring')) throw e;
+      throw new Error('Existing credential store cannot be checked.');
+    }
+  }
   for (const name of ['custom_models.json', 'phone.json']) {
     const file = dataFile(name);
     let stat: fs.Stats;
@@ -105,8 +128,7 @@ function loadKey(createIfMissing = true): Buffer {
   }
   ensureNoOrphanedCredentials();
   const key = crypto.randomBytes(32);
-  const mode = process.env.ARA_KEYRING_PROTECTION || '';
-  if (mode && mode !== 'dpapi') throw new Error('Unknown keyring protection mode.');
+  const mode = keyringProtectionMode();
   const diskValue = mode === 'dpapi' ? `dpapi1:${dpapiKey(key, 'protect').toString('base64')}` : key.toString('base64');
   // Publish a fully written file without replacing an existing keyring.
   // On filesystems without same-directory hard links, fail closed.

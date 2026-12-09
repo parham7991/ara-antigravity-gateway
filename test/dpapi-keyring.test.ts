@@ -24,7 +24,7 @@ describe('explicit DPAPI keyring mode', () => {
     const wrapped = fs.readFileSync(ring, 'utf8');
     expect(wrapped).toMatch(/^dpapi1:[A-Za-z0-9+/]+={0,2}$/);
     expect(wrapped).not.toContain('synthetic-DPAPI-key');
-    resetKeyCache(); vi.stubEnv('ARA_KEYRING_PROTECTION', '');
+    resetKeyCache(); vi.stubEnv('ARA_KEYRING_PROTECTION', 'plain');
     expect(decryptString(enc)).toBe('synthetic-DPAPI-key');
     expect(fs.readFileSync(ring, 'utf8')).toBe(wrapped);
   }, 30000);

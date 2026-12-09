@@ -41,6 +41,7 @@ vi.mock('../src/platform/log', () => ({
 // keys pass through unchanged in the real implementation too, so a
 // passthrough mock is faithful.
 vi.mock('../src/platform/keystore', () => ({
+  keyringProtectionMode: () => 'plain',
   encryptModels: (m: unknown[]) => m,
   decryptModels: (m: unknown[]) => m,
   isDecryptionFailure: (v: unknown) => v === 'DECRYPTION_FAILED' || v === 'DECRYPTION_FAILED_STORAGE_UNAVAILABLE',

@@ -12,9 +12,11 @@
 > [!WARNING]
 > **Read before installing.** The desktop installer modifies Antigravity runtime files. [Google's Antigravity terms](https://antigravity.google/terms/) prohibit modifying or bypassing that runtime; violations may result in suspension of Antigravity access, with an appeal path. The v3.7.0 beta IDE installer modifies settings; newer main requires manually configuring `jetski.cloudCodeUrl` instead. Review the terms and [trust page](https://github.com/parham7991/ara-antigravity-gateway/blob/main/docs/TRUST.md) before deciding. ARA is independent and not affiliated with Google.
 >
-> The gateway is local, but hosted providers receive the prompts and context you send. A local model does not necessarily keep all Antigravity interactions away from Google. API keys normally use AES-256-GCM; the published `v3.7.0` ZIP can store reversible Base64 if encryption fails. Newer main rejects new writes on encryption failure but still reads legacy values; complete recovery is not implemented. The local keyring does not protect against malware running as the same user.
+> The gateway is local, but hosted providers receive the prompts and context you send. A local model does not necessarily keep all Antigravity interactions away from Google. API keys normally use AES-256-GCM; the published `v3.7.0` ZIP can store reversible Base64 if encryption fails. Newer main rejects new writes on encryption failure, protects new Windows keyrings and the Unified key with DPAPI/AES by default, and `ara keyring protect` migrates legacy Base64 values ([key protection](docs/KEY-PROTECTION.md)). The local keyring does not protect against malware running as the same user.
 
 > **macOS/Linux:** An experimental standalone CLI can be built from source; it does not install or integrate the Antigravity desktop app. See [portable CLI](docs/PORTABLE-CLI.md). No public npm release is implied.
+
+<p align="center"><a href="site/assets/video/first-reply-90s.webm"><img src="assets/first-reply-poster.png" width="720" alt="90-second captioned recording: from source build to the first reply through the Antigravity CLI in Enterprise Gateway mode"/></a><br/><sub><b>From download to first reply, 90 s</b> (silent, captioned WebM). Fixture run: official <code>agy</code> 1.5.27 Linux CLI → ARA main <code>--enterprise-gateway</code> → local fake provider; not the app/IDE, Windows or a real provider. <a href="docs/ENTERPRISE-GATEWAY.md">Enterprise Gateway guide</a>.</sub></p>
 
 ## What it does
 

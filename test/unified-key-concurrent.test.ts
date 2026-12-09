@@ -10,7 +10,7 @@ import ts from 'typescript';
 it('concurrent cooperating creators never return different persisted unified keys', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ara-unified-procs-'));
   for (const sub of ['gateway', 'platform']) fs.mkdirSync(path.join(dir, sub));
-  for (const name of ['gateway/unifiedGateway', 'platform/paths', 'platform/jsonSafety', 'platform/writeLock']) {
+  for (const name of ['gateway/unifiedGateway', 'platform/paths', 'platform/jsonSafety', 'platform/writeLock', 'platform/keystore', 'platform/dpapi']) {
     const src = fs.readFileSync(path.resolve('src', name + '.ts'), 'utf8');
     const out = ts.transpileModule(src, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
     fs.writeFileSync(path.join(dir, name + '.js'), out);

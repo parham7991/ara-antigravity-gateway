@@ -22,6 +22,7 @@ import * as path from 'path';
 import * as crypto from 'crypto';
 import { withWriteLock } from '../platform/writeLock';
 import { rejectDuplicateKeys } from '../platform/jsonSafety';
+import { decryptString, encryptString, isDecryptionFailure, keyringProtectionMode } from '../platform/keystore';
 
 // ─── Unified key store ────────────────────────────────────────────────────
 
@@ -31,7 +32,7 @@ function keyFile(): string {
   return process.env.ARA_UNIFIED_KEY_FILE || path.join(dataDir(), 'unified_key.json');
 }
 
-interface KeySnapshot { key: string; bytes: Buffer; plainSchema: boolean }
+interface KeySnapshot { key: string; bytes: Buffer; plainSchema: boolean; protectedAtRest: boolean }
 
 /** Read without treating corrupt, linked, or unreadable files as missing. */
 function readUnifiedSnapshot(file: string): KeySnapshot | null {
@@ -48,16 +49,56 @@ function readUnifiedSnapshot(file: string): KeySnapshot | null {
   if (!value || typeof value !== 'object' || Array.isArray(value) || typeof (value as { key?: unknown }).key !== 'string' || !(value as { key: string }).key.trim()) {
     throw new Error('Unified key file requires review.');
   }
-  return { key: (value as { key: string }).key, bytes, plainSchema: Object.keys(value).length === 1 };
+  const stored = (value as { key: string }).key;
+  // Protected form: AES-256-GCM under the local keyring (DPAPI-wrapped on
+  // Windows by default). A value that cannot be decrypted is never replaced.
+  const key = stored.startsWith('ara1:') ? decryptString(stored) : stored;
+  if (isDecryptionFailure(key) || !key.trim()) throw new Error('Unified key file requires review.');
+  return { key, bytes, plainSchema: Object.keys(value).length === 1, protectedAtRest: stored.startsWith('ara1:') };
 }
 
 /** Publish a fully staged key; do not delete a working key before rotation. */
+/** On-disk value: protected whenever new keyrings are protected (Windows default). */
+export function unifiedKeyDiskValue(key: string): string {
+  return keyringProtectionMode() === 'dpapi' ? encryptString(key) : key;
+}
+
+/** Read the stored form only (for status reporting; never returns the key). */
+export function unifiedKeyStatus(): 'missing' | 'plain' | 'protected' | 'invalid' {
+  try { const s = readUnifiedSnapshot(keyFile()); return !s ? 'missing' : s.protectedAtRest ? 'protected' : 'plain'; }
+  catch { return 'invalid'; }
+}
+
+/** Explicitly encrypt an existing plaintext Unified key in place, keeping its value. */
+export function protectUnifiedKey(): 'missing' | 'already-protected' | 'protected' {
+  const file = keyFile();
+  return withWriteLock(file, () => {
+    const current = readUnifiedSnapshot(file);
+    if (!current) return 'missing';
+    if (current.protectedAtRest) return 'already-protected';
+    if (!current.plainSchema) throw new Error('Unified key metadata requires review before protection.');
+    const stored = encryptString(current.key);
+    if (decryptString(stored) !== current.key) throw new Error('Unified key protection could not be verified; file unchanged.');
+    const tmp = `${file}.ara-tmp-${process.pid}-${crypto.randomBytes(12).toString('hex')}`;
+    try {
+      fs.writeFileSync(tmp, JSON.stringify({ key: stored }, null, 2), { flag: 'wx', mode: 0o600 });
+      const again = readUnifiedSnapshot(file);
+      if (!again || !again.bytes.equals(current.bytes)) throw new Error('Unified key changed during protection.');
+      fs.renameSync(tmp, file);
+    } finally { try { fs.rmSync(tmp, { force: true }); } catch { /* treat as secret */ } }
+    const after = readUnifiedSnapshot(file);
+    if (!after || after.key !== current.key || !after.protectedAtRest) throw new Error('Unified key protection could not be verified.');
+    return 'protected';
+  });
+}
+
 function publishUnifiedKey(file: string, previous: KeySnapshot | null): string {
   const key = 'sk-ara-' + crypto.randomBytes(24).toString('hex');
+  const stored = unifiedKeyDiskValue(key);
   const tmp = `${file}.ara-tmp-${process.pid}-${crypto.randomBytes(12).toString('hex')}`;
   let owned = true;
   try {
-    try { fs.writeFileSync(tmp, JSON.stringify({ key }, null, 2), { flag: 'wx', mode: 0o600 }); }
+    try { fs.writeFileSync(tmp, JSON.stringify({ key: stored }, null, 2), { flag: 'wx', mode: 0o600 }); }
     catch (err) { if ((err as NodeJS.ErrnoException).code === 'EEXIST') owned = false; throw err; }
     if (!previous) {
       fs.linkSync(tmp, file); // no overwrite of a competing first creation

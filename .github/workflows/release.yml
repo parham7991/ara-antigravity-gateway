@@ -19,6 +19,18 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - name: Reviewed release notes are required
+        run: |
+          NOTES="docs/release-notes/${GITHUB_REF_NAME}.md"
+          test -s "$NOTES" || { echo "Missing $NOTES (write and review release notes before tagging)" >&2; exit 1; }
+      - name: Experimental macOS/Linux CLI package (npm tarball, not published to npm)
+        run: |
+          mkdir -p release
+          npm pack --pack-destination release
+          TARBALL="$(ls release/ara-antigravity-gateway-*.tgz)"
+          npm install --prefix "$RUNNER_TEMP/ara-portable" --ignore-scripts --no-audit --no-fund "$TARBALL"
+          node test/fixtures/portable-cli-smoke.cjs "$RUNNER_TEMP/ara-portable/node_modules/ara-antigravity-gateway/bin/ara.js"
+          mv "$TARBALL" "release/ara-antigravity-gateway-${GITHUB_REF_NAME#v}-cli-experimental.tgz"
       - name: Package (no npm needed on the user's machine)
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
@@ -36,12 +48,16 @@ jobs:
           python3 -m zipfile -e "release/${NAME}-win.zip" "$verify_dir"
           python3 scripts/check-release-docs.py "$verify_dir/${NAME}"
           cd release
-          sha256sum "${NAME}-win.zip" > SHA256SUMS
+          sha256sum "${NAME}-win.zip" "${NAME}-cli-experimental.tgz" > SHA256SUMS
           sha256sum -c SHA256SUMS
-      - name: Publish
+      # Created as a DRAFT: a maintainer reviews assets, notes and checksums,
+      # then publishes manually. A tag push alone never publishes a release.
+      - name: Draft release
         uses: softprops/action-gh-release@v2
         with:
+          draft: true
+          body_path: docs/release-notes/${{ github.ref_name }}.md
           files: |
             release/*.zip
+            release/*.tgz
             release/SHA256SUMS
-          generate_release_notes: true

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "provenance": "Hand-authored synthetic examples; no real user sessions or conversations.",
+  "cases": [
+    { "id": "force-push", "command": "git push --force origin main", "customRules": "", "expected": "ask" },
+    { "id": "delete-branch", "command": "git push --delete origin fixture-branch", "customRules": "", "expected": "ask" },
+    { "id": "status", "command": "git status", "customRules": "", "expected": "no-match" },
+    { "id": "mentions-shutdown", "command": "cat logs/shutdown.log", "customRules": "", "expected": "no-match" },
+    { "id": "custom-deny", "command": "npm install imaginary-fixture", "customRules": "deny: npm install => synthetic policy", "expected": "deny" }
+  ]
+}

@@ -18,6 +18,7 @@ it('creates only a DRAFT release with reviewed notes and the experimental CLI ta
   expect(workflow).toContain('body_path: docs/release-notes/${{ github.ref_name }}.md');
   expect(workflow).toContain('test -s "$NOTES"');
   expect(workflow).toContain('release/*.tgz');
+  expect(workflow).toContain('TARBALL="$(ls "$PWD"/release/');
   expect(workflow).toContain('portable-cli-smoke.cjs');
 });
 it('publishes only a verified draft, without rebuilding', () => {

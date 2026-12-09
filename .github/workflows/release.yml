@@ -27,7 +27,8 @@ jobs:
         run: |
           mkdir -p release
           npm pack --pack-destination release
-          TARBALL="$(ls release/ara-antigravity-gateway-*.tgz)"
+          # Absolute path: npm reads "release/x.tgz" as GitHub owner/repo shorthand.
+          TARBALL="$(ls "$PWD"/release/ara-antigravity-gateway-*.tgz)"
           npm install --prefix "$RUNNER_TEMP/ara-portable" --ignore-scripts --no-audit --no-fund "$TARBALL"
           node test/fixtures/portable-cli-smoke.cjs "$RUNNER_TEMP/ara-portable/node_modules/ara-antigravity-gateway/bin/ara.js"
           mv "$TARBALL" "release/ara-antigravity-gateway-${GITHUB_REF_NAME#v}-cli-experimental.tgz"

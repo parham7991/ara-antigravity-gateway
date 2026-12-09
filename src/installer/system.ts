@@ -11,14 +11,17 @@ export function sleep(ms: number): Promise<void> {
 }
 
 /** Query by image name solely as a conservative blocker, not ownership proof. */
-export function checkWindowsProcess(image: string, run: (image: string) => string = (name) =>
-  cp.execFileSync('tasklist', ['/FI', `IMAGENAME eq ${name}`, '/FO', 'CSV', '/NH'], {
+export function checkWindowsProcess(image: string, run: () => string = () =>
+  cp.execFileSync('tasklist', ['/FO', 'CSV', '/NH'], {
     encoding: 'utf-8', windowsHide: true, timeout: 10000,
   })): boolean {
   try {
-    const out = run(image);
-    if (!out.trim()) throw new Error('empty tasklist response');
-    return out.toLowerCase().includes(`"${image.toLowerCase()}"`);
+    const out = run();
+    const lines = out.split(/\r?\n/).filter((line) => line.trim());
+    // A complete process list has at least tasklist itself. Refuse malformed or
+    // diagnostic text instead of mistaking it for an absent target process.
+    if (!lines.length || lines.some((line) => !/^"[^"\r\n]+","\d+",/.test(line.trim()))) throw new Error('invalid tasklist response');
+    return lines.some((line) => line.trim().toLowerCase().startsWith(`"${image.toLowerCase()}",`));
   } catch {
     throw new Error(`Could not check whether ${image} is running; close the application and check Windows process listing before retrying.`);
   }

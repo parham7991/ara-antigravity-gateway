@@ -13,8 +13,9 @@ describe('tasklist failure handling (injected fixture)', () => {
     expect(() => checkWindowsProcess('node.exe', () => { throw new Error('tasklist missing'); })).toThrow(/Could not check/);
     expect(() => checkWindowsProcess('node.exe', () => '  ')).toThrow(/Could not check/);
   });
-  it('treats matching CSV names case-insensitively and an INFO response as not found', () => {
+  it('requires a well-formed process list and matches image names case-insensitively', () => {
     expect(checkWindowsProcess('node.exe', () => '"Node.EXE","123","Console","1","2,000 K"')).toBe(true);
-    expect(checkWindowsProcess('node.exe', () => 'INFO: No tasks are running which match the specified criteria.')).toBe(false);
+    expect(checkWindowsProcess('node.exe', () => '"explorer.exe","456","Console","1","4,000 K"')).toBe(false);
+    expect(() => checkWindowsProcess('node.exe', () => 'unexpected tasklist failure text')).toThrow(/Could not check/);
   });
 });

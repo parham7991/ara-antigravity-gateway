@@ -1,0 +1,3 @@
+# Release packaging remediation — plan before code
+
+A clean local candidate from e5f973f had 51 unresolved relative Markdown links and Info-ZIP omitted the UTF-8 filename flag for Persian filenames. Before another candidate: add failing tests, include the referenced tracked documentation/source/test/site/community files and lockfile in the staged package, check local relative links before archiving, create ZIP with standard UTF-8 filename flags, and test extraction/integrity. Avoid following symlinks outside the staged directory. Verify on a clean checkout and record exact artifact hash. This is a candidate, not a Windows installation, signature, tag, or release. Treat link scanning as a heuristic, not proof all documentation is correct.

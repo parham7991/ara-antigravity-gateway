@@ -36,7 +36,7 @@ it('checks relative links and writes a ZIP with UTF-8 Persian names', () => {
       'zipfile.ZipFile.testzip = checked',
       'mod.main(mod.Path(sys.argv[2]), mod.Path(sys.argv[3]))',
     ].join('\n');
-    const modeResult = spawnSync(python, ['-c', modeCheck, zipper, root, modeZip], { encoding: 'utf8' });
+    const modeResult = spawnSync(python, ['-B', '-c', modeCheck, zipper, root, modeZip], { encoding: 'utf8' });
     expect(modeResult.status, modeResult.stderr).toBe(0);
   } finally { fs.rmSync(temp, { recursive: true, force: true }); }
 });

@@ -16,7 +16,7 @@ import { globalRoot, writeFileSafe } from '../customize/common';
 export const HOOK_KEY = 'ara-tm';
 
 /** File tools the command brake checks through the hook (besides run_command). */
-export const BRAKE_EDIT_TOOLS = ['write_to_file', 'replace_file_content', 'multi_replace_file_content'];
+export const BRAKE_EDIT_TOOLS = ['write_to_file', 'replace_file_content', 'multi_replace_file_content', 'write_file', 'edit_file'];
 
 export interface HookInstallOptions {
   port: number;

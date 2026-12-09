@@ -205,7 +205,8 @@ export function toolTargets(name: string, args: unknown): { commands: string[]; 
   for (const [k, v] of Object.entries(args as Record<string, unknown>)) {
     if (typeof v !== 'string' || !v.trim()) continue;
     if (CMD_KEYS.test(k) && (k !== 'Input' || CMD_TOOL.test(name))) commands.push(v);
-    else if (PATH_KEYS.test(k) && EDIT_TOOL.test(name)) paths.push(v);
+    // Antigravity's edit_file uses Target for text being replaced, not a file path.
+    else if (PATH_KEYS.test(k) && EDIT_TOOL.test(name) && !(name.toLowerCase() === 'edit_file' && k === 'Target')) paths.push(v);
   }
   if (commands.length === 0 && CMD_TOOL.test(name)) {
     for (const v of Object.values(args as Record<string, unknown>)) if (typeof v === 'string' && v.length < 20_000 && /\s/.test(v)) commands.push(v);

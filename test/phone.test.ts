@@ -240,6 +240,14 @@ describe('command brake through the hook', () => {
     expect(recentBrakes().map((b) => b.layer)).toEqual(['hook', 'hook', 'hook', 'hook']);
   });
 
+  it('handles documented write_file and edit_file Path arguments without treating edit text as a path', async () => {
+    updateGuardSettings({ brakeRules: 'deny path: Modules/Billing => billing is off limits' });
+    const pre = (name: string, args: Record<string, unknown>) => handleHookEvent('PreToolUse', { toolCall: { name, args } });
+    expect((await pre('write_file', { Path: '/repo/.ssh/config', Content: 'hello' })).decision).toBe('ask');
+    expect((await pre('edit_file', { Path: 'src/Modules/Billing/a.ts', Target: 'old', Replacement: 'new' })).decision).toBe('deny');
+    expect((await pre('edit_file', { Path: 'src/safe.ts', Target: '/repo/.ssh/config', Replacement: 'new' })).decision).toBe('allow');
+  });
+
   it('brake off: everything is allowed (phone approval still works as before)', async () => {
     updateGuardSettings({ commandBrake: false });
     expect(await handleHookEvent('PreToolUse', { toolCall: { name: 'run_command', args: { CommandLine: 'git push --force' } } })).toEqual({ decision: 'allow' });
@@ -247,7 +255,7 @@ describe('command brake through the hook', () => {
 
   it('hooks.json gets PreToolUse for commands and file edits when the brake is on', () => {
     const e = hookEntry({ port: 50999, waitMinutes: 30, approveCommands: false, brake: true, platform: 'linux' }) as Record<string, { matcher?: string; hooks?: { timeout?: number }[] }[]>;
-    expect(e.PreToolUse.map((x) => x.matcher)).toEqual(['run_command', 'write_to_file', 'replace_file_content', 'multi_replace_file_content']);
+    expect(e.PreToolUse.map((x) => x.matcher)).toEqual(['run_command', 'write_to_file', 'replace_file_content', 'multi_replace_file_content', 'write_file', 'edit_file']);
     expect(e.PreToolUse[0].hooks![0].timeout).toBe(20);
     const e2 = hookEntry({ port: 50999, waitMinutes: 30, approveCommands: true, brake: true, platform: 'linux' }) as typeof e;
     expect(e2.PreToolUse[0].hooks![0].timeout).toBe(30 * 60 + 60);

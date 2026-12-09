@@ -1,0 +1,3 @@
+# Synthetic slim-prompt benchmark plan (before implementation)
+
+Add a repeatable offline example using generated fictional English skill descriptions and a synthetic rule. Run the actual source-built slim-prompt function and report JavaScript UTF-16 code units and UTF-8 bytes, not actual tokens, money, latency, or model quality. Record exact input SHA-256 and methodology. Add regression tests for determinism, preservation of selected markers and honest labeling. This example is not an independent reproduction of the historic 65,567-character claim and must not be extrapolated to user sessions. No network, model calls, user data, or provider credentials.

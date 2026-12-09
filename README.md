@@ -25,7 +25,7 @@ Antigravity already has built-in model choices. ARA attempts to add providers yo
 - **Dashboard and phone:** local dashboard, model configuration, and optional hooks, chat backup and Telegram integration. Review sensitive data before sharing logs or backups.
 - **Doctor:** checks some common setup problems, not every possible failure.
 
-[Trust and limitations](https://github.com/parham7991/ara-antigravity-gateway/blob/main/docs/TRUST.md) explains data flows, backups, security boundaries, release differences and the evidence behind these statements. Provider prices and policies are separate from the open-source gateway.
+[Trust and limitations](https://github.com/parham7991/ara-antigravity-gateway/blob/main/docs/TRUST.md) explains data flows, backups, security boundaries, release differences and the evidence behind these statements. Provider prices and policies are separate from the open-source gateway. See the [synthetic benchmark example](https://github.com/parham7991/ara-antigravity-gateway/blob/main/docs/BENCHMARK.md); it is not a real-world token or cost measurement.
 
 <p align="center"><img src="assets/dashboard.png" alt="Dashboard preview with simulated sample models" width="900"/><br/><sub>Main-source preview with simulated data, not a real installation; the released zip can look different. <a href="https://antigravity-gateway.aratm.tech/#demo">Try the interactive demo</a>.</sub></p>
 

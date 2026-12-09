@@ -9,6 +9,7 @@
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
 import * as http from 'http';
+import * as net from 'net';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -241,6 +242,25 @@ describe('model reads preserve existing storage (synthetic fixture)', () => {
   });
 });
 
+describe('request-target destination boundary over loopback', () => {
+  it('rejects absolute and authority-like targets before any outbound socket, including padding prefixes', async () => {
+    let connections = 0;
+    const sink = net.createServer(socket => { connections++; socket.destroy(); });
+    await new Promise<void>(resolve => sink.listen(0, '127.0.0.1', resolve));
+    try {
+      const port = (sink.address() as net.AddressInfo).port;
+      for (const target of [`https://127.0.0.1:${port}/probe`, `//127.0.0.1:${port}/probe`, `https://127.0.0.1:${port}/dummy_path_padding/probe`, `/dummy_path_padding//127.0.0.1:${port}/probe`, `/\\127.0.0.1:${port}/probe`]) {
+        const result = await post(target, { synthetic: true }, { Authorization: 'Bearer synthetic-test-only' });
+        expect(result.status, target).toBe(400);
+        expect(result.text).not.toContain('synthetic-test-only');
+      }
+      expect(connections).toBe(0);
+      expect((await get('/health')).status).toBe(200);
+      expect((await get('/dummy_path_padding/health')).status).toBe(200);
+    } finally { await new Promise<void>(resolve => sink.close(() => resolve())); }
+  }, 10000);
+});
+
 describe('browser origin isolation over real loopback', () => {
   it('allows same-origin and no-origin clients, rejects a different local port', async () => {
     const port = getProxyPort();
@@ -321,6 +341,17 @@ describe('first-run path through the gateway (synthetic provider, real loopback 
   }, 15_000);
 });
 
+describe('request metadata log privacy', () => {
+  it('does not log incoming URL query credentials on the custom generation path', async () => {
+    const marker = 'synthetic-query-token-never-log';
+    vi.mocked(log.info).mockClear(); vi.mocked(log.warn).mockClear(); vi.mocked(log.error).mockClear();
+    const r = await post('/v1internal:generateContent?key=' + marker, { model: 'custom-openai-model-a', request: chatBody });
+    expect(r.status).toBe(200);
+    const calls = [...vi.mocked(log.info).mock.calls, ...vi.mocked(log.warn).mock.calls, ...vi.mocked(log.error).mock.calls];
+    expect(JSON.stringify(calls)).not.toContain(marker);
+  });
+});
+
 describe('part 4: remote file references (synthetic credential)', () => {
   it.each(['https://fixture.invalid/redirect', 'http://127.0.0.1/private', 'gs://fixture-bucket/object'])(
     'rejects unsupported remote URI without credentials or upstream request: %s', async (fileUri) => {
@@ -346,7 +377,7 @@ describe('part 4: remote file references (synthetic credential)', () => {
     } finally { fetchSpy.mockRestore(); }
   });
 
-  it('still resolves a nonempty local fixture file for the configured provider', async () => {
+  it('rejects a local file reference before reading or contacting the provider', async () => {
     const file = path.join(h.home, 'file-fixture.txt');
     fs.writeFileSync(file, 'synthetic local file contents');
     let sent = '';
@@ -355,9 +386,10 @@ describe('part 4: remote file references (synthetic credential)', () => {
     try {
       const input = { contents: [{ role: 'user', parts: [{ fileData: { mimeType: 'text/plain', fileUri: pathToFileURL(file).href } }] }] };
       const r = await cloudPost('custom-openai-model-a', false, input);
-      expect(r.status).toBe(200);
-      expect(sent).toContain('synthetic local file contents');
-      expect(upA.state.dials).toBe(1);
+      expect(r.status).toBe(400);
+      expect(r.text).not.toContain('synthetic local file contents');
+      expect(sent).toBe('');
+      expect(upA.state.dials).toBe(0);
     } finally {
       upA.server.removeListener('request', capture);
       fs.rmSync(file, { force: true });
@@ -378,7 +410,7 @@ describe('part 4: remote file references (synthetic credential)', () => {
       const body = endpoint.startsWith('/v1internal:') ? { model: 'custom-openai-model-a', request: input } : input;
       const r = await post(endpoint, body, { Authorization: 'Bearer ' + secret });
       expect(r.status).toBe(400);
-      expect(r.text).toContain('Remote file references');
+      expect(r.text).toContain('File references');
       expect(r.text).not.toContain(secret);
       expect(r.text).not.toContain('fixture.invalid');
       expect(fetchSpy).not.toHaveBeenCalled();

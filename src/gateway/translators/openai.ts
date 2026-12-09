@@ -1,9 +1,8 @@
+import { assertNoFileReferences } from '../fileReferenceGuard';
 /**
  * OpenAI/Ollama provider translator.
  * Handles Gemini ↔ OpenAI/Ollama request/response mapping and streaming chunks.
  */
-import * as fs from 'fs';
-import * as path from 'path';
 
 import log from '../../platform/log';
 import {
@@ -267,6 +266,7 @@ export function repairToolPairs(messages: OpenAIMessage[]): void {
 }
 
 export function mapGeminiToOpenAI(geminiBody: GeminiRequestBody, modelName: string): OpenAIRequestBody {
+  assertNoFileReferences(geminiBody);
   const messages: OpenAIMessage[] = [];
   // Call ids of the latest assistant turn, by tool name, so responses that
   // arrive without an id still pair with the right call.
@@ -351,23 +351,6 @@ export function mapGeminiToOpenAI(geminiBody: GeminiRequestBody, modelName: stri
             for (const p of parts) {
               if (p.text) {
                 partsContent.push(p.text);
-              } else if (p.fileData) {
-                const fd = p.fileData as { mimeType: string; fileUri: string };
-                // Try to read local files directly
-                try {
-                  const url = new URL(fd.fileUri);
-                  if (url.protocol === 'file:') {
-                    // Strip the leading slash only for drive-letter paths (file:///C:/...); a bare
-                    // leading slash on POSIX is already an absolute path and must stay.
-                    const pathname = /^[A-Za-z]:\//.test(url.pathname) ? url.pathname.replace(/^\//, '') : url.pathname;
-                    const fileContent = fs.readFileSync(pathname.replace(/\//g, path.sep), 'utf-8');
-                    partsContent.push(`[File content from ${fd.fileUri}]:\n${fileContent}`);
-                  } else {
-                    partsContent.push(`[File reference: ${fd.fileUri} (${fd.mimeType})]`);
-                  }
-                } catch {
-                  partsContent.push(`[File reference: ${fd.fileUri} (${fd.mimeType})]`);
-                }
               } else if (p.inlineData) {
                 const id = p.inlineData as { mimeType: string; data: string };
                 if (id.mimeType && id.mimeType.startsWith('image/')) {

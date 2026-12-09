@@ -5,7 +5,7 @@ import * as path from 'node:path';
 const files = [
   'CONTRIBUTING.md', 'CONTRIBUTING.fa.md', 'ROADMAP.md',
   'docs/STARTER-TASKS.md', 'docs/STARTER-TASKS.fa.md',
-  'docs/ARCHITECTURE.md', 'docs/ARCHITECTURE.fa.md',
+  'docs/ARCHITECTURE.md', 'docs/ARCHITECTURE.fa.md', 'docs/BENCHMARK.md', 'docs/BENCHMARK.fa.md',
   '.github/ISSUE_TEMPLATE/bug_report.md', '.github/ISSUE_TEMPLATE/feature_request.md',
   '.github/pull_request_template.md',
   'docs/plans/برنامه-پارت-۶-جامعه-مستندات-و-مشارکت.md',

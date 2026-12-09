@@ -1,10 +1,9 @@
+import { assertNoFileReferences } from '../fileReferenceGuard';
 /**
  * Anthropic provider translator.
  * Handles Gemini ↔ Anthropic request/response mapping and streaming SSE events.
  */
 import log from '../../platform/log';
-import * as fs from 'fs';
-import * as path from 'path';
 
 import {
   fitToolCall,
@@ -234,6 +233,7 @@ export function repairAnthropicToolPairs(messages: AnthropicMessage[]): void {
 }
 
 export function mapGeminiToAnthropic(geminiBody: GeminiRequestBody, modelName: string): AnthropicRequestBody {
+  assertNoFileReferences(geminiBody);
   const messages: AnthropicMessage[] = [];
   const pendingIds: Record<string, string[]> = {};
   let system: string | undefined = undefined;
@@ -306,22 +306,6 @@ export function mapGeminiToAnthropic(geminiBody: GeminiRequestBody, modelName: s
             const partsContent: string[] = [];
             for (const p of item.parts) {
               if (p.text) { partsContent.push(p.text); }
-              else if (p.fileData) {
-                const fd = p.fileData;
-                try {
-                  const url = new URL(fd.fileUri);
-                  if (url.protocol === 'file:') {
-                    // Strip the leading slash only for drive-letter paths (file:///C:/...); a bare
-                    // leading slash on POSIX is already an absolute path and must stay.
-                    const pathname = /^[A-Za-z]:\//.test(url.pathname) ? url.pathname.replace(/^\//, '') : url.pathname;
-                    partsContent.push(`[File:\n${fs.readFileSync(pathname.replace(/\//g, path.sep), 'utf-8')}\n]`);
-                  } else {
-                    partsContent.push(`[File: ${fd.fileUri} (${fd.mimeType})]`);
-                  }
-                } catch {
-                  partsContent.push(`[File: ${fd.fileUri} (${fd.mimeType})]`);
-                }
-              }
               else if (p.inlineData) { const id = p.inlineData; partsContent.push(`[${id.mimeType}: ${id.data}]`); }
             }
             content = partsContent.join('\n');

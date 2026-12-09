@@ -21,6 +21,10 @@ In newer source, the optional hook configuration additionally matches the docume
 
 Google's retrieved [models documentation](https://antigravity.google/docs/models/) describes personal Gemini API keys for local desktop conversations, not arbitrary third-party providers or custom endpoints in the App. Its [CLI authentication documentation](https://antigravity.google/docs/install/) describes a Gemini-compatible custom base URL for the CLI; this is a different client and does not demonstrate ARA interoperability or authorize use of another provider. No API key, Google account, app settings or real user installation was modified in this update. Documentation content carries a temporal caveat: some retrieved pages contain dates later than the session's stated date baseline; they are recorded as retrieved descriptions, not independently verified historical availability.
 
+## URI attachments on custom routes
+
+Newer main rejects `fileData` and `file_data` references on the selected custom/Auto generation paths and in the OpenAI/Anthropic translators. This includes legitimate local and remote URI attachments and nested tool data with those keys. Inline content follows a separate path and is not guaranteed to work with every translator. Google pass-through is separate. See [trust](TRUST.md).
+
 ## Node version checks on newer main
 
 The declared runtime minimum is Node.js 18.17. Newer main checks the full stable major/minor version in both bootstrap and doctor; bootstrap rejects versions below that boundary and unrecognized/prerelease versions before setup. Doctor reports unrecognized/prerelease versions as a warning. A bounded Linux smoke run on official Node 18.17.0 exercised CLI version and a synthetic non-stream generation through a loopback gateway; it is not proof of complete runtime compatibility. CI currently tests Node 20 and 22, and developer dependencies may require newer Node versions. In particular, using the source bootstrap where dependencies or builds are missing may require a newer development Node; consult [CONTRIBUTING](../CONTRIBUTING.md). The existing ZIP still has its prior checks.

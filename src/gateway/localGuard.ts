@@ -25,3 +25,8 @@ export function isLocalRequest(req: http.IncomingMessage): boolean {
   }
   return true;
 }
+
+/** Accept origin-form only: URL resolution must never select an incoming authority. */
+export function isSafeRequestTarget(target: string | undefined): boolean {
+  return typeof target === 'string' && target.startsWith('/') && !target.startsWith('//') && !/[\\#\x00-\x20\x7f]/.test(target);
+}

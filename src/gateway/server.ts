@@ -10,10 +10,10 @@ import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as zlib from 'zlib';
-import { fileURLToPath } from 'url';
+import { assertNoFileReferences } from './fileReferenceGuard';
 import { dataDir, dataFile } from '../platform/paths';
 import { appVersion, SERVICE_NAME } from '../platform/version';
-import { isLocalRequest } from './localGuard';
+import { isLocalRequest, isSafeRequestTarget } from './localGuard';
 import log from '../platform/log';
 
 // ─── Types ────────────────────────────────────────────────────────────────
@@ -854,6 +854,11 @@ function proxyToGoogle(req: http.IncomingMessage, res: http.ServerResponse, reqB
     ? 'https://daily-cloudcode-pa.googleapis.com'
     : 'https://generativelanguage.googleapis.com';
   const parsedUrl = new URL(req.url!, targetUrl);
+  if (parsedUrl.origin !== targetUrl) {
+    res.writeHead(400, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ error: { message: 'Invalid request target.' } }));
+    return;
+  }
 
   const headers: Record<string, string | string[] | undefined> = {
     ...(req.headers as Record<string, string | string[] | undefined>),
@@ -905,7 +910,7 @@ function proxyToGoogle(req: http.IncomingMessage, res: http.ServerResponse, reqB
         }
 
         log.info(
-          `[Proxy] Response for ${req.url} (status: ${proxyRes.statusCode}, encoding: ${encoding}, length: ${text.length})`,
+          `[Proxy] Forwarded response (status: ${proxyRes.statusCode}, encoding: ${encoding}, length: ${text.length})`,
         );
         // Response body content is NOT logged to disk. Only metadata.
 
@@ -952,40 +957,16 @@ function proxyToGoogle(req: http.IncomingMessage, res: http.ServerResponse, reqB
 
 // ─── File Data Resolver ────────────────────────────────────────────────────
 
-/** Reject remote file references on custom-model routes before fetching,
- * sending any part of the request upstream, or exposing an incoming credential.
- * Local file references retain the legacy behavior and require separate review. */
+/** Reject URI-based file references before custom-model processing. */
 async function resolveFileData(body: GeminiRequestBody, res: http.ServerResponse): Promise<boolean> {
-  const contents = body.contents;
-  if (!contents) return true;
-  // Validate all parts before resolving any, to avoid partial processing.
-  for (const item of contents) {
-    for (const part of item.parts || []) {
-      const fd = (part as Record<string, unknown>).fileData as { fileUri?: unknown } | undefined;
-      if (fd?.fileUri && (typeof fd.fileUri !== 'string' || !fd.fileUri.startsWith('file://'))) {
-        res.writeHead(400, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ error: { message: 'Remote file references are not supported on custom-model routes. Attach trusted content directly instead.' } }));
-        return false;
-      }
-    }
+  try {
+    assertNoFileReferences(body);
+    return true;
+  } catch {
+    res.writeHead(400, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ error: { message: 'File references are not supported on custom-model routes, or the request is too complex to inspect.' } }));
+    return false;
   }
-  for (const item of contents) {
-    if (!item.parts) continue;
-    for (let i = 0; i < item.parts.length; i++) {
-      const p = item.parts[i] as Record<string, unknown>;
-      const fd = p.fileData as { fileUri?: string } | undefined;
-      if (!fd?.fileUri) continue;
-      try {
-        const fp = fileURLToPath(fd.fileUri);
-        const fileContent = fs.existsSync(fp) ? fs.readFileSync(fp, 'utf-8') : '';
-        if (fileContent) item.parts[i] = { text: '[File content]:\n\n' + fileContent };
-      } catch {
-        // Do not log file URI or paths: they can contain sensitive information.
-        log.warn('[Proxy] Local file resolve failed');
-      }
-    }
-  }
-  return true;
 }
 
 // ─── Custom Model Request Handler ─────────────────────────────────────────
@@ -2854,10 +2835,22 @@ function handleDashboardRoute(
 // ─── Main Request Handler ─────────────────────────────────────────────────
 
 function handleRequest(req: http.IncomingMessage, res: http.ServerResponse): void {
+  // Check before stripping compatibility padding: an absolute-form target can
+  // otherwise lose its authority during normalization and evade validation.
+  if (!isSafeRequestTarget(req.url)) {
+    res.writeHead(400, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ error: { message: 'Invalid request target.' } }));
+    return;
+  }
   req.url = req.url!.replace(/^.*\/dummy_path_padding/, '');
   // Strip binary patch padding (from LS hostname replacement)
   // (padding length depends on the port's digit count, so match 1+ 'x')
   req.url = req.url!.replace(/\/v1internal\/x+(?=[:/?]|$)/, '');
+  if (!isSafeRequestTarget(req.url)) {
+    res.writeHead(400, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ error: { message: 'Invalid request target.' } }));
+    return;
+  }
 
   if (!isLocalRequest(req)) {
     log.warn('[Proxy] Blocked non-local request');
@@ -3370,9 +3363,7 @@ function handleRequest(req: http.IncomingMessage, res: http.ServerResponse): voi
         const reqJson = JSON.parse(bodyStr) as Record<string, unknown>;
         const modelName = reqJson.model as string | undefined;
         const modelId = (reqJson.modelId || reqJson.model_id) as string | undefined;
-        log.info(
-          `[Proxy] Cloud Code generation request model: ${modelName}, modelId: ${modelId}, url: ${req.url}, bodyKeys: ${Object.keys(reqJson).join(',')}`,
-        );
+        log.info('[Proxy] Cloud Code generation request received');
         if (modelName) {
           const customModels = getRoutableModels();
           const matchedCustomModel = customModels.find((m) => {
@@ -3389,14 +3380,10 @@ function handleRequest(req: http.IncomingMessage, res: http.ServerResponse): voi
             ? undefined
             : findDisabledPick(modelName, modelId, loadCustomModels());
           if (matchedCustomModel) {
-            log.info(
-              `[Proxy] Intercepting Cloud Code generation for custom model: ${modelName} => ${matchedCustomModel.displayName}`,
-            );
+            log.info('[Proxy] Intercepting Cloud Code generation for a configured custom model');
             if (isAutoModel(matchedCustomModel)) {
               // Part 7: make the UI-selection -> backend-resolution explicit.
-              log.info(
-                `[Auto] UI selected: ${modelName} (modelId: ${modelId ?? 'n/a'}) -> resolved: custom-auto-router`,
-              );
+              log.info('[Auto] Custom auto router selected');
               const isStream = req.url!.includes('streamGenerateContent') || req.url!.includes('alt=sse');
               const actualGeminiBody = (reqJson.request || reqJson) as GeminiRequestBody;
               resolveFileData(actualGeminiBody, res).then((resolved) => {
@@ -3407,7 +3394,7 @@ function handleRequest(req: http.IncomingMessage, res: http.ServerResponse): voi
             }
             const isStream = req.url!.includes('streamGenerateContent') || req.url!.includes('alt=sse');
             const actualGeminiBody = (reqJson.request || reqJson) as GeminiRequestBody;
-            // Resolve fileData URIs then route to translator.
+            // Reject file references before routing to the translator.
             // Part 1: specific-model requests get a real rotation chain too,
             // ranked by task fit + health (free-router style), not config order.
             // Rotation OFF: direct dial only, no fallback chain.
@@ -3436,7 +3423,7 @@ function handleRequest(req: http.IncomingMessage, res: http.ServerResponse): voi
           } else if (isAutoIdentity(modelName) || isAutoIdentity(modelId)) {
             // Toggle OFF hides Auto from the picker, but in-flight Auto
             // requests must still get the actionable error (Part 7).
-            log.info(`[Auto] UI selected: ${modelName} (modelId: ${modelId ?? 'n/a'}) -> resolved: custom-auto-router`);
+            log.info('[Auto] Custom auto router selected');
             const isStream = req.url!.includes('streamGenerateContent') || req.url!.includes('alt=sse');
             const actualGeminiBody = (reqJson.request || reqJson) as GeminiRequestBody;
             resolveFileData(actualGeminiBody, res).then((resolved) => {

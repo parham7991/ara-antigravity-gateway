@@ -24,7 +24,7 @@ it('creates only a DRAFT release with reviewed notes and the experimental CLI ta
 it('publishes only a verified draft, without rebuilding', () => {
   const pub = readFileSync('.github/workflows/publish-release.yml', 'utf8');
   expect(pub).toContain("tags: ['publish-v*']");
-  expect(pub).toContain('select(.draft and .tag_name');
+  expect(pub).toContain('select(.draft and .tag_name == $t)');
   expect(pub).toContain('sha256sum -c SHA256SUMS');
   expect(pub).toContain('check-release-docs.py');
   expect(pub).toContain('portable-cli-smoke.cjs');

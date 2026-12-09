@@ -23,21 +23,29 @@ jobs:
           node-version: 20
       - name: Find the draft and download its assets
         run: |
+          fail() { echo "::error::$1"; exit 1; }
           TAG="${GITHUB_REF_NAME#publish-}"
           VERSION="${TAG#v}"
           echo "TAG=$TAG" >> "$GITHUB_ENV"; echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          test "$VERSION" = "$(node -p "require('./package.json').version")" || { echo "package.json is not $VERSION" >&2; exit 1; }
-          RID="$(gh api "repos/$REPO/releases?per_page=100" --jq "[.[] | select(.draft and .tag_name == \"$TAG\")][0].id")"
-          test -n "$RID" && test "$RID" != "null" || { echo "No draft release for $TAG" >&2; exit 1; }
+          PKG="$(node -p "require('./package.json').version")"
+          test "$VERSION" = "$PKG" || fail "package.json is $PKG, expected $VERSION"
+          gh api "repos/$REPO/releases?per_page=100" > releases.json || fail "listing releases failed"
+          echo "::notice::visible releases: $(jq -c '[.[] | {tag: .tag_name, draft: .draft, assets: (.assets | length)}]' releases.json)"
+          RID="$(jq -r --arg t "$TAG" '[.[] | select(.draft and .tag_name == $t)][0].id // empty' releases.json)"
+          test -n "$RID" || fail "no draft release for $TAG"
           echo "RID=$RID" >> "$GITHUB_ENV"
-          mkdir assets
-          gh api "repos/$REPO/releases/$RID/assets" --jq '.[] | "\(.id) \(.name)"' | while read -r id name; do
-            gh api -H 'Accept: application/octet-stream' "repos/$REPO/releases/assets/$id" > "assets/$name"
-          done
-          ls -l assets
+          mkdir -p assets
+          jq -r --arg id "$RID" '.[] | select((.id | tostring) == $id) | .assets[] | "\(.id) \(.name)"' releases.json > asset-list.txt
+          test -s asset-list.txt || fail "draft $RID has no assets"
+          while read -r id name; do
+            curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/octet-stream' \
+              "https://api.github.com/repos/$REPO/releases/assets/$id" -o "assets/$name" || fail "download of $name failed"
+          done < asset-list.txt
+          echo "::notice::downloaded: $(cd assets && ls -l | tail -n +2 | awk '{print $9" "$5}' | paste -sd ';')"
       - name: Verify the exact assets
         working-directory: assets
         run: |
+          trap 'echo "::error::asset verification failed at line $LINENO"' ERR
           NAME="ara-antigravity-gateway-${VERSION}"
           test -s SHA256SUMS && test -s "${NAME}-win.zip" && test -s "${NAME}-cli-experimental.tgz"
           sha256sum -c SHA256SUMS
@@ -48,4 +56,6 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/cli" --ignore-scripts --no-audit --no-fund "./${NAME}-cli-experimental.tgz"
           node ../test/fixtures/portable-cli-smoke.cjs "$RUNNER_TEMP/cli/node_modules/ara-antigravity-gateway/bin/ara.js"
       - name: Publish the verified draft
-        run: gh api -X PATCH "repos/$REPO/releases/$RID" -F draft=false -f make_latest=true --jq '.html_url'
+        run: |
+          URL="$(gh api -X PATCH "repos/$REPO/releases/$RID" -F draft=false -f make_latest=true --jq '.html_url')" || { echo "::error::publishing failed"; exit 1; }
+          echo "::notice::published $URL"

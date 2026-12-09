@@ -38,7 +38,7 @@ This was verified only with `agy` 1.5.27 on Linux x64 against a local fake provi
 
 ## Release asset
 
-Future tagged releases attach `ara-antigravity-gateway-<version>-cli-experimental.tgz`, covered by `SHA256SUMS`. It is the same npm tarball as below, smoke-tested in CI, and **not** published to the npm registry. The published v3.7.0 release has no such asset. Install it with `npx --package=./<file>.tgz ara version` after verifying the checksum.
+Releases since v3.8.0 attach `ara-antigravity-gateway-<version>-cli-experimental.tgz`, covered by `SHA256SUMS` ([v3.8.0](https://github.com/parham7991/ara-antigravity-gateway/releases/tag/v3.8.0)). It is the same npm tarball as below, smoke-tested in CI, and **not** published to the npm registry. v3.7.0 and older have no such asset. Install it with `npx --package=./<file>.tgz ara version` after verifying the checksum.
 
 ## Local `npx` package (not published)
 

@@ -9,8 +9,17 @@ describe('website first-impression claims', () => {
     for (const phrase of ['مصرف را سر سقف نگه می‌دارد', 'دستورالعمل ۴۸٪ کوتاه‌تر', 'ورودی کش‌شده تا ۹۰٪ ارزان‌تر', 'جواب عربی به سؤال فارسی نه']) expect(fa).not.toContain(phrase);
     expect(en).toContain('Node.js 18.17 or newer');
     expect(fa).toContain('۱۸٫۱۷');
-    expect(en).toContain('installer can terminate an unrelated listener named node.exe');
-    expect(fa).toContain('listener نامرتبط با نام node.exe');
+    // The node.exe warning concerns the v3.7.0 installer: required while that is
+    // the latest published release (site/release.json), forbidden afterwards.
+    const released = JSON.parse(readFileSync('site/release.json', 'utf8')).version;
+    if (released === '3.7.0') {
+      expect(en).toContain('installer can terminate an unrelated listener named node.exe');
+      expect(fa).toContain('listener نامرتبط با نام node.exe');
+    } else {
+      expect(en).not.toContain('node.exe');
+      expect(fa).not.toContain('node.exe');
+      expect(en).toContain(`Latest release ${released}`);
+    }
     expect(en).toContain('EXAMPLE OUTPUT');
     expect(fa).toContain('خروجی نمونه');
   });

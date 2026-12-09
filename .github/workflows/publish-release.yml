@@ -34,16 +34,16 @@ jobs:
           RID="$(jq -r --arg t "$TAG" '[.[] | select(.draft and .tag_name == $t)][0].id // empty' releases.json)"
           test -n "$RID" || fail "no draft release for $TAG"
           echo "RID=$RID" >> "$GITHUB_ENV"
-          mkdir -p assets
+          mkdir -p release-assets
           jq -r --arg id "$RID" '.[] | select((.id | tostring) == $id) | .assets[] | "\(.id) \(.name)"' releases.json > asset-list.txt
           test -s asset-list.txt || fail "draft $RID has no assets"
           while read -r id name; do
             curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/octet-stream' \
-              "https://api.github.com/repos/$REPO/releases/assets/$id" -o "assets/$name" || fail "download of $name failed"
+              "https://api.github.com/repos/$REPO/releases/assets/$id" -o "release-assets/$name" || fail "download of $name failed"
           done < asset-list.txt
-          echo "::notice::downloaded: $(cd assets && ls -l | tail -n +2 | awk '{print $9" "$5}' | paste -sd ';')"
+          echo "::notice::downloaded: $(cd release-assets && ls -l | tail -n +2 | awk '{print $9" "$5}' | paste -sd ';')"
       - name: Verify the exact assets
-        working-directory: assets
+        working-directory: release-assets
         run: |
           trap 'echo "::error::asset verification failed at line $LINENO"' ERR
           NAME="ara-antigravity-gateway-${VERSION}"

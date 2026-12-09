@@ -2,9 +2,9 @@
 
 [فارسی](KEY-PROTECTION.fa.md) · [Trust](TRUST.md)
 
-Applies to **main source**. The published `v3.7.0` ZIP can still write reversible Base64 (`fallback:`) when encryption fails, and stores the Unified API key in plaintext. `ara keyring protect` repairs files written by that release.
+Applies to **v3.8.0 and later**. The older `v3.7.0` ZIP can still write reversible Base64 (`fallback:`) when encryption fails, and stores the Unified API key in plaintext. After moving to v3.8.0, `ara keyring protect` repairs files written by that release.
 
-## Storage on main
+## Storage since v3.8.0
 
 | Item | Format | Notes |
 |---|---|---|

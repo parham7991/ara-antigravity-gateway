@@ -38,7 +38,7 @@ source ./ara-enterprise-gateway/gateway.env && agy -p "hello" --model <شناس�
 
 ## فایل انتشار
 
-انتشارهای برچسب‌دار آینده فایل `ara-antigravity-gateway-<version>-cli-experimental.tgz` را همراه با `SHA256SUMS` دارند. این همان tarball npm بخش بعد است که در CI آزمون دود (smoke) می‌شود و در رجیستری npm منتشر **نمی‌شود**. انتشار v3.7.0 این فایل را ندارد. بعد از بررسی checksum با `npx --package=./<file>.tgz ara version` نصب کنید.
+انتشارها از v3.8.0 به بعد فایل `ara-antigravity-gateway-<version>-cli-experimental.tgz` را همراه با `SHA256SUMS` دارند ([v3.8.0](https://github.com/parham7991/ara-antigravity-gateway/releases/tag/v3.8.0)). این همان tarball npm بخش بعد است که در CI آزمون دود (smoke) می‌شود و در رجیستری npm منتشر **نمی‌شود**. v3.7.0 و نسخه‌های قدیمی‌تر این فایل را ندارند. بعد از بررسی checksum با `npx --package=./<file>.tgz ara version` نصب کنید.
 
 ## بستهٔ محلی npx (منتشر نشده)
 

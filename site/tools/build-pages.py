@@ -87,8 +87,8 @@ def build(lang):
          T("Keys are stored in ~/.ara and normally encrypted with AES-256-GCM. ", "کلیدها در ‎~/.ara‎ ذخیره و معمولاً با AES-256-GCM رمز می‌شوند. ") +
          (T(f"If encryption is unavailable, the published v{RELEASED} ZIP can fall back to reversible Base64. ",
             f"اگر رمزنگاری در دسترس نباشد، ZIP منتشرشدهٔ v{RELEASED} ممکن است از Base64 برگشت‌پذیر استفاده کند. ") if LEGACY_37 else "") +
-         T("Current main never writes Base64 fallback, protects new Windows keyrings and the Unified API key with DPAPI by default, and offers 'ara keyring protect' to migrate older files. The local keyring does not protect against malware running as your user.",
-           "main فعلی هرگز Base64 جایگزین نمی‌نویسد، keyring جدید ویندوز و کلید Unified API را به‌طور پیش‌فرض با DPAPI محافظت می‌کند و برای فایل‌های قدیمی دستور ara keyring protect را دارد. کلید محلی در برابر بدافزار با دسترسی کاربر شما محافظت نمی‌کند.")),
+         (T("Current main", "main فعلی") if LEGACY_37 else T(f"Since v{RELEASED}, ARA", f"از v{fa_num(RELEASED)}، ARA")) + T(" never writes Base64 fallback, protects new Windows keyrings and the Unified API key with DPAPI by default, and offers 'ara keyring protect' to migrate older files. The local keyring does not protect against malware running as your user.",
+           " هرگز Base64 جایگزین نمی‌نویسد، keyring جدید ویندوز و کلید Unified API را به‌طور پیش‌فرض با DPAPI محافظت می‌کند و برای فایل‌های قدیمی دستور ara keyring protect را دارد. کلید محلی در برابر بدافزار با دسترسی کاربر شما محافظت نمی‌کند.")),
         (T("Does my data stay on my PC?", "آیا داده‌ها روی کامپیوتر می‌مانند؟"),
          T("The gateway runs locally, but a hosted model receives the prompts and context you send to it. Data handling depends on the provider; a local model can keep inference on your device, but other Antigravity interactions may reach Google. Review Google settings and terms.",
            "گیت‌وی محلی اجرا می‌شود، اما مدل ابری پرامپت و محتوای ارسالی را دریافت می‌کند. نحوهٔ نگهداری داده به سرویس‌دهنده بستگی دارد؛ مدل محلی می‌تواند پردازش را روی دستگاه انجام دهد، اما تعاملات دیگر Antigravity ممکن است به گوگل برسند. تنظیمات و قوانین گوگل را بررسی کنید.")),
@@ -196,10 +196,10 @@ def build(lang):
               <a href="#guards">{T('Prompt cache', 'کش پرامپت')}<span>{T('Savings depend on provider', 'صرفه‌جویی وابسته به سرویس‌دهنده')}</span></a>
               <a href="#steering">{T('Task routes', 'مسیر کارها')}<span>{T('A model for each kind of work', 'برای هر نوع کار یک مدل')}</span></a>
             </div>
-            <a class="menu-card span-3 start-10" href="#guards">
+            <a class="menu-card span-3 start-10" href="{'#guards' if LEGACY_37 else '#video'}">
               <div class="menu-card__symbol" aria-hidden="true">✳</div>
               <span class="t-card">{T(f'New in {RELEASED_MINOR}', f'تازهٔ {fa_num(RELEASED_MINOR)}')}</span>
-              <span class="t-small muted">{T('Six guards, each with its own switch', 'شش محافظ، هر کدام با کلید خودش')}</span>
+              <span class="t-small muted">{T('Six guards, each with its own switch', 'شش محافظ، هر کدام با کلید خودش') if LEGACY_37 else T('Installer & key fixes, Enterprise Gateway mode (experimental)', 'اصلاح نصاب و کلیدها، حالت Enterprise Gateway (آزمایشی)')}</span>
             </a>
           </div>
         </div>

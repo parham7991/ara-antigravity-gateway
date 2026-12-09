@@ -4,7 +4,7 @@
 
 Google documents an **Enterprise Gateway** setting for Antigravity: the client sends its model requests to an organisation-controlled endpoint instead of Google's backend ([connect guide](https://docs.cloud.google.com/gemini/enterprise/docs/ai-developer-tools/connect-enterprise-gateway), [deploy guide](https://docs.cloud.google.com/gemini/enterprise/docs/ai-developer-tools/deploy-enterprise-gateway)). ARA main can act as that endpoint on your own machine. **No Antigravity file is modified** — this is the long-term alternative to the patching desktop installer.
 
-> **Status: experimental, in main source only (not in the published v3.7.0 ZIP).** Verified only with the official Antigravity CLI `agy` 1.5.27 on Linux x64 against a local fake provider. The Antigravity app, the IDE, Windows and macOS have **not** been verified. Gateway mode is a Gemini Enterprise feature; check your organisation's licence and the provider terms before using it.
+> **Status: experimental. Included since v3.8.0 (not in v3.7.0).** Verified only with the official Antigravity CLI `agy` 1.5.27 on Linux x64 against a local fake provider. The Antigravity app, the IDE, Windows and macOS have **not** been verified. Gateway mode is a Gemini Enterprise feature; check your organisation's licence and the provider terms before using it.
 
 ## What ARA does in this mode
 

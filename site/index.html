@@ -58,7 +58,7 @@
 <link rel="modulepreload" href="assets/kit/moments/lib.js">
 <link rel="modulepreload" href="assets/kit/moments/letters-assemble/moment.js">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"SoftwareApplication","name":"ARA Antigravity Gateway","operatingSystem":"Windows 10, Windows 11","applicationCategory":"DeveloperApplication","softwareVersion":"3.7.0","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"license":"https://www.apache.org/licenses/LICENSE-2.0","url":"https://antigravity-gateway.aratm.tech/","downloadUrl":"https://github.com/parham7991/ara-antigravity-gateway/releases/latest"}
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"ARA Antigravity Gateway","operatingSystem":"Windows 10, Windows 11","applicationCategory":"DeveloperApplication","softwareVersion":"3.8.0","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"license":"https://www.apache.org/licenses/LICENSE-2.0","url":"https://antigravity-gateway.aratm.tech/","downloadUrl":"https://github.com/parham7991/ara-antigravity-gateway/releases/latest"}
 </script>
 </head>
 <body>
@@ -87,10 +87,10 @@
               <a href="#guards">Prompt cache<span>Savings depend on provider</span></a>
               <a href="#steering">Task routes<span>A model for each kind of work</span></a>
             </div>
-            <a class="menu-card span-3 start-10" href="#guards">
+            <a class="menu-card span-3 start-10" href="#video">
               <div class="menu-card__symbol" aria-hidden="true">✳</div>
-              <span class="t-card">New in 3.7</span>
-              <span class="t-small muted">Six guards, each with its own switch</span>
+              <span class="t-card">New in 3.8</span>
+              <span class="t-small muted">Installer & key fixes, Enterprise Gateway mode (experimental)</span>
             </a>
           </div>
         </div>
@@ -134,7 +134,7 @@
         <div class="hero__signature"><span>LOCAL FIRST</span><i></i><span>OPEN SOURCE</span><i></i><span>WINDOWS</span><i></i><span>MACOS/LINUX CLI: EXPERIMENTAL</span></div>
       </div>
       <div class="hero__media span-6 start-7 route-stage" data-scene="loading">
-        <div class="route-stage__top"><span>A local gateway for Antigravity</span><span>ARA / 3.7</span></div>
+        <div class="route-stage__top"><span>A local gateway for Antigravity</span><span>ARA / 3.8</span></div>
         <div class="route-stage__art" role="img" aria-label="Illustration of model routes passing through ARA Gateway">
           <svg class="route-stage__fallback" viewBox="0 0 500 420" aria-hidden="true"><g transform="translate(250 210)"><path fill="#133247" d="M-154 75 18 150 164 80 -9 5z"/><path fill="#1768b0" d="M-154 39 18 114 164 44 -9 -31z"/><path fill="#2789a3" d="M-154 3 18 78 164 8 -9 -67z"/><path fill="#35c8c0" d="M-154 -33 18 42 164 -28 -9 -103z"/><path fill="#d5f6f5" d="M-154 -69 18 6 164 -64 -9 -139z"/><path d="M-113 -68 20 -9M-113 -31 20 28M-113 5 20 64" fill="none" stroke="#174962" stroke-width="3" opacity=".45"/></g></svg>
           <canvas class="route-stage__canvas" aria-hidden="true"></canvas>
@@ -294,7 +294,6 @@
           <h2 id="install-h">Install in 3 steps</h2>
           <p class="t-small">Desktop installation modifies the Antigravity runtime, which Google terms prohibit. Restoration can fail. Read the terms and trust page before installing. <a href="trust/">Read risks and evidence</a> · <a href="https://github.com/parham7991/ara-antigravity-gateway/blob/main/docs/ANTIVIRUS.md">Antivirus or SmartScreen warning?</a></p>
           <p><a class="link" href="https://github.com/parham7991/ara-antigravity-gateway/blob/main/docs/QUICKSTART.md">Full first-run guide and recovery →</a></p>
-          <p class="t-small">Before installing v3.7.0, check the selected port is free: the installer can terminate an unrelated listener named node.exe. Save your work and read the full guide. Current main no longer kills processes by name.</p>
           <p class="t-small">macOS / Linux: the desktop installer is Windows-only; an experimental standalone CLI can be built from source. <a href="https://github.com/parham7991/ara-antigravity-gateway/blob/main/docs/PORTABLE-CLI.md">Portable CLI guide</a></p>
           <ol class="steps">
             <li><b>Download the zip</b><span>From the latest release on GitHub. Extract it anywhere.</span></li>
@@ -331,7 +330,7 @@
             <div class="faq__item"><h3>Is it free?</h3><p>ARA is open source under Apache-2.0. Providers set their own prices and limits; verify current charges with them.</p></div>
             <div class="faq__item"><h3>Does it change how Gemini works?</h3><p>Google traffic is forwarded to Google, but some responses can be modified. Gateway guards mainly target added models; the optional tool hook can affect any model.</p></div>
             <div class="faq__item"><h3>Is it allowed by Antigravity's terms?</h3><p>Google&#x27;s terms prohibit modifying or bypassing the Antigravity runtime. ARA currently modifies its files. Violations may suspend Antigravity access, with an appeal path. Read the official terms before installing.</p></div>
-            <div class="faq__item"><h3>Where are my API keys stored?</h3><p>Keys are stored in ~/.ara and normally encrypted with AES-256-GCM. If encryption is unavailable, the published v3.7.0 ZIP can fall back to reversible Base64. Current main never writes Base64 fallback, protects new Windows keyrings and the Unified API key with DPAPI by default, and offers &#x27;ara keyring protect&#x27; to migrate older files. The local keyring does not protect against malware running as your user.</p></div>
+            <div class="faq__item"><h3>Where are my API keys stored?</h3><p>Keys are stored in ~/.ara and normally encrypted with AES-256-GCM. Since v3.8.0, ARA never writes Base64 fallback, protects new Windows keyrings and the Unified API key with DPAPI by default, and offers &#x27;ara keyring protect&#x27; to migrate older files. The local keyring does not protect against malware running as your user.</p></div>
             <div class="faq__item"><h3>Does my data stay on my PC?</h3><p>The gateway runs locally, but a hosted model receives the prompts and context you send to it. Data handling depends on the provider; a local model can keep inference on your device, but other Antigravity interactions may reach Google. Review Google settings and terms.</p></div>
             <div class="faq__item"><h3>What happens when Antigravity updates?</h3><p>An update can replace patched files. Repair may reapply them, but compatibility and restoration are not guaranteed; check backups and output.</p></div>
         </div>
@@ -345,7 +344,7 @@
     <div class="closing__cta close--type">
       <div class="section-head">
         <h2 id="close-h">Add your first model</h2>
-        <p>Latest release 3.7.0, free and open source under Apache-2.0.</p>
+        <p>Latest release 3.8.0, free and open source under Apache-2.0.</p>
       </div>
       <a class="btn btn--primary btn--xl btn--wide" href="https://github.com/parham7991/ara-antigravity-gateway/releases/latest">Download for Windows<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
     </div>

@@ -22,13 +22,18 @@ describe('public trust disclosures', () => {
     expect(read('site/fa/index.html')).toContain('نسخهٔ قابل دانلود ممکن است متفاوت باشد');
   });
   it('discloses current key limitations without requiring the implementation to remain vulnerable', () => {
-    for (const file of ['README.md', 'docs/TRUST.md', 'site/index.html', 'site/trust/index.html']) {
-      expect(read(file)).toContain('reversible Base64');
+    // README and trust pages keep the v3.7.0 history; the landing pages show it
+    // only while v3.7.0 is the latest published release (site/release.json).
+    const legacy = JSON.parse(read('site/release.json')).version === '3.7.0';
+    for (const file of ['README.md', 'docs/TRUST.md', 'site/trust/index.html']) expect(read(file)).toContain('reversible Base64');
+    for (const file of ['README.fa.md', 'docs/TRUST.fa.md', 'site/fa/trust/index.html']) expect(read(file)).toContain('Base64 برگشت‌پذیر');
+    if (legacy) {
+      expect(read('site/index.html')).toContain('reversible Base64');
+      expect(read('site/fa/index.html')).toContain('Base64 برگشت‌پذیر');
+    } else {
+      expect(read('site/index.html')).not.toContain('reversible Base64');
+      expect(read('site/index.html')).toContain('never writes Base64 fallback');
     }
-    for (const file of ['README.fa.md', 'docs/TRUST.fa.md', 'site/fa/index.html', 'site/fa/trust/index.html']) {
-      expect(read(file)).toContain('Base64 برگشت‌پذیر');
-    }
-    // When the implementation is fixed, update these disclosures and expectations together.
   });
   it('warns about modification and optional budget limitations in both languages', () => {
     expect(read('README.md')).toContain('Disabled by default');

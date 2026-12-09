@@ -10,7 +10,7 @@ it('retains source files when a migration process is killed after its first back
     const source = fs.readFileSync(path.resolve('src/platform', name + '.ts'), 'utf8');
     fs.writeFileSync(path.join(root, name + '.js'), ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText);
   };
-  for (const name of ['paths', 'jsonSafety', 'keystore', 'modelMigration']) compile(name);
+  for (const name of ['paths', 'jsonSafety', 'dpapi', 'keystore', 'modelMigration']) compile(name);
   const file = path.join(root, 'models.json'); const ring = path.join(root, 'keyring.key'); const out = path.join(root, 'out');
   const data = '{"models":[{"apiKey":"synthetic-secret"}]}'; const key = Buffer.alloc(32, 5).toString('base64');
   fs.writeFileSync(file, data); fs.writeFileSync(ring, key);

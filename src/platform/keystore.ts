@@ -2,13 +2,16 @@ import * as crypto from 'crypto';
 import * as fs from 'fs';
 import { dataFile } from './paths';
 import { rejectDuplicateKeys } from './jsonSafety';
+import { dpapiKey } from './dpapi';
 
 /**
  * Local API-key store.
  *
  * Keys are encrypted at rest with AES-256-GCM. The data key lives in
- * ~/.ara/gateway/keyring.key (owner-only permissions). This keeps keys out of
- * plain sight in custom_models.json, backups and screenshots; it is not a
+ * ~/.ara/gateway/keyring.key (owner-only permissions where supported). By
+ * default the key is plaintext; experimental Windows opt-in can wrap a new
+ * key with DPAPI. Legacy keys remain plaintext until explicitly migrated.
+ * This keeps keys out of plain sight in custom_models.json, backups and screenshots; it is not a
  * defence against malware running as the same user.
  *
  * Formats understood by decryptString():
@@ -20,6 +23,7 @@ import { rejectDuplicateKeys } from './jsonSafety';
 
 const PREFIX = 'ara1:';
 let cachedKey: Buffer | null = null;
+let cachedDiskValue: string | null = null;
 let keyRequiresReview = false;
 
 function keyPath(): string {
@@ -67,19 +71,31 @@ function loadKey(createIfMissing = true): Buffer {
   const prior = cachedKey;
   try {
     const text = fs.readFileSync(file, 'utf-8').trim();
-    // Validate a 32-byte key instead of accepting Buffer.from's permissive
-    // parsing. Older manually saved keys may omit padding or use base64url.
-    const normalized = text.replace(/\s/g, '').replace(/-/g, '+').replace(/_/g, '/');
-    const raw = Buffer.from(normalized, 'base64');
-    if (!/^[A-Za-z0-9+/]{43}=?$/.test(normalized) || raw.length !== 32 ||
-        raw.toString('base64').replace(/=+$/, '') !== normalized.replace(/=+$/, '')) {
-      throw new Error('Existing keyring has an invalid format');
+    // Only reuse a cached key after rereading and comparing the full on-disk
+    // representation. A deleted or changed file still fails closed.
+    if (prior && cachedDiskValue === text) return prior;
+    let raw: Buffer;
+    if (text.startsWith('dpapi1:')) {
+      const blob = text.slice('dpapi1:'.length);
+      if (blob.length > 90000 || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(blob)) throw new Error('Invalid protected keyring.');
+      const bytes = Buffer.from(blob, 'base64');
+      if (!bytes.length || bytes.toString('base64') !== blob) throw new Error('Invalid protected keyring.');
+      raw = dpapiKey(bytes, 'unprotect');
+    } else {
+      // Legacy 32-byte plaintext key. Read-only compatibility; no silent migration.
+      const normalized = text.replace(/\s/g, '').replace(/-/g, '+').replace(/_/g, '/');
+      raw = Buffer.from(normalized, 'base64');
+      if (!/^[A-Za-z0-9+/]{43}=?$/.test(normalized) || raw.length !== 32 ||
+          raw.toString('base64').replace(/=+$/, '') !== normalized.replace(/=+$/, '')) {
+        throw new Error('Existing keyring has an invalid format');
+      }
     }
     if (prior && !crypto.timingSafeEqual(prior, raw)) {
       cachedKey = null;
       throw new Error('Keyring changed while in use.');
     }
     cachedKey = raw;
+    cachedDiskValue = text;
     return raw;
   } catch (err) {
     // A cached key losing its backing file is an error, not permission to
@@ -89,13 +105,16 @@ function loadKey(createIfMissing = true): Buffer {
   }
   ensureNoOrphanedCredentials();
   const key = crypto.randomBytes(32);
+  const mode = process.env.ARA_KEYRING_PROTECTION || '';
+  if (mode && mode !== 'dpapi') throw new Error('Unknown keyring protection mode.');
+  const diskValue = mode === 'dpapi' ? `dpapi1:${dpapiKey(key, 'protect').toString('base64')}` : key.toString('base64');
   // Publish a fully written file without replacing an existing keyring.
   // On filesystems without same-directory hard links, fail closed.
   const temporary = `${file}.ara-tmp-${process.pid}-${crypto.randomBytes(12).toString('hex')}`;
   let owned = true;
   try {
     try {
-      fs.writeFileSync(temporary, key.toString('base64'), { mode: 0o600, flag: 'wx' });
+      fs.writeFileSync(temporary, diskValue, { mode: 0o600, flag: 'wx' });
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code === 'EEXIST') owned = false;
       throw err;
@@ -104,11 +123,19 @@ function loadKey(createIfMissing = true): Buffer {
       fs.linkSync(temporary, file);
     } catch (err) {
       // A cooperating creator published first; read its existing key only.
-      if ((err as NodeJS.ErrnoException).code === 'EEXIST') return loadKey(false);
+      if ((err as NodeJS.ErrnoException).code === 'EEXIST') {
+        // An opt-in protected creator must not silently adopt a competing
+        // plaintext keyring. Preserve the winner for explicit review.
+        if (mode === 'dpapi' && !fs.readFileSync(file, 'utf8').trim().startsWith('dpapi1:')) {
+          throw new Error('A competing creator published an unprotected keyring.');
+        }
+        return loadKey(false);
+      }
       throw err;
     }
     try { fs.chmodSync(file, 0o600); } catch { /* Windows ACLs apply */ }
     cachedKey = key;
+    cachedDiskValue = diskValue;
     return key;
   } finally {
     if (owned) try { fs.rmSync(temporary, { force: true }); } catch { /* private temporary key may remain */ }
@@ -118,6 +145,7 @@ function loadKey(createIfMissing = true): Buffer {
 /** For tests: forget the cached data key. */
 export function resetKeyCache(): void {
   cachedKey = null;
+  cachedDiskValue = null;
   keyRequiresReview = false;
 }
 

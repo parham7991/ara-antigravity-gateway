@@ -381,6 +381,23 @@ interface RoutingContext {
 }
 const routingContexts = new WeakMap<http.ServerResponse, RoutingContext>();
 
+// Response envelope per route family. Cloud Code /v1internal clients (the
+// Antigravity IDE) expect { response, traceId, metadata }; standard Gemini
+// clients (google-genai SDK, Antigravity CLI via GOOGLE_GEMINI_BASE_URL)
+// parse top-level candidates and read a wrapper as an empty reply.
+const geminiEnvelopeRoutes = new WeakSet<http.ServerResponse>();
+function markGeminiEnvelope(res: http.ServerResponse): void {
+  geminiEnvelopeRoutes.add(res);
+}
+function frameCandidates(res: http.ServerResponse, candidates: unknown[]): unknown {
+  if (geminiEnvelopeRoutes.has(res)) return { candidates };
+  return { response: { candidates }, traceId: '', metadata: {} };
+}
+function frameResponse(res: http.ServerResponse, mapped: unknown): unknown {
+  if (geminiEnvelopeRoutes.has(res)) return mapped;
+  return { response: mapped, traceId: '', metadata: {} };
+}
+
 function noteRouting(res: http.ServerResponse, note: string): void {
   let ctx = routingContexts.get(res);
   if (!ctx) {
@@ -1686,23 +1703,14 @@ export function handleCustomModelRequest(
           noticeSent = true;
           const notice = switchNotice();
           if (notice) {
-            const noteChunk = {
-              response: {
-                candidates: [{ content: { parts: [{ text: notice + '\n\n' }], role: 'model' }, index: 0 }],
-              },
-              traceId: '',
-              metadata: {},
-            };
+            const noteChunk = frameCandidates(res, [
+              { content: { parts: [{ text: notice + '\n\n' }], role: 'model' }, index: 0 },
+            ]);
             res.write(`data: ${JSON.stringify(noteChunk)}\n\n`);
           }
         }
         sawContent = true;
-        const cloudCodeResponse = {
-          response: { candidates: [mapped] },
-          traceId: '',
-          metadata: {},
-        };
-        res.write(`data: ${JSON.stringify(cloudCodeResponse)}\n\n`);
+        res.write(`data: ${JSON.stringify(frameCandidates(res, [mapped]))}\n\n`);
       };
 
       // Language guard: hold the first part of the answer until its language
@@ -1849,19 +1857,9 @@ export function handleCustomModelRequest(
           return;
         }
 
-        const finalChunk = {
-          response: {
-            candidates: [
-              {
-                content: { parts: [], role: 'model' },
-                finishReason: 'STOP',
-                index: 0,
-              },
-            ],
-          },
-          traceId: '',
-          metadata: {},
-        };
+        const finalChunk = frameCandidates(res, [
+          { content: { parts: [], role: 'model' }, finishReason: 'STOP', index: 0 },
+        ]);
         res.write(`data: ${JSON.stringify(finalChunk)}\n\n`);
         res.end();
       });
@@ -2011,14 +2009,8 @@ export function handleCustomModelRequest(
             return;
           }
 
-          const cloudCodeResponse = {
-            response: mapped,
-            traceId: '',
-            metadata: {},
-          };
-
           res.writeHead(200, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify(cloudCodeResponse));
+          res.end(JSON.stringify(frameResponse(res, mapped)));
           smartHealth.reportSuccess(healthKey(model), Date.now() - startMs);
           recordFrom(true);
           log.info(
@@ -2139,19 +2131,9 @@ export function handleCustomModelRequest(
 
     if (isStream) {
       if (!res.headersSent) {
-        const errResponse = {
-          response: {
-            candidates: [
-              {
-                content: { parts: [{ text: 'Network error contacting provider' }], role: 'model' },
-                finishReason: 'STOP',
-                index: 0,
-              },
-            ],
-          },
-          traceId: '',
-          metadata: {},
-        };
+        const errResponse = frameCandidates(res, [
+          { content: { parts: [{ text: 'Network error contacting provider' }], role: 'model' }, finishReason: 'STOP', index: 0 },
+        ]);
         res.write('data: ' + JSON.stringify(errResponse) + '\n\n');
       }
       res.end();
@@ -3475,6 +3457,10 @@ function handleRequest(req: http.IncomingMessage, res: http.ServerResponse): voi
     const isStandardStream = !!streamMatch;
 
     if (req.method === 'POST' && (isGenerate || isStandardStream)) {
+      // Standard /v1|/v1beta Gemini routes are consumed by google-genai SDK
+      // clients (e.g. Antigravity CLI with GOOGLE_GEMINI_BASE_URL): answer with
+      // the standard top-level candidates envelope, not the Cloud Code wrapper.
+      markGeminiEnvelope(res);
       const matchedModelName = isGenerate ? generateMatch![1] : streamMatch![1];
       const customModels = getRoutableModels();
       const matchedCustomModel = customModels.find((m) => {

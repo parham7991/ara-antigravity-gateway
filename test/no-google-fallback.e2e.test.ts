@@ -41,6 +41,20 @@ describe('opt-in no-Google-fallback experiment on real loopback', () => {
   it('streams a configured model through a local fake provider', async () => {
     const response=await call('/v1beta/models/smoke:streamGenerateContent?alt=sse',body); expect(response.status).toBe(200); expect(response.text).toContain('fixture-pong'); expect(response.text).toContain('data:'); expect(lastProviderHeaders['x-goog-api-key']).toBeUndefined(); expect(h.googleAttempts).toBe(0);
   });
+  it('answers standard Gemini routes with the standard top-level candidates envelope', async () => {
+    const unary = await call('/v1beta/models/smoke:generateContent', body);
+    expect(unary.status).toBe(200);
+    const parsed = JSON.parse(unary.text) as { candidates?: unknown[]; response?: unknown };
+    expect(Array.isArray(parsed.candidates)).toBe(true);
+    expect(parsed.response).toBeUndefined();
+    const stream = await call('/v1beta/models/smoke:streamGenerateContent?alt=sse', body);
+    expect(stream.status).toBe(200);
+    const events = stream.text.split('\n\n').filter((l) => l.startsWith('data: ')).map((l) => JSON.parse(l.slice(6)) as { candidates?: unknown[]; response?: unknown });
+    expect(events.length).toBeGreaterThan(0);
+    expect(Array.isArray(events[0]!.candidates)).toBe(true);
+    expect(events[0]!.response).toBeUndefined();
+    expect(stream.text).toContain('fixture-pong');
+  });
   it('rejects unknown models and the passthrough discovery paths without forwarding credentials', async () => {
     for (const [url, payload] of [['/v1beta/models/unknown:generateContent',body],['/v1beta/models/unknown:streamGenerateContent?alt=sse',body],['/v1internal:fetchAvailableModels',{}],['/prefix/v1internal:fetchAvailableModels',{}],['/GetAvailableModelsExtra?ls=http://127.0.0.1:1',undefined],['/GetAvailableModels?ls=http://127.0.0.1:1',undefined],['/v1beta/unknown',undefined]] as const) {
       const response=await call(url,payload);expect(response.status).toBe(404);expect(response.text).not.toContain('fixture-key-never-forward');

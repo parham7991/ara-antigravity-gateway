@@ -75,9 +75,6 @@ async function cmdInstall(flags: Args['flags']): Promise<void> {
   if (!classic && !ide) {
     throw new UserError('Antigravity was not found.', 'Install it from antigravity.google, or set AGY_INSTALL_DIR to the install folder.');
   }
-  if (!S.isWindows && !process.env.ARA_ALLOW_NON_WINDOWS) {
-    throw new UserError('The installer currently supports Windows only.', 'You can still run the gateway with "ara start".');
-  }
   if (classic) {
     banner(`ARA Gateway v${appVersion()}  ·  install (Antigravity app)`);
     await installClassic(classic, {
@@ -150,6 +147,12 @@ function cmdLogs(flags: Args['flags']): void {
 export async function main(argv: string[]): Promise<number> {
   const { cmd, flags } = parseArgs(argv);
   try {
+    // Windows desktop integration is not a portable install path. Reject
+    // before target discovery or mutation; a Windows-shaped path on macOS or
+    // Linux must not make the patcher eligible to run.
+    if (!S.isWindows && ['install', 'uninstall', 'repair'].includes(cmd)) {
+      throw new UserError('The Antigravity installer, uninstall and repair support Windows only.', 'The standalone gateway can still run with "ara start"; it does not integrate the desktop app.');
+    }
     switch (cmd) {
       case 'install':
         await cmdInstall(flags);

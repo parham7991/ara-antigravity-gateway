@@ -29,6 +29,8 @@
     "bin",
     "dist",
     "scripts",
+    "docs/PORTABLE-CLI.md",
+    "docs/PORTABLE-CLI.fa.md",
     "LICENSE",
     "NOTICE"
   ],

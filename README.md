@@ -14,6 +14,8 @@
 >
 > The gateway is local, but hosted providers receive the prompts and context you send. A local model does not necessarily keep all Antigravity interactions away from Google. API keys normally use AES-256-GCM; the published `v3.7.0` ZIP can store reversible Base64 if encryption fails. Newer main rejects new writes on encryption failure but still reads legacy values; complete recovery is not implemented. The local keyring does not protect against malware running as the same user.
 
+> **macOS/Linux:** An experimental standalone CLI can be built from source; it does not install or integrate the Antigravity desktop app. See [portable CLI](docs/PORTABLE-CLI.md). No public npm release is implied.
+
 ## What it does
 
 Antigravity already has built-in model choices. ARA attempts to add providers you configure to its model picker, including OpenAI- and Anthropic-style APIs and local servers such as Ollama. Model availability, tool calling, images and streaming vary by provider, model, version and configuration; not every model or API is guaranteed to work.

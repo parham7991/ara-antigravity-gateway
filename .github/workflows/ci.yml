@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
         node: [20, 22]
     steps:
       - uses: actions/checkout@v4
@@ -26,3 +26,16 @@ jobs:
       - run: npm run build
       - name: CLI smoke test
         run: node bin/ara.js version
+
+      - name: Pack and exercise the portable CLI (macOS/Linux)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Runner: $(uname -sm); Node: $(node --version)"
+          TARBALL="$RUNNER_TEMP/ara-antigravity-gateway-$(node -p "require('./package.json').version").tgz"
+          export npm_config_registry=https://registry.npmjs.org/
+          npm pack --pack-destination "$RUNNER_TEMP"
+          npm install --prefix "$RUNNER_TEMP/ara-portable-package" --prefer-offline --ignore-scripts --no-audit --no-fund "$TARBALL"
+          npm_config_ignore_scripts=true npx --offline --yes --package="$TARBALL" ara version
+          node test/fixtures/portable-cli-smoke.cjs "$RUNNER_TEMP/ara-portable-package/node_modules/ara-antigravity-gateway/bin/ara.js"

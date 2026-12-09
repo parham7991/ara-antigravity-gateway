@@ -29,7 +29,7 @@ vi.mock('../src/installer/runtime', () => ({
 // These tests never stop real desktop processes, even on a Windows CI runner.
 vi.mock('../src/installer/system', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/installer/system')>()),
-  isWindows: false,
+  isWindows: true,
   isProcessRunning: () => false,
   waitUntilGone: async () => true,
 }));

@@ -42,7 +42,7 @@ async function main() {
   fs.writeFileSync(path.join(data, 'custom_models.json'), JSON.stringify({ models: [{ name: 'models/smoke', displayName: 'smoke', description: 'synthetic', provider: 'openai', apiKey: 'synthetic-only', apiUrl: `http://127.0.0.1:${upstream.address().port}/v1/chat/completions`, externalModelName: 'smoke', maxRetries: 0, timeout: 5000 }] }));
   const probe = net.createServer(); probe.listen(0, '127.0.0.1'); await once(probe, 'listening');
   const port = probe.address().port; await new Promise(resolve => probe.close(resolve)); // Bounded race; never kills unrelated listeners.
-  child = spawn(process.execPath, [cli, 'start', '--port', String(port)], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+  child = spawn(process.execPath, [cli, 'start', '--port', String(port), '--no-google-fallback'], { env, stdio: ['ignore', 'pipe', 'pipe'] });
   let output = ''; child.stdout.on('data', c => output += c); child.stderr.on('data', c => output += c);
   child.on('error', e => { output += String(e); });
   let health;
@@ -53,8 +53,11 @@ async function main() {
   }
   assert.equal(JSON.parse(health?.text || '{}').service, 'ara-gateway', `health failed: ${output}`);
   assert.match(await command('status', '--port', String(port)), /running/);
-  const response = await req(port, '/v1internal:generateContent', { model: 'custom-openai-smoke', request: { contents: [{ role: 'user', parts: [{ text: 'hello fixture' }] }] } });
+  const response = await req(port, '/v1beta/models/smoke:generateContent', { contents: [{ role: 'user', parts: [{ text: 'hello fixture' }] }] });
   assert.equal(response.status, 200); assert.match(response.text, /fixture-pong/);
+  const list = await req(port, '/v1beta/models'); assert.equal(list.status, 200); assert.match(list.text, /models\/smoke/);
+  const unknown = await req(port, '/v1beta/models/unknown:generateContent', { contents: [] }); assert.equal(unknown.status, 404);
+  const cloud = await req(port, '/v1internal:fetchAvailableModels', {}); assert.equal(cloud.status, 404);
   const exit = once(child, 'exit');
   assert.match(await command('stop', '--port', String(port)), /shutdown requested/i);
   const timer = setTimeout(() => child.kill('SIGKILL'), 5000);

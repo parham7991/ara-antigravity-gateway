@@ -28,6 +28,7 @@ Commands
   repair             Re-apply the patch if an update removed it  (--quiet)
   doctor             Diagnose the installation                      (--json)
   start              Run the gateway in the foreground
+      --no-google-fallback   experimental: reject unmatched Google proxy routes
   stop               Stop a running gateway
   status             Show gateway status
   dashboard          Open the model dashboard in the browser
@@ -119,6 +120,7 @@ async function cmdRepair(flags: Args['flags']): Promise<void> {
 }
 
 async function cmdStart(flags: Args['flags']): Promise<void> {
+  if (flags['no-google-fallback']) process.env.ARA_EXPERIMENTAL_NO_GOOGLE_FALLBACK = '1';
   process.env.ARA_PORT = String(portOf(flags));
   if (!process.env.ARA_PARENT_PID) process.env.ARA_RESIDENT = '1';
   // eslint-disable-next-line @typescript-eslint/no-require-imports

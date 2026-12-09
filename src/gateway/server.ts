@@ -849,6 +849,11 @@ function loadCustomModels(snapshot?: ModelEditSnapshot): CustomModel[] {
 // ─── Google Proxy ─────────────────────────────────────────────────────────
 
 function proxyToGoogle(req: http.IncomingMessage, res: http.ServerResponse, reqBody: Buffer): void {
+  if (process.env.ARA_EXPERIMENTAL_NO_GOOGLE_FALLBACK === '1') {
+    res.writeHead(404, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ error: { message: 'No configured route for this request.' } }));
+    return;
+  }
   const isCloudCodeUrl = req.url!.includes('v1internal') || req.url!.includes('daily-cloudcode');
   const targetUrl = isCloudCodeUrl
     ? 'https://daily-cloudcode-pa.googleapis.com'
@@ -2935,6 +2940,16 @@ function handleRequest(req: http.IncomingMessage, res: http.ServerResponse): voi
 
     log.info('[Proxy] Request received');
 
+    // In this experimental standalone mode, never invoke Cloud Code discovery
+    // or the language-server relay. These are not the Gemini CLI contract.
+    const routePath = req.url!.split('?')[0];
+    if (process.env.ARA_EXPERIMENTAL_NO_GOOGLE_FALLBACK === '1' &&
+        (req.url!.includes('/v1internal:') || req.url!.startsWith('/GetAvailableModels'))) {
+      res.writeHead(404, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: { message: 'No configured route for this request.' } }));
+      return;
+    }
+
     // 0. Dashboard UI + model management API (must run before the /models
     //    list interception below, which also matches /api/models).
     if (req.method === 'GET' && req.url!.split('?')[0] === '/dashboard/customize') {
@@ -3257,6 +3272,20 @@ function handleRequest(req: http.IncomingMessage, res: http.ServerResponse): voi
     // 2. Intercept /v1beta/models or /v1/models list request
     if (req.method === 'GET' && (req.url!.endsWith('/models') || req.url!.includes('/models?'))) {
       log.info('[Proxy] Intercepting models list request');
+      if (process.env.ARA_EXPERIMENTAL_NO_GOOGLE_FALLBACK === '1') {
+        if (routePath !== '/v1beta/models') {
+          res.writeHead(404, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: { message: 'No configured route for this request.' } }));
+          return;
+        }
+        const models = getRoutableModels().map((m) => ({
+          name: m.name, displayName: m.displayName, description: m.description,
+          supportedGenerationMethods: ['generateContent', 'streamGenerateContent'],
+        }));
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ models }));
+        return;
+      }
 
       const targetUrl = 'https://generativelanguage.googleapis.com';
       const parsedUrl = new URL(req.url!, targetUrl);
